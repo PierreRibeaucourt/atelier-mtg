@@ -5629,10 +5629,10 @@ const MODULES_ATOUTS = [
   ["simulateur", "Simulateur de parties", "En un clic, simulez 1 000 parties à quatre joueurs pour tester la régularité de votre deck (mana, présence sur table, gestion, sortie du commandant). Comparez deux versions d'une même liste pour mesurer vos changements. Avec Claude, le simulateur apprend les cartes complexes, rejoue et vous détaille ses résultats."],
   ["bracket", "Bracket", "Le bracket est estimé automatiquement selon les règles officielles : Game Changers, combos infinies à deux cartes, tuteurs… et comparé à l'estimation de Commander Spellbook."],
   ["statistiques", "Statistiques et base de mana", "Courbe de mana, types, fonctions des cartes et surtout la répartition des sources de couleur : elle compte les terrains et les cartes de ramp, et dit si chaque couleur est confortable."],
-  ["suggestions", "Suggestions de cartes", "Des recommandations ciblées selon votre commandant, vos combos et votre classeur. Triées par pertinence, adaptées à vos couleurs et à votre budget, avec filtres par type, coût et prix."],
-  ["budget", "Prix Cardmarket et budget", "Les prix Cardmarket pour vos cartes et vos decks, avec alerte en cas de dépassement de budget. Exportez les cartes manquantes au format liste de souhaits Cardmarket en un clic pour calculer directement votre panier."],
+  ["suggestions", "Suggestions de cartes", "Des recommandations ciblées selon votre commandant, vos combos et votre collection. Triées par pertinence, adaptées à vos couleurs et à votre budget, avec filtres par type, coût et prix."],
+  ["budget", "Prix Cardmarket et budget", "Les prix Cardmarket pour vos cartes et vos decks, avec alerte en cas de dépassement de budget. Exportez les cartes manquantes au format liste de souhaits Cardmarket en un clic pour calculer directement votre panier : celles qui dorment dans vos classeurs n'y sont pas, elles sont à prendre, pas à acheter."],
   ["combos", "Combos", "Les combos du deck sont repérées automatiquement, en croisant plusieurs sources : MTGPics (la base de Magic-Ville) et Commander Spellbook."],
-  ["discussion", "Discussion avec Claude (optionnel)", "Un copilote optionnel qui a accès à tout votre Atelier (decks, stats, combos, classeur). Il vous aide à faire vos cuts, explorer des synergies ou vérifier des règles complexes. Aucune clé d'API à configurer : il utilise directement votre abonnement Claude payant (Pro ou supérieur). 100 % facultatif : si vous ne l'utilisez pas, ses boutons se masquent en un clic dans les options."],
+  ["discussion", "Discussion avec Claude (optionnel)", "Un copilote optionnel qui a accès à tout votre Atelier (decks, stats, combos, collection). Il vous aide à faire vos cuts, explorer des synergies ou vérifier des règles complexes. Aucune clé d'API à configurer : il utilise directement votre abonnement Claude payant (Pro ou supérieur). 100 % facultatif : si vous ne l'utilisez pas, ses boutons se masquent en un clic dans les options."],
 ];
 // les questions des visiteurs (joueurs experts, débutants, non-informaticiens), repliées ; une réponse en HTML commence par « < »
 const FAQ_ATELIER = [
@@ -5658,7 +5658,9 @@ const FAQ_ATELIER = [
     ["Pourquoi un compte ?",
       "Pour retrouver vos decks sur tous vos appareils : navigateur, téléphone, PC. Il ne demande qu'une adresse e-mail, qui sert seulement à vous envoyer le code de connexion. Vos decks sont hébergés en France, et les options permettent à tout moment de les exporter ou de supprimer le compte."],
     ["Comment importer mes cartes et mes decks ?",
-      "On colle une liste copiée depuis Moxfield, Archidekt ou MTG Arena. La liste d'un deck préconstruit se trouve sur ces sites. Les cartes rangées hors des decks se collent de la même façon dans le classeur."],
+      "On colle une liste copiée depuis Moxfield, Archidekt ou MTG Arena. La liste d'un deck préconstruit se trouve sur ces sites. Les cartes rangées hors des decks se collent de la même façon dans un classeur de votre collection, ou s'importent depuis le fichier CSV d'une autre application."],
+    ["Peut-on gérer sa collection de cartes Magic ?",
+      "Oui. La Collection réunit vos classeurs, autant que vous voulez, nommés à votre façon, et les cartes de vos decks. Un exemplaire n'est qu'à un seul endroit : retiré d'un deck, il retourne dans un classeur, et « Prendre » le sort du classeur pour un deck. Dans l'onglet Achats d'un deck, ce qui est dans vos classeurs est à prendre, le reste à acheter, avec les autres decks qui ont déjà la carte."],
     ["Peut-on créer un deck Magic en ligne, depuis son téléphone ?",
       `<p><a href="${APPLI_TELEPHONE}#inscription">Créez votre compte</a> puis ajoutez l'Atelier à l'écran d'accueil de votre téléphone : l'application fonctionne même hors connexion et synchronise vos modifications dès que le réseau revient. Pour partager un deck, envoyez simplement son lien : la page s'ouvre sans compte.</p>`],
     ["Puis-je partir avec mes decks ?",

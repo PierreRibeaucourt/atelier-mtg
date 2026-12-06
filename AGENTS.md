@@ -67,7 +67,7 @@ Chaque deck a son adresse, `https://atelier-mtg.com/decks/<pseudo>/<deck>/`, qui
 
 `reglages.json`, à la racine, est propre à chaque installation et ignoré par git. Toutes ses clés sont facultatives : `{"budget": 5}`, plus les préférences demandées au premier lancement : `fermeture` (`"arreter"` : l'Atelier s'arrête une demi-minute après la fermeture de sa dernière page), `langue_cartes` (visuel par défaut : la moins chère dans cette langue, `"fr"`…) `sans_ub_illustrations` (visuel par défaut hors Universes Beyond quand il en existe un autre) et `sans_ub_suggestions` (pas de cartes Universes Beyond dans les suggestions). Voir `outils/reglages.py`. La page Options de l'Atelier (en haut à droite) les modifie et les applique tout de suite ; après une modification du fichier à la main, relance l'Atelier.
 
-La page Options règle aussi le lancement au démarrage de Windows (raccourci « Atelier MTG » du dossier Démarrage, sans ouvrir d'onglet) et le classeur : `Classeur/classeur.txt`, les cartes qu'on a en dehors des decks, « 1 Nom anglais » par ligne (les lignes `#` du début sont des notes gardées). Voir `outils/atelier/classeur.py`.
+La page Options règle aussi le lancement au démarrage de Windows (raccourci « Atelier MTG » du dossier Démarrage, sans ouvrir d'onglet). La collection (écran « Collection ») = les classeurs + les cartes qu'on a dans chaque deck (`achats.json`, « Je l'ai »). Les classeurs : `Classeur/classeur.txt` (« Classeur ») et `Classeur/<nom>.txt` pour les autres, les cartes hors des decks, « 1 Nom anglais » par ligne (les lignes `#` du début sont des notes gardées). Un exemplaire est à un seul endroit : une carte qu'on a, retirée d'une liste, retourne d'elle-même dans un classeur (`classeur.ranger`). Voir `outils/atelier/classeur.py` (`index()` : où est chaque carte).
 
 ## Mettre à jour
 
@@ -91,7 +91,7 @@ Tout ceci est ignoré par git et ne doit jamais être commité, poussé ni effac
   - l'historique et les versions ;
   - `simulations/`, `simulateur.json` (ce que Claude a appris au simulateur sur ce deck : cartes décrites, plan de jeu ; voir `connaissances/simulateur.md`), `discussion.json`, `achats.json` (cartes possédées : le reste est à acheter) et `suggestions.json` (cartes que l'onglet Suggestions ne propose plus).
 - `Corbeille Atelier/` : les decks supprimés, récupérables.
-- `Partage Atelier/` : les pages partagées. `reglages.json` : les réglages. `Classeur/` : le classeur.
+- `Partage Atelier/` : les pages partagées. `reglages.json` : les réglages. `Classeur/` : les classeurs de la collection.
 - Les caches, dans `outils/` et `outils/atelier/` : base des cartes, prix, combos. Ils se reconstruisent tout seuls.
 
 Sauvegarder ses decks, c'est copier les dossiers `Deck …`, ou se connecter au compte (Options › Compte) : le PC s'y synchronise tout seul. La connexion au compte (`outils/atelier/connexion_compte.dat`, chiffrée par Windows) et l'état des envois (`outils/atelier/compte_etat.json`) sont propres à chaque PC.
@@ -110,7 +110,7 @@ Sauvegarder ses decks, c'est copier les dossiers `Deck …`, ou se connecter au 
 
 ## Règles pour l'assistant
 
-- **Voir ce que voit l'utilisateur.** `python outils/atelier/demander.py` (sans argument : l'aide) donne en texte chaque écran de l'Atelier lancé : decks, statistiques, suggestions, combos, bracket, classeur, achats, versions, simulations, recherche de cartes, et toute autre route par `api`. Pour conseiller un deck, pars de `stats` et de `suggestions`, et vérifie chaque carte avec `carte`.
+- **Voir ce que voit l'utilisateur.** `python outils/atelier/demander.py` (sans argument : l'aide) donne en texte chaque écran de l'Atelier lancé : decks, statistiques, suggestions, combos, bracket, collection, achats, versions, simulations, recherche de cartes, et toute autre route par `api`. Pour conseiller un deck, pars de `stats` et de `suggestions`, et vérifie chaque carte avec `carte`.
 - **Repères de construction.** `connaissances/reperes-commander.md` : gabarit des 100 cartes, ramp, pioche, removal, terrains, base de mana, brackets, cut. Les préférences du joueur passent avant.
 - **Prix.** Ils viennent de Scryfall, qui republie chaque jour ceux de Cardmarket. N'interroge jamais Cardmarket automatiquement : il bloque les robots, et ses protections ne se contournent pas.
 - **EDHREC.** N'interroge pas EDHREC automatiquement : ses conditions d'utilisation l'interdisent. La popularité vient du rang EDHREC que Scryfall inclut dans ses données.

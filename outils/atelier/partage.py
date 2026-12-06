@@ -2,7 +2,7 @@
 
 La page reprend l'interface de l'Atelier (static/) avec les réponses de l'API figées (capturer) : liste, visuel, fiches
 des cartes, statistiques, suggestions (thème et combos), combos du deck, versions, bracket et rapports de simulation.
-Rien d'autre ne part : ni les discussions, ni les autres decks, ni le classeur, ni les achats.
+Rien d'autre ne part : ni les discussions, ni les autres decks, ni la collection, ni les achats.
 
 L'Atelier envoie ces données et l'image d'aperçu (image_partage.py) au serveur des comptes (compte.py ; côté serveur,
 outils/serveur/pages.py), qui écrit la page à https://atelier-mtg.com/decks/<pseudo>/<deck>/. Il faut être connecté à

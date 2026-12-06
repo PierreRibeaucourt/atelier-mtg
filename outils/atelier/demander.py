@@ -1,7 +1,7 @@
 """L'Atelier en ligne de commande, pour l'assistant IA : ce que montre l'interface, en texte court.
 
 Claude, dans la discussion de l'Atelier (ou tout assistant ouvert dans ce dossier), voit ainsi la même chose que
-l'utilisateur : decks, statistiques, suggestions, combos, bracket, classeur, achats, versions, simulations, recherche de
+l'utilisateur : decks, statistiques, suggestions, combos, bracket, collection, achats, versions, simulations, recherche de
 cartes. La commande interroge l'Atelier lancé sur ce PC (port ATELIER_PORT, 5000 par défaut) : mêmes calculs, mêmes
 données. Seules les statistiques sont refaites ici, avec le calcul de l'onglet Statistiques (calculStats et
 tableauBaseMana dans static/app.js) : les garder identiques.
@@ -37,8 +37,11 @@ AIDE = """Ce que montre l'Atelier, en texte. <deck> : nom du dossier (« Deck Ke
   combos-carte <deck> <carte> [--toutes-couleurs] [--n 20]   les cartes qui combotent avec une carte
   bracket <deck> [--gc]                   onglet Bracket : estimation, raisons, Game Changers, tuteurs, avis de Spellbook ;
                                           --gc : la liste officielle des Game Changers
-  classeur [texte] [--tout]               les cartes du classeur (hors decks), filtrées par nom, type ou texte
-  achats <deck>                           onglet Achats : cartes à acheter et cartes déjà là
+  collection [texte] [--classeurs] [--tout]   écran Collection : les cartes que l'utilisateur a, dans ses classeurs et dans
+                                          ses decks (où est chaque exemplaire), filtrées par nom, type ou texte ;
+                                          --classeurs (ou « classeur [texte] ») : seulement celles des classeurs, libres
+  achats <deck>                           onglet Achats : à prendre dans les classeurs, à acheter (avec les autres decks
+                                          qui ont la carte), déjà là
   versions <deck>                         versions enregistrées et historique automatique
   comparer <deck> <fichier a> [<fichier b>]   différences entre deux versions (sans fichier b : la liste actuelle)
   version <deck> <nom> [note]             enregistre la liste actuelle comme version
@@ -370,11 +373,14 @@ def c_stats(args):
     print("\nLes plus chères : " + " · ".join(f"{c['nom']} {euros(c['info']['prix'])}" for c in chers))
 
 
-def _ligne_sugg(x, b, texte):
+def _ligne_sugg(x, b, texte, ou=None):
     bits = [x.get("cout") or "", x.get("type_fr") or x.get("type") or "", prix_txt(x.get("prix"), b),
             f"intérêt {max(1, round(x['note'] * 5))}/5"]
     if x.get("classeur"):
-        bits.append(f"déjà dans le classeur (×{x['classeur']})")
+        bits.append(f"dans les classeurs (×{x['classeur']}), rien à acheter")
+    autres = _decks_txt(((ou or {}).get(x["nom"]) or {}).get("decks") or [])
+    if autres:
+        bits.append(f"j’en ai dans : {autres}")
     if x.get("gc"):
         bits.append("Game Changer")
     if x.get("ub"):
@@ -398,6 +404,7 @@ def c_suggestions(args):
     if groupe and groupe not in GROUPES:
         sortir("Groupes : theme, combos, classeur, tout.")
     r = api(f"/api/decks/{q(deck)}/suggestions")
+    ou = api("/api/ou-sont")
     b = budget()
     cartes = r["cartes"]
     if o.get("type"):
@@ -417,7 +424,7 @@ def c_suggestions(args):
         l = cartes if g == "tout" else [x for x in cartes if g in x["groupes"]]
         print(f"\n{GROUPES[g]} : {len(l)} cartes{f', les {n} premières' if len(l) > n else ''}")
         for x in l[:n]:
-            _ligne_sugg(x, b, o.get("texte"))
+            _ligne_sugg(x, b, o.get("texte"), ou)
     if r.get("ecartees"):
         print(f"\nÉcartées par l'utilisateur (ne pas les reproposer) : {', '.join(r['ecartees'])}")
 
@@ -492,20 +499,35 @@ def c_bracket(args):
         print("\nListe officielle des Game Changers : " + ", ".join(r.get("gc_liste") or []))
 
 
-def c_classeur(args):
-    o, args = options(args, drapeaux=("tout",))
-    cartes = api("/api/classeur")["cartes"]
+def _decks_txt(decks, sauf=None):
+    """« Kels, Tromo ×2 et 3 autres » : les decks où l'utilisateur a la carte ([[deck, joués, que j'ai]])."""
+    l = [f"{d.removeprefix('Deck ')}{f' ×{ai}' if ai > 1 else ''}" for d, _, ai in decks if ai and d != sauf]
+    return ", ".join(l) if len(l) <= 4 else f"{', '.join(l[:3])} et {len(l) - 3} autres"
+
+
+def c_collection(args, classeurs=False):
+    o, args = options(args, drapeaux=("tout", "classeurs"))
+    classeurs = classeurs or o.get("classeurs")
+    r = api("/api/collection")
+    cartes = r["cartes"]
+    if classeurs:
+        cartes = [dict(c, n=sum(c["classeurs"].values()), decks=[]) for c in cartes if c["classeurs"]]
     t = norm(" ".join(args))
     if t:
         cartes = [c for c in cartes if any(t in norm(v) for v in (c["nom"], (c["info"] or {}).get("fr"),
                                                                   (c["info"] or {}).get("type"), (c["info"] or {}).get("texte")))]
     total = sum(c["n"] for c in cartes)
-    print(f"Classeur (cartes hors des decks, Classeur/classeur.txt){f' contenant « {t} »' if t else ''} : {len(cartes)} cartes différentes, {total} exemplaires")
+    print(f"{'Mes classeurs (cartes hors des decks, libres)' if classeurs else 'Ma collection (classeurs et decks)'}"
+          f"{f' contenant « {t} »' if t else ''} : {len(cartes)} cartes différentes, {total} exemplaires")
+    print("Classeurs : " + (", ".join(f"{x['nom']} ({x['n']})" for x in r["classeurs"]) or "aucun"))
     lim = len(cartes) if o.get("tout") else 150
     for c in cartes[:lim]:
         i = c["info"] or {}
+        ou = [", ".join(f"{cl} {k}" for cl, k in c["classeurs"].items())]
+        if c["decks"] and _decks_txt(c["decks"]):
+            ou.append("decks : " + _decks_txt(c["decks"]))
         print(f"  {c['n']}x {nom2(c['nom'], i.get('fr'))} — {i.get('cout') or ''} — {i.get('type') or ''} — {euros(i.get('prix'))}"
-              f" — couleurs {''.join(i.get('couleurs') or []) or 'incolore'}")
+              f" — couleurs {''.join(i.get('couleurs') or []) or 'incolore'} — {' · '.join(x for x in ou if x)}")
     if len(cartes) > lim:
         print(f"  … et {len(cartes) - lim} autres (filtre par un mot, ou --tout)")
 
@@ -515,7 +537,8 @@ def c_achats(args):
     deck = trouver_deck(args[0])
     d = api("/api/decks/" + q(deck))
     poss = api(f"/api/decks/{q(deck)}/achats")["possedees"]
-    vus, acheter, ai = set(), [], []
+    ou = api("/api/ou-sont")
+    vus, acheter, ai, prendre = set(), [], [], []
     for c in d["cartes"]:
         if c["cat"] == "Maybeboard" or c["nom"] in vus:
             continue
@@ -525,13 +548,23 @@ def c_achats(args):
         j = min(total, poss.get(c["nom"], total if base else 0))
         if j:
             ai.append((c, j))
-        if total > j:
-            acheter.append((c, total - j))
+        libres = min(total - j, (ou.get(c["nom"]) or {}).get("classeur", 0))
+        if libres:
+            prendre.append((c, libres))
+        if total > j + libres:
+            acheter.append((c, total - j - libres))
     tri = lambda x: (-((x[0].get("info") or {}).get("prix") or 0), x[0]["nom"])      # noqa: E731
+    if prendre:
+        print(f"{deck} — dans les classeurs, à prendre (rien à acheter) : {sum(n for _, n in prendre)} cartes")
+        for c, n in sorted(prendre, key=tri):
+            cl = ", ".join(f"{x} {k}" for x, k in ((ou.get(c["nom"]) or {}).get("classeurs") or {}).items())
+            print(f"  {n}x {nom2(c['nom'], (c.get('info') or {}).get('fr'))} — {cl}")
     cout = sum(((c.get("info") or {}).get("prix") or 0) * n for c, n in acheter)
     print(f"{deck} — à acheter : {sum(n for _, n in acheter)} cartes, {euros(cout)}")
     for c, n in sorted(acheter, key=tri):
-        print(f"  {n}x {nom2(c['nom'], (c.get('info') or {}).get('fr'))} — {euros((c.get('info') or {}).get('prix'))}")
+        autres = _decks_txt((ou.get(c["nom"]) or {}).get("decks") or [], deck)
+        print(f"  {n}x {nom2(c['nom'], (c.get('info') or {}).get('fr'))} — {euros((c.get('info') or {}).get('prix'))}"
+              f"{f' — j’en ai dans : {autres}' if autres else ''}")
     print(f"Déjà là : {sum(n for _, n in ai)} cartes")
 
 
@@ -709,9 +742,11 @@ def c_carte(args):
     print(f"  Commander : {'légale' if f.get('legal') == 'legal' else f.get('legal') or '?'}"
           f"{' · Game Changer' if f.get('gc') else ''}{' · peut être commandant' if f.get('peut_commander') else ''}"
           f"{' · partenaire' if f.get('partenaire') else ''}")
-    dans = api("/api/recherche-cartes?q=" + q(nom)) or {}
-    dans = [dk for dk, ns in dans.items() if nom in ns]
-    print(f"  Dans les decks : {', '.join(dans) or 'aucun'}")
+    x = api("/api/ou-sont?nom=" + q(nom)).get(nom) or {}
+    cl = ", ".join(f"{c} {k}" for c, k in (x.get("classeurs") or {}).items())
+    print(f"  Dans les classeurs : {cl or 'aucun'}")
+    print("  Dans les decks : " + (", ".join(f"{d.removeprefix('Deck ')} ({'je l’ai' if ai >= n else f'{ai}/{n}, à acheter' if ai else 'à acheter'})"
+                                            for d, n, ai in x.get("decks") or []) or "aucun"))
 
 
 def c_chercher(args):
@@ -765,7 +800,8 @@ def c_api(args):
 
 
 COMMANDES = dict(decks=c_decks, deck=c_deck, stats=c_stats, suggestions=c_suggestions, ecarter=c_ecarter,
-                 reproposer=lambda a: c_ecarter(a, False), combos=c_combos, bracket=c_bracket, classeur=c_classeur,
+                 reproposer=lambda a: c_ecarter(a, False), combos=c_combos, bracket=c_bracket, collection=c_collection,
+                 classeur=lambda a: c_collection(a, True),
                  achats=c_achats, versions=c_versions, comparer=c_comparer, version=c_version, simulations=c_simulations,
                  couverture=c_couverture, simuler=c_simuler, rapport=c_rapport,
                  synergies=c_synergies, carte=c_carte, chercher=c_chercher, recherche=c_recherche, fonctions=c_fonctions,

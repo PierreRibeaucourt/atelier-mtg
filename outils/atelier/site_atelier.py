@@ -383,7 +383,7 @@ def confidentialite(dossier):
       <ul>
         <li><strong>votre adresse e-mail</strong>, pour vous envoyer le code de connexion, et rien d'autre : ni lettre
           d'information, ni publicité ;</li>
-        <li><strong>vos decks</strong> et ce qui les accompagne : listes, historique, versions, achats, classeur, réglages
+        <li><strong>vos decks</strong> et ce qui les accompagne : listes, historique, versions, achats, collection (vos classeurs), réglages
           des cartes, rapports de simulation, et les discussions avec Claude que le module Claude y envoie ;</li>
         <li><strong>votre pseudo</strong>, choisi à l'inscription : il est dans l'adresse des pages de vos decks ;</li>
         <li><strong>vos appareils connectés</strong> : un nom (« iPhone · Safari », « PC · … »), la date de connexion et
@@ -416,7 +416,7 @@ def confidentialite(dossier):
         cartes vient de GitHub Pages, qui tient ses propres journaux techniques.</p>
 
       <h2>Le module Claude</h2>
-      <p>Facultatif, le module Claude s'installe sur votre PC Windows. Il y garde une copie de vos decks, de votre classeur
+      <p>Facultatif, le module Claude s'installe sur votre PC Windows. Il y garde une copie de vos decks, de votre collection
         et de vos réglages, synchronisée avec votre compte. Pour fonctionner, il interroge :</p>
       <ul>
         <li><strong>Scryfall</strong>, pour les données, les prix et les images des cartes ;</li>
@@ -432,7 +432,7 @@ def confidentialite(dossier):
       <h2>Le partage</h2>
       <p>Chaque deck a sa page, sous {DOMAINE}/decks/ avec votre pseudo : la liste, les statistiques, les combos et les
         tests du deck. Public, elle est trouvable par les moteurs de recherche ; non répertorié, seulement par son lien ;
-        privé, elle n'existe pas. Ni votre adresse e-mail, ni votre classeur, ni vos achats, ni vos discussions avec
+        privé, elle n'existe pas. Ni votre adresse e-mail, ni votre collection, ni vos achats, ni vos discussions avec
         Claude n'y figurent. Rendre un deck privé retire sa page, et « Supprimer mon compte » retire toutes vos pages.</p>
 
       <h2>Vos droits</h2>
