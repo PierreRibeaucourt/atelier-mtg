@@ -227,15 +227,29 @@ def note(deck):
 
 
 # ---------------------------------------------------------------- cartes que j'ai, cartes à acheter
-# achats.json, à côté de la liste (jamais partagé) : {"possedees": {"Sol Ring": 1, "Mountain": 0}}, combien d'exemplaires
-# j'ai de chaque carte pour ce deck. Une carte absente : à acheter (un terrain de base : je l'ai). Une carte retirée du
-# deck reste notée : si elle revient, je l'ai toujours.
+# achats.json, à côté de la liste (jamais partagé) : {"possedees": {"Sol Ring": 1, "Mountain": 0}, "v": 2}, combien
+# d'exemplaires j'ai de chaque carte pour ce deck. Une carte absente : à acheter (un terrain de base : je l'ai).
+# v 2 (refonte de la collection) : un exemplaire est à un seul endroit, un classeur ou un deck. Une carte que j'ai,
+# retirée du deck, n'y reste plus notée : elle retourne dans un classeur (classeur.ranger). Un fichier d'avant (sans v) :
+# ses cartes qui ne sont plus dans la liste sont oubliées une fois, sans aller au classeur (personne ne les y avait
+# rangées). Même calcul dans l'appli (moteur.js › possedeesDe).
 ACHATS = "achats.json"
+VERSION_ACHATS = 2
 
 
 def _ecrire_achats(deck, poss):
     with open(os.path.join(RACINE, deck, ACHATS), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(dict(possedees=poss), f, ensure_ascii=False, indent=1)
+        json.dump(dict(possedees=poss, v=VERSION_ACHATS), f, ensure_ascii=False, indent=1)
+
+
+def exemplaires(deck):
+    """{nom: exemplaires dans la liste}, toutes les lignes (Maybeboard compris), sans les terrains de base."""
+    c = Counter()
+    if os.path.exists(chemin(deck)):
+        for e in lire(chemin(deck)):
+            if e["nom"] not in BASES:
+                c[e["nom"]] += e["n"]
+    return c
 
 
 def possedees(deck):
@@ -243,7 +257,14 @@ def possedees(deck):
     fonction est déjà monté. Un deck créé dans l'Atelier part de zéro (creer écrit un fichier vide)."""
     p = os.path.join(RACINE, deck, ACHATS)
     if os.path.exists(p):
-        return json.load(open(p, encoding="utf-8")).get("possedees", {})
+        d = json.load(open(p, encoding="utf-8"))
+        poss = d.get("possedees", {})
+        if d.get("v") != VERSION_ACHATS:                    # d'avant : les cartes sorties du deck sont oubliées
+            ex = exemplaires(deck)
+            poss = {n: (k if n in BASES else min(int(k or 0), ex.get(n, 0))) for n, k in poss.items()}
+            poss = {n: k for n, k in poss.items() if k or n in BASES}
+            _ecrire_achats(deck, poss)
+        return poss
     poss = Counter()
     if os.path.exists(chemin(deck)):
         for e in lire(chemin(deck)):
@@ -251,6 +272,25 @@ def possedees(deck):
                 poss[e["nom"]] += e["n"]
     _ecrire_achats(deck, dict(poss))
     return dict(poss)
+
+
+def orphelines(deck):
+    """Les exemplaires notés « je l'ai » qui ne sont plus dans la liste (retirés, ou moins nombreux) : {nom: n}."""
+    poss, ex = possedees(deck), exemplaires(deck)
+    return {n: int(k) - ex.get(n, 0) for n, k in poss.items() if n not in BASES and int(k or 0) > ex.get(n, 0)}
+
+
+def retirer_possedees(deck, cartes):
+    """cartes : {nom: exemplaires} qui quittent le deck (vers un classeur). Renvoie toutes les cartes que j'ai."""
+    poss = possedees(deck)
+    for n, k in cartes.items():
+        reste = int(poss.get(n) or 0) - int(k)
+        if reste > 0:
+            poss[n] = reste
+        else:
+            poss.pop(n, None)
+    _ecrire_achats(deck, poss)
+    return poss
 
 
 def marquer(deck, changements):
@@ -405,8 +445,8 @@ def lire_appli(texte):
 
 def importer_appli(fichiers):
     """Les decks du fichier de l'appli, chacun avec ses versions et son historique. Rien n'est écrasé : un deck déjà là
-    avec la même liste est laissé, un autre du même nom prend un nom libre (« Kels 2 ») ; le classeur seulement s'il n'y
-    en a pas encore ici. Renvoie (dossiers créés, decks déjà là, échecs [{nom, erreur}])."""
+    avec la même liste est laissé, un autre du même nom prend un nom libre (« Kels 2 ») ; les classeurs seulement s'il
+    n'y en a pas encore ici. Renvoie (dossiers créés, decks déjà là, échecs [{nom, erreur}])."""
     par_dossier = {}
     for rel, t in fichiers.items():
         parts = rel.split("/")
@@ -431,7 +471,8 @@ def importer_appli(fichiers):
                 crees.append(dossier)
             except (ValueError, OSError) as e:
                 echecs.append(dict(nom=nom, erreur=str(e)))
-        elif dossier == "Classeur" and not os.path.exists(os.path.join(RACINE, dossier, "classeur.txt")):
+        elif dossier == "Classeur" and not (os.path.isdir(os.path.join(RACINE, dossier))
+                                            and any(f.endswith(".txt") for f in os.listdir(os.path.join(RACINE, dossier)))):
             try:
                 _ecrire_dossier(dossier, contenu)
             except OSError as e:

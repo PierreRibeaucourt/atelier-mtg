@@ -680,7 +680,7 @@ def _synchroniser():
 # classeur et les réglages des cartes, le même calcul que l'appli ; le niveau : 2 (la base de cartes du PC), +1 avec
 # l'analyse de Commander Spellbook de la liste actuelle. Une page n'est déposée qu'une fois les fichiers du deck dans le
 # compte tels qu'ici, au calme, et de nouveau chaque semaine (les prix).
-FORMAT_PAGES = "1"
+FORMAT_PAGES = "2"                                      # 2 : plusieurs classeurs (2026-12)
 INDEX_PAGES = "@index"                                  # l'accueil : la liste des decks, le classeur, où sont mes cartes
 PAGES = os.path.join(ICI, "pages_compte.json")          # {email, pages: {deck: [empreinte, niveau, date]}}
 CALME_PAGES = 60                                        # secondes sans modification d'un deck avant de déposer sa page
@@ -699,7 +699,9 @@ def empreintes(shas):
     empreintes), pour que deux appareils qui ont les mêmes fichiers trouvent la même."""
     def ligne(rel):
         return f"{_sha1(rel)} {shas.get(rel) or '-'}"
-    reg, cl = ligne(f"{reglages.DOSSIER_CARTES}/cartes.json"), ligne(f"{CLASSEUR}/classeur.txt")   # classeur : suggestions
+    reg = ligne(f"{reglages.DOSSIER_CARTES}/cartes.json")
+    cls = sorted(r for r in shas if r.startswith(CLASSEUR + "/") and r.count("/") == 1 and r.endswith(".txt"))
+    cl = "\n".join(ligne(r) for r in cls) or ligne(f"{CLASSEUR}/classeur.txt")        # les classeurs : suggestions
     par_deck, res = {}, {}
     for rel in shas:
         par_deck.setdefault(rel.split("/")[0], []).append(rel)

@@ -62,7 +62,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border: 1px solid var(--bord); border-radius: 10px; box-shadow: var(--ombre); padding: .3rem; }
 .aller-item { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .5rem; padding: .4rem .55rem;
   border-radius: 7px; text-decoration: none; }
-.aller-item .identite { grid-row: span 2; align-self: center; margin: 0; }
+.aller-item .identite { grid-row: span 2; align-self: center; margin: 0; flex-wrap: wrap; justify-content: center; row-gap: 2px; }   /* 4 ou 5 couleurs : sur deux lignes */
+.aller-item .identite > * { width: 16px; height: 16px; }
 .aller-nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aller-cmd { font-size: .8rem; color: var(--texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aller-item.choisi { background: var(--accent-doux); }
@@ -1272,6 +1273,51 @@ button.etat-sauvegarde { background: none; border: 0; padding: 0; cursor: pointe
   .rch-liste.cl-table .rch-prix { align-self: center; }
 }
 @media (max-width: 600px) { .cl-outils { grid-template-columns: minmax(0, 1fr); } }
+/* la collection (app.js › ecranCollection) : chercher, Filtres, Tout | Classeurs | Decks, puis la liste avec une colonne Où */
+.col-barre { display: flex; gap: .5rem; margin-top: .8rem; }
+.col-barre .champ { flex: 1; min-width: 0; }
+.col-barre .btn { flex: none; }
+.col-lieux { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
+.col-lieux .segments { width: auto; margin: 0; }
+.col-lieux .segments button { white-space: nowrap; flex: none; }      /* chacun sa largeur : « Classeurs » entier */
+.col-seg-n { color: var(--texte-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.col-lieux select.champ { width: auto; max-width: 100%; }
+.col-puces:empty { display: none; }
+.rch-liste.col-table .rch-cols, .rch-liste.col-table .rch-carte {
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr) minmax(5.5rem, 8rem) minmax(5rem, 7rem) minmax(6rem, 1fr) 6.5rem minmax(5rem, 6.5rem); }
+.rch-liste.col-table .rch-carte { grid-template-areas: "img vo vf type cout ou qte prix" "img det det . . ou qte prix"; }
+.col-ou { grid-area: ou; min-width: 0; font-size: .85rem; color: var(--texte-2); }
+.col-ou-v { font-size: .78rem; color: var(--texte-2); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container rch (max-width: 780px) {
+  /* − n + sous le coût, sur deux colonnes : la colonne du coût garde sa largeur et le nom ne passe pas à la ligne */
+  .rch-liste.col-table .rch-carte { grid-template-columns: 76px minmax(0, 1fr) auto auto;
+    grid-template-areas: "img vo vo cout" "img vf vf vf" "img ou ou ou" "img det det det" "img prix qte qte"; }
+  .rch-liste.col-table .cl-qte { justify-self: end; }
+  .rch-liste.col-table .rch-prix { align-self: center; }
+}
+.col-filtres section { margin: 0 0 1rem; }
+.col-filtres h3 { margin: 0 0 .4rem; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; color: var(--texte-2); display: flex; align-items: center; gap: .4rem; }
+.col-filtres .rch-symboles { display: flex; gap: .4rem; }
+.col-filtres .rch-sym .sym { width: 28px; height: 28px; }
+.col-filtres .rch-explic { text-align: left; min-height: 0; margin: .3rem 0; }
+.col-filtres .rch-types { grid-template-rows: repeat(3, auto); }
+.telephone .col-filtres .rch-types { grid-template-rows: repeat(4, auto); }      /* deux colonnes : « Enchantement » tient */
+.col-filtres .rch-types input { flex: none; }
+.col-deck { flex: 1 1 16rem; min-width: 0; }
+.col-nombres { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; }
+.col-nombres h3 { flex-basis: 100%; }
+.col-nombres label { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; color: var(--texte-2); }
+.col-nombres .champ { width: 4.2rem; }
+.col-dans { margin-top: .7rem; }
+.col-ajoutees { margin: .6rem 0; }
+.col-ajoutee, .col-classeur { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--bord); }
+.col-ajoutee .nom, .col-classeur .nom { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.col-classeur .nom { display: block; }
+.col-ajoutee .fr { font-size: .85rem; }
+.col-importer { margin-top: .6rem; }
+.col-nouveau, .col-renommer { flex: 1; flex-wrap: nowrap; }
+.col-nouveau { margin-top: .8rem; }
+.col-nouveau .champ, .col-renommer .champ { flex: 1; min-width: 0; }
 
 /* ---- onglet Suggestions : les groupes et Liste | Images, les filtres, puis la liste du classeur avec une colonne Intérêt */
 .sg-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .6rem; }
@@ -1447,7 +1493,21 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 #app-retour, #app-titre, #app-chercher, #app-menu, #app-fin-recherche, .app-onglets, .outils-plus { display: none; }
 .telephone .barre { gap: 0; min-height: 56px; box-sizing: border-box; padding: .3rem .35rem; }
 .telephone .barre :where(.aller, #lien-recherche, #lien-classeur, #lien-options, #btn-theme, #btn-chat, .espace) { display: none; }
-.telephone #opt-classeur .opt-titre h2 { display: none; }        /* le titre est dans la barre */
+.telephone .col-tete :is(h2, [data-act="classeurs"], [data-act="copier"]) { display: none; }   /* le titre est dans la barre, le reste dans « … » */
+.telephone .col-tete { display: block; height: 0; margin: 0; }
+.telephone .col-barre { margin-top: 0; }
+.telephone .col-barre .champ, .telephone .col-barre .btn { min-height: 44px; }
+.telephone .col-lieux .segments { width: 100%; }
+.telephone .col-lieux .segments button { flex: 1; min-width: 0; min-height: 44px; padding: .3rem .3rem; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; line-height: 1.15; }
+.telephone .col-lieux .col-seg-n { font-size: .8rem; }
+.telephone .col-table .rch-texte, .telephone .col-table .rch-pt { display: none; }      /* des lignes courtes : la fiche a le texte */
+.telephone .col-lieux :is(select.champ, .col-deck) { width: 100%; flex-basis: 100%; }
+.telephone .col-lieux :is(select, input).champ { min-height: 44px; }
+.telephone :is(.col-table, .col-ajoutees, .rch-actions-v) .cl-qte .btn-menu { width: 44px; height: 44px; }
+.telephone .col-filtres .rch-sym { padding: 6px; }
+.telephone .col-filtres .rch-bascule { min-height: 40px; padding: .3rem .8rem; }
+.telephone .col-classeur .btn, .telephone .col-nouveau .btn, .telephone .col-nouveau .champ { min-height: 44px; }
 .telephone .barre-droite { gap: 0; margin-left: auto; }
 .telephone .barre .logo { padding: 0 .6rem 0 .75rem; font-size: 0; }
 .telephone .barre .logo::before { width: 26px; height: 26px; }

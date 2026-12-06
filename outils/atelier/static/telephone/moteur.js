@@ -300,6 +300,76 @@ window.MOTEUR = (() => {
       .map(([nom, n]) => `${n} ${nom}`);
     return [...notes, ...(notes.length ? [""] : []), ...lignes].join("\n") + "\n";
   }
+  // plusieurs classeurs : un fichier chacun, « Classeur/<nom>.txt » (« classeur.txt » : le classeur « Classeur »)
+  const CLASSEUR = "Classeur";
+  const cleTri = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();     // classeur.cle_tri
+  function classeursDe(chemins) {                     // {classeur: chemin} d'après les chemins des fichiers
+    const r = {};
+    for (const rel of chemins) {
+      const m = rel.match(/^Classeur\/([^/]+)\.txt$/);
+      if (m && !m[1].startsWith(".")) r[m[1].toLowerCase() === "classeur" ? CLASSEUR : m[1]] = rel;
+    }
+    return r;
+  }
+  // « Classeur » d'abord, puis les autres par ordre alphabétique (classeur.noms)
+  const trierClasseurs = (noms) => [...noms]
+    .sort((a, b) => (a !== CLASSEUR) - (b !== CLASSEUR) || (cleTri(a) < cleTri(b) ? -1 : cleTri(a) > cleTri(b) ? 1 : 0));
+  const nomsClasseurs = (chemins) => trierClasseurs(Object.keys(classeursDe(chemins)));
+  function cheminClasseur(chemins, nom) {
+    const c = classeursDe(chemins), k = Object.keys(c).find((x) => x.toLowerCase() === String(nom).toLowerCase());
+    return k ? c[k] : `Classeur/${String(nom).toLowerCase() === "classeur" ? "classeur" : nom}.txt`;
+  }
+  // le nom d'un nouveau classeur (ou d'un classeur renommé : sauf, son nom actuel), ou une erreur (classeur.nom_valide)
+  const RESERVES = new Set(["con", "prn", "aux", "nul", ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((i) => [`com${i}`, `lpt${i}`])]);
+  function nomClasseur(nom, existants, sauf = null) {
+    nom = String(nom || "").split(/\s+/).filter(Boolean).join(" ");
+    if (!nom) throw new Error("donne un nom au classeur");
+    if (nom.length > 60) throw new Error("nom trop long : 60 caractères au plus");
+    if (/[<>:"/\\|?*\x00-\x1f]/.test(nom) || nom.startsWith(".") || nom.endsWith(".")) throw new Error('le nom ne peut pas contenir < > : " / \\ | ? * ni commencer ou finir par un point');
+    if (RESERVES.has(nom.toLowerCase())) throw new Error("Windows refuse ce nom");
+    if (existants.some((k) => k.toLowerCase() === nom.toLowerCase() && (sauf == null || k.toLowerCase() !== String(sauf).toLowerCase()))) throw new Error(`le classeur « ${nom} » existe déjà`);
+    return nom;
+  }
 
-  return { lire, lireLignes, texte, categorie, ordonner, modifier, fiche, page, resume, lireClasseur, ecrireClasseur, lienCardmarket, dossier, BASES };
+  // ------------------------------------------------------------------ achats.json (decks.possedees, v 2)
+  // Un exemplaire est à un seul endroit : une carte que j'ai, retirée du deck, n'y reste plus notée, elle retourne dans un
+  // classeur. Un fichier d'avant (sans v) : ses cartes sorties de la liste sont oubliées une fois, sans aller au classeur.
+  const VERSION_ACHATS = 2;
+  function exemplaires(entrees) {                     // {nom: n} : toutes les lignes, Maybeboard compris, sans les bases
+    const c = new Map();
+    for (const e of entrees) if (!BASES.has(e.nom)) c.set(e.nom, (c.get(e.nom) || 0) + e.n);
+    return c;
+  }
+  // le texte d'achats.json (null : pas de fichier) et la liste → {poss, ecrire : le fichier est à réécrire}
+  function possedeesDe(texte, entrees) {
+    if (texte == null) {                               // jamais noté : le deck est déjà monté
+      const poss = {};
+      for (const e of entrees) if (categorie(e) !== "Maybeboard") poss[e.nom] = (poss[e.nom] || 0) + e.n;
+      return { poss, ecrire: true };
+    }
+    let d = {};
+    try { d = JSON.parse(texte) || {}; } catch (_) {}
+    let poss = { ...(d.possedees || {}) };
+    if (d.v === VERSION_ACHATS) return { poss, ecrire: false };
+    const ex = exemplaires(entrees), r = {};
+    for (const [n, k] of Object.entries(poss)) {
+      const v = BASES.has(n) ? k : Math.min(parseInt(k, 10) || 0, ex.get(n) || 0);
+      if (v || BASES.has(n)) r[n] = v;
+    }
+    return { poss: r, ecrire: true };
+  }
+  const texteAchats = (poss) => JSON.stringify({ possedees: poss, v: VERSION_ACHATS }, null, 1);
+  function orphelines(poss, entrees) {                // decks.orphelines : {nom: n} notés mais plus dans la liste
+    const ex = exemplaires(entrees), r = {};
+    for (const [n, k] of Object.entries(poss)) if (!BASES.has(n) && (parseInt(k, 10) || 0) > (ex.get(n) || 0)) r[n] = (parseInt(k, 10) || 0) - (ex.get(n) || 0);
+    return r;
+  }
+  function retirerPossedees(poss, cartes) {           // decks.retirer_possedees
+    const p = { ...poss };
+    for (const [n, k] of Object.entries(cartes)) { const reste = (parseInt(p[n], 10) || 0) - k; if (reste > 0) p[n] = reste; else delete p[n]; }
+    return p;
+  }
+
+  return { lire, lireLignes, texte, categorie, ordonner, modifier, fiche, page, resume, lireClasseur, ecrireClasseur, lienCardmarket, dossier, BASES,
+    CLASSEUR, cleTri, classeursDe, trierClasseurs, nomsClasseurs, cheminClasseur, nomClasseur, VERSION_ACHATS, exemplaires, possedeesDe, texteAchats, orphelines, retirerPossedees };
 })();

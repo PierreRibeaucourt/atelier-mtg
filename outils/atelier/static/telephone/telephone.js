@@ -305,6 +305,8 @@
     if ((opts.method || "GET") !== "GET") return ecrire(u, opts.body || {});
     const s = (await lesSurcharges())[k];                // modifiée ici, pas encore recalculée par le PC
     if (s) return copie(s.v);
+    const os = p === "/api/ou-sont" && u.searchParams.has("nom") && (await lesSurcharges())["/api/ou-sont"];
+    if (os) return { [u.searchParams.get("nom")]: copie(os.v[u.searchParams.get("nom")]) || { classeur: 0, classeurs: {}, decks: [] } };
     // ce qui n'a pas de sens ici : rien ne tourne en fond, pas de discussion avec Claude, pas de mise à jour à installer
     if (p === "/api/etat") return { maj: {} };
     if (p === "/api/corbeille") return corbeilleLocale();
@@ -321,6 +323,7 @@
     if (p === "/api/recherche/tags") return demander("suggestions", u.searchParams.get("q") || "");
     if (p === "/api/recherche/noms") { pret(); return message("noms", [u.searchParams.get("q") || "", await dansDeck(u.searchParams.get("deck")), 8]); }
     if (p === "/api/recherche-cartes") return decksAvecCarte(u.searchParams.get("q") || "");
+    if (p === "/api/collection" && (await fichier("index.json.gz"))) return collectionIci();
     const pm = p.match(/^\/api\/decks\/([^/]+)\/partage$/);
     if (pm) return etatPage(decodeURIComponent(pm[1]));
     if (/^\/api\/compte(\/|$)/.test(p)) { const r = await routeCompte(p, "GET"); if (r !== undefined) return r; }
@@ -363,7 +366,7 @@
     if (k in index.api) return copie(index.api[k]);
     if (p === "/api/ou-sont") {
       const nom = u.searchParams.get("nom"), tout = index.api["/api/ou-sont"] || {};
-      return { [nom]: copie(tout[nom]) || { classeur: 0, decks: [] } };
+      return { [nom]: copie(tout[nom]) || { classeur: 0, classeurs: {}, decks: [] } };
     }
     // un deck : sa page, préparée par le PC (sous son ancien nom s'il vient d'être renommé ici)
     const m = p.match(/^\/api\/decks\/([^/]+)/);
@@ -533,7 +536,37 @@
       const t = await api(`/api/decks/${p.deck}/export?format=archidekt`).catch(() => null);
       if (t) notes = await message("pertinences", [MOTEUR.lire(t)]).catch(() => null);
     }
-    return { ...(await message("chercher", [p, await dansDeck(p.deck), notes])), base: copie(etatBase) };
+    return { ...(await message("chercher", [p, await dansDeck(p.deck), notes, await maCollection()])), base: copie(etatBase) };
+  }
+  // ma collection pour la recherche (recherche._collection) : {clé du nom: [exemplaires que j'ai, dans les classeurs, nom]}
+  async function maCollection() {
+    const res = {};
+    for (const [nom, v] of Object.entries(await api("/api/ou-sont").catch(() => ({})))) {
+      const n = (v.classeur || 0) + (v.decks || []).reduce((s, y) => s + (y[2] || 0), 0);
+      if (n) res[cle(nom).toLowerCase()] = [n, v.classeur || 0, nom];
+    }
+    return res;
+  }
+  // ma collection, l'écran (app.py › api_collection) : les cartes que j'ai, où, et leur fiche (celle du classeur, sinon
+  // celle d'un deck qui la joue)
+  async function collectionIci() {
+    const [cl, ou, ds] = await Promise.all([api("/api/classeur").catch(() => ({ cartes: [] })), api("/api/ou-sont").catch(() => ({})),
+      api("/api/decks").catch(() => [])]);
+    const infos = new Map((cl.cartes || []).map((x) => [x.nom, x.info || {}])), cartes = [];
+    for (const [nom, v] of Object.entries(ou)) {
+      const n = (v.classeur || 0) + (v.decks || []).reduce((s, y) => s + (y[2] || 0), 0);
+      if (n) cartes.push({ nom, n, classeurs: v.classeurs || (v.classeur ? { [MOTEUR.CLASSEUR]: v.classeur } : {}), decks: v.decks || [], info: null, fr: v.fr });
+    }
+    if (cartes.some((x) => !infos.has(x.nom))) {
+      for (const d of ds) {
+        const page = await api(`/api/decks/${d.id}`).catch(() => null);
+        for (const c of (page && page.cartes) || []) if (!infos.has(c.nom) && c.info) infos.set(c.nom, c.info);
+      }
+    }
+    for (const x of cartes) { x.info = infos.get(x.nom) || { fr: x.fr ?? null }; delete x.fr; }
+    cartes.sort((a, b) => (a.nom.toLowerCase() < b.nom.toLowerCase() ? -1 : 1));
+    return { cartes, classeurs: cl.classeurs || ((cl.cartes || []).length ? [{ nom: MOTEUR.CLASSEUR, n: cl.cartes.reduce((s, x) => s + x.n, 0) }] : []),
+      decks: ds.map((d) => ({ id: d.id, titre: d.titre })) };
   }
   // le champ du haut : les decks qui contiennent une carte dont le nom (anglais ou français) contient le texte
   async function decksAvecCarte(q) {
@@ -898,6 +931,8 @@
     if (p === "/api/decks") return creerDeck(b);
     if (p === "/api/decks/importer") return importerDecks(b);
     if (p === "/api/classeur/importer") return importerClasseur(b);
+    if (p === "/api/classeurs") return gererClasseurs(b || {});
+    if (p === "/api/collection/deplacer") return deplacerIci(b || {});
     const r = p.match(/^\/api\/decks\/([^/]+)\/(renommer|supprimer)$/);
     if (r && r[2] === "renommer") {
       const ancien = decodeURIComponent(r[1]), res = await renommerDeck(ancien, b.nom);
@@ -905,7 +940,7 @@
       return res;
     }
     if (r) {
-      const res = await supprimerDeck(decodeURIComponent(r[1]));
+      const res = await supprimerDeck(decodeURIComponent(r[1]), (b || {}).ranger);
       suivrePartage({ op: "retirer", deck: decodeURIComponent(r[1]) });
       return res;
     }
@@ -916,7 +951,7 @@
     if (ja) { const j = travaux.get(decodeURIComponent(ja[1])); if (j) j.annule = true; return { ok: true }; }
     const v = p.match(/^\/api\/decks\/([^/]+)\/(versions|versions\/supprimer|restaurer)$/);
     if (v && v[2] === "versions") return sauverVersion(decodeURIComponent(v[1]), b);
-    if (v && v[2] === "restaurer") return restaurer(decodeURIComponent(v[1]), b.fichier);
+    if (v && v[2] === "restaurer") return restaurer(decodeURIComponent(v[1]), b.fichier, b.ranger);
     if (v) return supprimerVersion(decodeURIComponent(v[1]), b.fichier);
     if (m && m[2] === "modifier") return modifierDeck(decodeURIComponent(m[1]), b);
     if (m && m[2] === "achats") return marquerAchats(decodeURIComponent(m[1]), b.possedees || {});
@@ -943,12 +978,12 @@
     const page = MOTEUR.page(id, entrees, prec, infos, budget(), vis);
     const liste = (await api("/api/decks")).map((x) => (x.id === id ? MOTEUR.resume(page) : x));
     await surcharger({ [`/api/decks/${id}`]: page, [`/api/decks/${id}/export?format=archidekt`]: MOTEUR.texte(entrees), "/api/decks": liste });
+    await rangerDeckIci(id, entrees, b.ranger);
     await enAttente({ f: "deck", deck: id, op: b.op, d, raison });
     return copie(page);
   }
 
   // un nouveau deck (decks.creer, app.py › _nouveau_deck) : son dossier part avec le prochain envoi
-  const ACHATS_VIDES = JSON.stringify({ possedees: {} }, null, 1);         // nouveau deck : tout est à acheter
   async function creerDeck(b) {
     const id = MOTEUR.dossier(b.nom);
     const decks = await api("/api/decks");
@@ -1015,22 +1050,42 @@
     await enAttente({ f: "renommer", deck: id, vers: nouveau });
     return { id: nouveau };
   }
-  async function supprimerDeck(id) {
+  async function supprimerDeck(id, ranger = null) {
     const decks = await api("/api/decks");
+    if (!decks.some((x) => x.id === id)) throw Object.assign(new Error("Ce deck a été supprimé."), { statut: 404 });
+    const delta = [];
+    let cl = null;
+    if (ranger) {
+      const poss = (await api(`/api/decks/${id}/achats`).catch(() => ({}))).possedees || {};
+      const ex = MOTEUR.exemplaires(MOTEUR.lire(await api(`/api/decks/${id}/export?format=archidekt`).catch(() => "")));
+      for (const [n, k] of Object.entries(poss)) {
+        const v = Math.min(parseInt(k, 10) || 0, ex.get(n) || 0);
+        if (!MOTEUR.BASES.has(n) && v > 0) delta.push({ nom: n, n: -v, deck: id }, { nom: n, n: v, classeur: cl || (cl = await classeurOuPremier(ranger)) });
+      }
+    }
+    await majCollection(delta, { listes: { [id]: [] } });
     const s = await lesSurcharges(), quand = Date.now();
     retirerPages(s, id);
     delete s["@alias/" + id];
     s["@supprime/" + id] = { v: 1, c: null, quand };
     s["/api/decks"] = { v: decks.filter((x) => x.id !== id), c: null, quand };
     await BD.ecrire("@surcharges", s);
-    await enAttente({ f: "supprimer", deck: id });
+    await enAttente({ f: "supprimer", deck: id, ranger: ranger ? cl || ranger : null });
     return { corbeille: null };
   }
 
   async function marquerAchats(id, changements) {
     const poss = { ...((await api(`/api/decks/${id}/achats`)).possedees || {}) };
     for (const [nom, n] of Object.entries(changements)) poss[String(nom)] = Math.max(0, parseInt(n, 10) || 0);
-    await surcharger({ [`/api/decks/${id}/achats`]: { possedees: poss } });
+    const sur = { [`/api/decks/${id}/achats`]: { possedees: poss } }, ou = await api("/api/ou-sont").catch(() => null);
+    if (ou) {
+      for (const nom of Object.keys(changements)) {
+        const e = ou[nom] && (ou[nom].decks || []).find((y) => y[0] === id);
+        if (e) e[2] = Math.min(e[1], poss[nom] || 0);
+      }
+      sur["/api/ou-sont"] = ou;
+    }
+    await surcharger(sur);
     await enAttente({ f: "achats", deck: id, d: changements });
     return { possedees: poss };
   }
@@ -1043,9 +1098,150 @@
     return { ecartees: liste };
   }
 
+  // ------------------------------------------------------------------ la collection : les classeurs et les decks
+  // (classeur.py) Un exemplaire est à un seul endroit, un classeur ou un deck. Ce qui change s'affiche tout de suite
+  // (surcharges de /api/classeur, /api/ou-sont et des achats des decks), comme le PC le referait ; l'opération attend
+  // d'être rejouée sur les fichiers (rejouer).
+  const dansClasseurs = (x) => x.classeurs || (x.n ? { [MOTEUR.CLASSEUR]: x.n } : {});
+  async function nomsClasseursIci() {
+    const c = await api("/api/classeur").catch(() => ({}));
+    return c.classeurs ? c.classeurs.map((x) => x.nom) : (c.cartes || []).length ? [MOTEUR.CLASSEUR] : [];
+  }
+  async function classeurDe(nom) {                    // classeur._choisi : aucun nom, le premier
+    const noms = await nomsClasseursIci();
+    if (nom == null || nom === "") return noms[0] || MOTEUR.CLASSEUR;
+    const vrai = noms.find((k) => k.toLowerCase() === String(nom).toLowerCase());
+    if (vrai) return vrai;
+    if (String(nom).toLowerCase() === "classeur" && !noms.length) return MOTEUR.CLASSEUR;
+    throw new Error(`classeur introuvable : ${nom}`);
+  }
+  const classeurOuPremier = (nom) => classeurDe(nom).catch(() => classeurDe(null));      // classeur._choisi_ou_defaut
+  // delta : [{nom, n: ±k, classeur}] ou [{nom, n: ±k, deck}] ; classeurs : la liste des classeurs si elle change ;
+  // renommes : {ancien: nouveau} ; listes : {deck: entrées} des decks dont la liste a changé ([] : supprimé)
+  async function majCollection(delta, { classeurs = null, renommes = {}, listes = {} } = {}) {
+    const cl = copie(await api("/api/classeur").catch(() => ({ cartes: [] })));
+    const ou = copie(await api("/api/ou-sont").catch(() => ({})));
+    const cartes = new Map((cl.cartes || []).map((x) => [x.nom, { ...x, classeurs: { ...dansClasseurs(x) } }]));
+    for (const x of cartes.values()) {
+      for (const [a, b] of Object.entries(renommes)) if (a in x.classeurs) { x.classeurs[b] = (x.classeurs[b] || 0) + x.classeurs[a]; delete x.classeurs[a]; }
+    }
+    const poss = {};
+    const possDe = async (deck) => poss[deck] || (poss[deck] = { ...((await api(`/api/decks/${deck}/achats`).catch(() => ({}))).possedees || {}) });
+    for (const d of delta) {
+      if (!d.n) continue;
+      if (d.classeur != null) {
+        let x = cartes.get(d.nom);
+        if (!x) cartes.set(d.nom, x = { nom: d.nom, n: 0, classeurs: {}, info: d.info || (await ficheCarte(d.nom).catch(() => null)) || {} });
+        const k = Math.max(0, (x.classeurs[d.classeur] || 0) + d.n);
+        if (k) x.classeurs[d.classeur] = k; else delete x.classeurs[d.classeur];
+      } else if (d.deck) {
+        const p = await possDe(d.deck), k = Math.max(0, (parseInt(p[d.nom], 10) || 0) + d.n);
+        if (k) p[d.nom] = k; else delete p[d.nom];
+        const e = ou[d.nom] && (ou[d.nom].decks || []).find((y) => y[0] === d.deck);
+        if (e) e[2] = Math.min(e[1], k);
+      }
+    }
+    for (const [deck, entrees] of Object.entries(listes)) {           // classeur.index : les decks, hors Maybeboard
+      const p = entrees.length ? await possDe(deck) : {}, besoin = new Map();
+      for (const o of Object.values(ou)) o.decks = (o.decks || []).filter((y) => y[0] !== deck);
+      for (const e of entrees) if (MOTEUR.categorie(e) !== "Maybeboard" && !MOTEUR.BASES.has(e.nom)) besoin.set(e.nom, (besoin.get(e.nom) || 0) + e.n);
+      for (const [n, k] of besoin) {
+        const o = ou[n] = ou[n] || { classeur: 0, classeurs: {}, decks: [], fr: null };
+        o.decks.push([deck, k, Math.min(k, parseInt(p[n], 10) || 0)]);
+        o.decks.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+      }
+    }
+    for (const x of cartes.values()) x.n = Object.values(x.classeurs).reduce((s, k) => s + k, 0);
+    for (const [n, x] of [...cartes]) if (!x.n) cartes.delete(n);
+    for (const [n, o] of Object.entries(ou)) {
+      const x = cartes.get(n);
+      o.classeurs = x ? { ...x.classeurs } : {};
+      o.classeur = x ? x.n : 0;
+      if (!o.classeur && !(o.decks || []).length) delete ou[n];
+    }
+    for (const [n, x] of cartes) if (!ou[n]) ou[n] = { classeur: x.n, classeurs: { ...x.classeurs }, decks: [], fr: (x.info || {}).fr ?? null };
+    const liste = [...cartes.values()].sort((a, b) => (a.nom.toLowerCase() < b.nom.toLowerCase() ? -1 : 1));
+    let noms = classeurs || (cl.classeurs ? cl.classeurs.map((c) => renommes[c.nom] || c.nom) : liste.length ? [MOTEUR.CLASSEUR] : []);
+    for (const d of delta) if (d.classeur != null && d.n > 0 && !noms.includes(d.classeur)) noms = [...noms, d.classeur];
+    noms = MOTEUR.trierClasseurs(noms);
+    const res = { cartes: liste, classeurs: noms.map((nom) => ({ nom, n: liste.reduce((s, x) => s + (x.classeurs[nom] || 0), 0) })) };
+    const sur = { "/api/classeur": res, "/api/ou-sont": ou };
+    for (const [deck, p] of Object.entries(poss)) if (!(deck in listes) || listes[deck].length) sur[`/api/decks/${deck}/achats`] = { possedees: p };
+    await surcharger(sur);
+    return copie(res);
+  }
+  // une liste de deck qui change (modifier, restaurer) : les cartes que j'avais et qui en sortent vont dans un classeur
+  // (classeur.ranger ; aucun : le premier)
+  async function rangerDeckIci(id, entrees, nom) {
+    const poss = (await api(`/api/decks/${id}/achats`).catch(() => ({}))).possedees || {};
+    const o = MOTEUR.orphelines(poss, entrees), delta = [];
+    if (Object.keys(o).length) {
+      const cl = await classeurOuPremier(nom);
+      for (const [n, k] of Object.entries(o)) delta.push({ nom: n, n: -k, deck: id }, { nom: n, n: k, classeur: cl });
+    }
+    await majCollection(delta, { listes: { [id]: entrees } });
+  }
+  // /api/classeurs : {op: creer, nom} · {op: renommer, nom, nouveau} · {op: supprimer, nom, vers}
+  async function gererClasseurs(b) {
+    const noms = await nomsClasseursIci(), delta = [], renommes = {};
+    const propre = (n) => (n.toLowerCase() === "classeur" ? MOTEUR.CLASSEUR : n);
+    let nom = null, liste = noms, change = true;
+    if (b.op === "creer") {
+      nom = propre(MOTEUR.nomClasseur(b.nom, noms));
+      liste = [...noms, nom];
+    } else if (b.op === "renommer") {
+      const a = await classeurDe(b.nom);
+      nom = propre(MOTEUR.nomClasseur(b.nouveau, noms, a));
+      if (nom.toLowerCase() === a.toLowerCase()) { nom = a; change = false; }     // une majuscule seulement : rien ne change
+      else { renommes[a] = nom; liste = noms.map((k) => (k === a ? nom : k)); }
+    } else if (b.op === "supprimer") {
+      const a = await classeurDe(b.nom), v = b.vers ? await classeurDe(b.vers) : null;
+      if (v === a) throw new Error("ses cartes doivent aller dans un autre classeur");
+      for (const x of (await api("/api/classeur")).cartes || []) {
+        const k = dansClasseurs(x)[a] || 0;
+        if (k) delta.push({ nom: x.nom, n: -k, classeur: a }, ...(v ? [{ nom: x.nom, n: k, classeur: v }] : []));
+      }
+      liste = noms.filter((k) => k !== a);
+      b = { ...b, nom: a, vers: v };
+    } else throw new Error(`opération inconnue : ${b.op}`);
+    const r = change ? await majCollection(delta, { classeurs: liste, renommes }) : copie(await api("/api/classeur"));
+    if (change) await enAttente({ f: "classeurs", d: { op: b.op, nom: b.op === "creer" ? nom : b.nom, nouveau: b.op === "renommer" ? nom : null, vers: b.vers || null } });
+    return { ...r, nom: b.op === "supprimer" ? null : nom };
+  }
+  // /api/collection/deplacer : {nom, n, de, vers}, de et vers : {classeur} ou {deck} (classeur.deplacer)
+  async function deplacerIci(b) {
+    const nom = String(b.nom || ""), lieu = (x) => x && typeof x === "object" && ((x.classeur != null) !== (x.deck != null));
+    if (!lieu(b.de) || !lieu(b.vers)) throw new Error("deplacer : de et vers sont {classeur} ou {deck}");
+    const possDe = async (deck) => (await api(`/api/decks/${deck}/achats`)).possedees || {};
+    const decksVus = [b.de, b.vers].filter((x) => x.deck != null).map((x) => String(x.deck));
+    for (const d of decksVus) await possDe(d);                // un deck inconnu : une erreur, avant de rien changer
+    let n = Math.max(0, parseInt(b.n || 1, 10) || 0), de, vers;
+    if (b.de.classeur != null) {
+      de = { classeur: await classeurDe(b.de.classeur) };
+      const x = ((await api("/api/classeur")).cartes || []).find((y) => y.nom === nom);
+      n = Math.min(n, x ? dansClasseurs(x)[de.classeur] || 0 : 0);
+    } else {
+      de = { deck: String(b.de.deck) };
+      n = Math.min(n, parseInt((await possDe(de.deck))[nom], 10) || 0);
+    }
+    if (b.vers.classeur != null) vers = { classeur: await classeurDe(b.vers.classeur) };
+    else {
+      vers = { deck: String(b.vers.deck) };
+      const ex = MOTEUR.exemplaires(MOTEUR.lire(await api(`/api/decks/${vers.deck}/export?format=archidekt`))).get(nom) || 0;
+      n = Math.min(n, ex - (parseInt((await possDe(vers.deck))[nom], 10) || 0));
+    }
+    if (JSON.stringify(de) === JSON.stringify(vers) || n <= 0) n = 0;
+    else {
+      await majCollection([{ nom, n: -n, ...de }, { nom, n, ...vers }]);
+      await enAttente({ f: "deplacer", d: { nom, n, de, vers } });
+    }
+    const possedees = {};
+    for (const d of decksVus) possedees[d] = await possDe(d);
+    return { n, possedees };
+  }
+
   async function modifierClasseur(b) {
-    const cartes = new Map(((await api("/api/classeur")).cartes || []).map((x) => [x.nom, x]));
-    const inconnues = [];
+    const cl = await classeurDe(b.classeur), inconnues = [], delta = [];
     let op;
     if (b.liste != null) {                                  // une liste collée
       const lues = lireListe(String(b.liste));
@@ -1055,21 +1251,18 @@
         const f = trouves[lu];
         if (!f) { inconnues.push(lu); continue; }
         ajouts[f.nom] = (ajouts[f.nom] || 0) + n;
-        if (cartes.has(f.nom)) cartes.get(f.nom).n += n;
-        else cartes.set(f.nom, { nom: f.nom, n, info: f });
+        delta.push({ nom: f.nom, n, classeur: cl, info: f });
       }
-      op = { ajouter: ajouts };
+      op = { ajouter: ajouts, classeur: cl };
     } else {
       const n = Math.max(0, parseInt(b.n, 10) || 0);
-      if (!n) cartes.delete(b.nom);
-      else if (cartes.has(b.nom)) cartes.get(b.nom).n = n;
-      else cartes.set(b.nom, { nom: b.nom, n, info: await ficheCarte(b.nom) });
-      op = { fixer: { [b.nom]: n } };
+      const x = ((await api("/api/classeur")).cartes || []).find((y) => y.nom === b.nom);
+      delta.push({ nom: b.nom, n: n - (x ? dansClasseurs(x)[cl] || 0 : 0), classeur: cl });
+      op = { fixer: { [b.nom]: n }, classeur: cl };
     }
-    const liste = [...cartes.values()].sort((x, y) => (x.nom.toLowerCase() < y.nom.toLowerCase() ? -1 : 1));
-    await surcharger({ "/api/classeur": { cartes: liste } });
+    const r = await majCollection(delta);
     await enAttente({ f: "classeur", d: op });
-    return { cartes: copie(liste), inconnues };
+    return { ...r, inconnues };
   }
 
   // ------------------------------------------------------------------ importer des fichiers exportés d'une autre appli
@@ -1179,15 +1372,17 @@
       inconnues: inconnues.sort() };
     if (b.apercu) return r;
     if (b.sans_decks) propres = new Map([...propres].map(([nom, n]) => [nom, n - Math.min(n, dansDecks(nom))]).filter(([, n]) => n > 0));
-    const cartes = new Map(b.remplacer ? [] : ((await api("/api/classeur")).cartes || []).map((x) => [x.nom, x]));
-    for (const [nom, n] of propres) {
-      if (cartes.has(nom)) cartes.get(nom).n += n;
-      else cartes.set(nom, { nom, n, info: infos.get(nom) || {} });
+    const cl = await classeurDe(b.classeur), delta = [];
+    if (b.remplacer) {                                    // classeur.remplacer : ce classeur devient cette collection
+      for (const x of (await api("/api/classeur")).cartes || []) {
+        const k = dansClasseurs(x)[cl] || 0;
+        if (k) delta.push({ nom: x.nom, n: -k, classeur: cl });
+      }
     }
-    const liste = [...cartes.values()].sort((x, y) => (x.nom.toLowerCase() < y.nom.toLowerCase() ? -1 : 1));
-    await surcharger({ "/api/classeur": { cartes: liste } });
-    await enAttente({ f: "classeur", d: b.remplacer ? { remplacer: Object.fromEntries(propres) } : { ajouter: Object.fromEntries(propres) } });
-    return { ...r, classeur: copie(liste) };
+    for (const [nom, n] of propres) delta.push({ nom, n, classeur: cl, info: infos.get(nom) || {} });
+    const c = await majCollection(delta);
+    await enAttente({ f: "classeur", d: { [b.remplacer ? "remplacer" : "ajouter"]: Object.fromEntries(propres), classeur: cl } });
+    return { ...r, classeur: c.cartes, classeurs: c.classeurs };
   }
 
   // l'envoi : les opérations en attente, rejouées sur les fichiers de la sauvegarde, en un commit
@@ -1195,7 +1390,7 @@
   const horodatage = (t = new Date()) => `${t.getFullYear()}-${date2(t.getMonth() + 1)}-${date2(t.getDate())}_${date2(t.getHours())}${date2(t.getMinutes())}${date2(t.getSeconds())}`;
   // les opérations en attente, rejouées sur les fichiers gardés ici. source(rel) : le contenu d'un fichier au départ
   // (null s'il n'existe pas). prefixe : devant ce que l'historique du deck note.
-  async function rejouer(ops, source, prefixe) {
+  async function rejouer(ops, source, prefixe, chemins = []) {
     const originaux = new Map(), fichiers = new Map(), supprimes = new Set();
     // un deck renommé ou supprimé : tout son dossier part (effaces), et va sous le nouveau nom (origine : nouveau
     // dossier → dossier de départ où sont ses fichiers)
@@ -1217,14 +1412,43 @@
       for (const m of [avant, raisons]) if (m.has(a)) { if (n) m.set(n, m.get(a)); m.delete(a); }
     };
     const titre = (id) => id.replace(/^Deck /, "");
+    // les classeurs (classeur.py) : leurs fichiers au départ, puis ceux que les opérations créent, renomment, suppriment.
+    // Un classeur qui n'existe plus (supprimé ailleurs entre-temps) : le premier, la carte n'est pas perdue.
+    const cls = new Set(chemins.filter((r) => /^Classeur\/[^/]+\.txt$/.test(r)));
+    const nomsCl = () => MOTEUR.nomsClasseurs([...cls]);
+    const trouveCl = (nom) => (nom == null || nom === "" ? null : nomsCl().find((x) => x.toLowerCase() === String(nom).toLowerCase()) || null);
+    const relCl = (nom) => MOTEUR.cheminClasseur([...cls], trouveCl(nom) || nomsCl()[0] || MOTEUR.CLASSEUR);
+    const ecrireCl = (rel, c) => { fichiers.set(rel, MOTEUR.ecrireClasseur(c)); supprimes.delete(rel); cls.add(rel); };
+    const ajouterCl = async (rel, cartes) => {
+      const c = MOTEUR.lireClasseur((await lire(rel)) || "");
+      for (const [nom, n] of Object.entries(cartes)) if (n > 0) c.cartes.set(nom, (c.cartes.get(nom) || 0) + n);
+      ecrireCl(rel, c);
+    };
+    const effacerCl = async (rel) => { await lire(rel); fichiers.set(rel, null); supprimes.add(rel); cls.delete(rel); };
+    // achats.json (decks.possedees) : un fichier d'avant (sans v) est mis au propre avec la liste d'alors
+    const achatsDe = async (deck, liste) => MOTEUR.possedeesDe(await lire(`${deck}/achats.json`), MOTEUR.lire(liste || ""));
+    const ecrireAchats = (deck, poss) => fichiers.set(`${deck}/achats.json`, MOTEUR.texteAchats(poss));
+    const corbeille = new Map();                        // deck supprimé → son achats.json une fois ses cartes rangées
     for (const o of ops) {
       if (o.f === "creer") {
         if ((await lire(`${o.deck}/archidekt.txt`)) != null) continue;      // un deck de ce nom vient d'arriver du PC
         fichiers.set(`${o.deck}/archidekt.txt`, o.texte);
-        if ((await lire(`${o.deck}/achats.json`)) == null) fichiers.set(`${o.deck}/achats.json`, ACHATS_VIDES);
+        if ((await lire(`${o.deck}/achats.json`)) == null) fichiers.set(`${o.deck}/achats.json`, MOTEUR.texteAchats({}));   // tout est à acheter
         nouveaux.push("nouveau deck " + titre(o.deck));
       } else if (o.f === "renommer" || o.f === "supprimer") {
         const src = origine.has(o.deck) ? origine.get(o.deck) : o.deck;
+        const l = o.f === "supprimer" && o.ranger ? await lire(`${o.deck}/archidekt.txt`) : null;
+        if (l != null) {                                  // classeur.vider_deck : ses cartes vont d'abord dans ce classeur
+          const { poss } = await achatsDe(o.deck, l), ex = MOTEUR.exemplaires(MOTEUR.lire(l)), sortent = {};
+          for (const [n, k] of Object.entries(poss)) {
+            const v = Math.min(parseInt(k, 10) || 0, ex.get(n) || 0);
+            if (!MOTEUR.BASES.has(n) && v > 0) sortent[n] = v;
+          }
+          if (Object.keys(sortent).length) {
+            await ajouterCl(relCl(o.ranger), sortent);
+            corbeille.set(src, MOTEUR.texteAchats(MOTEUR.retirerPossedees(poss, sortent)));
+          }
+        }
         origine.delete(o.deck);
         effaces.add(src);
         deplacer(o.deck, o.vers);
@@ -1237,18 +1461,62 @@
           sans_ub_suggestions: null, ...x, ...o.d }, null, 1) + "\n");
         nouveaux.push("réglages des cartes");
       } else if (o.f === "classeur") {
-        const c = MOTEUR.lireClasseur((await lire("Classeur/classeur.txt")) || "");
+        const rel = relCl(o.d.classeur), c = MOTEUR.lireClasseur((await lire(rel)) || "");
         if (o.d.remplacer) c.cartes = new Map(Object.entries(o.d.remplacer).filter(([, n]) => n > 0));   // classeur.remplacer
         for (const [nom, n] of Object.entries(o.d.ajouter || {})) c.cartes.set(nom, (c.cartes.get(nom) || 0) + n);
         for (const [nom, n] of Object.entries(o.d.fixer || {})) { if (n > 0) c.cartes.set(nom, n); else c.cartes.delete(nom); }
-        fichiers.set("Classeur/classeur.txt", MOTEUR.ecrireClasseur(c));
+        ecrireCl(rel, c);
+      } else if (o.f === "classeurs") {                  // classeur.creer, renommer, supprimer
+        const a = trouveCl(o.d.nom);
+        if (o.d.op === "creer") {
+          if (!a) ecrireCl(MOTEUR.cheminClasseur([], o.d.nom), { notes: [], cartes: new Map() });
+          nouveaux.push(`classeur ${o.d.nom}`);
+        } else if (o.d.op === "renommer" && a && a.toLowerCase() !== String(o.d.nouveau || "").toLowerCase()) {
+          const ra = MOTEUR.cheminClasseur([...cls], a), b = trouveCl(o.d.nouveau), t = await lire(ra);
+          await effacerCl(ra);
+          if (b) await ajouterCl(MOTEUR.cheminClasseur([...cls], b), Object.fromEntries(MOTEUR.lireClasseur(t || "").cartes));
+          else { const rb = MOTEUR.cheminClasseur([], o.d.nouveau); await lire(rb); fichiers.set(rb, t ?? "\n"); supprimes.delete(rb); cls.add(rb); }
+          nouveaux.push(`classeur ${a} renommé ${o.d.nouveau}`);
+        } else if (o.d.op === "supprimer" && a) {
+          const ra = MOTEUR.cheminClasseur([...cls], a), c = MOTEUR.lireClasseur((await lire(ra)) || "");
+          const v = o.d.vers ? trouveCl(o.d.vers) || nomsCl().find((x) => x !== a) : null;
+          if (o.d.vers && !v) continue;                      // plus aucun autre classeur où mettre ses cartes : il reste
+          if (v && v !== a) await ajouterCl(MOTEUR.cheminClasseur([...cls], v), Object.fromEntries(c.cartes));
+          await effacerCl(ra);
+          nouveaux.push(`classeur ${a} supprimé`);
+        }
+      } else if (o.f === "deplacer") {                   // classeur.deplacer
+        const { nom } = o.d, de = o.d.de || {}, vers = o.d.vers || {}, ld = {};
+        let n = Math.max(0, parseInt(o.d.n, 10) || 0), perdu = false;
+        for (const x of [de, vers]) if (x.deck != null && (ld[x.deck] = await lire(`${x.deck}/archidekt.txt`)) == null) perdu = true;
+        if (perdu) continue;                                // deck supprimé ailleurs entre-temps
+        const pd = {};
+        for (const d of Object.keys(ld)) pd[d] = (await achatsDe(d, ld[d])).poss;
+        const rde = de.classeur != null ? relCl(de.classeur) : null, rvers = vers.classeur != null ? relCl(vers.classeur) : null;
+        if (rde) n = Math.min(n, MOTEUR.lireClasseur((await lire(rde)) || "").cartes.get(nom) || 0);
+        else n = Math.min(n, parseInt(pd[de.deck][nom], 10) || 0);
+        if (!rvers) n = Math.min(n, (MOTEUR.exemplaires(MOTEUR.lire(ld[vers.deck])).get(nom) || 0) - (parseInt(pd[vers.deck][nom], 10) || 0));
+        if (n <= 0 || (rde && rde === rvers) || (de.deck != null && de.deck === vers.deck)) continue;
+        if (rde) {
+          const c = MOTEUR.lireClasseur((await lire(rde)) || ""), k = (c.cartes.get(nom) || 0) - n;
+          if (k > 0) c.cartes.set(nom, k); else c.cartes.delete(nom);
+          ecrireCl(rde, c);
+        } else ecrireAchats(de.deck, MOTEUR.retirerPossedees(pd[de.deck], { [nom]: n }));
+        if (rvers) await ajouterCl(rvers, { [nom]: n });
+        else ecrireAchats(vers.deck, { ...pd[vers.deck], [nom]: (parseInt(pd[vers.deck][nom], 10) || 0) + n });
       } else {
         const liste = await lire(`${o.deck}/archidekt.txt`);
         if (liste == null) continue;                        // deck supprimé ailleurs entre-temps
-        const changer = (texte, raison) => {                // la liste change : l'historique gardera celle d'avant
+        const changer = async (texte, raison, ranger) => {  // la liste change : l'historique gardera celle d'avant
           if (!avant.has(o.deck)) avant.set(o.deck, liste);
+          const a = await achatsDe(o.deck, liste);          // avec la liste d'avant
           fichiers.set(`${o.deck}/archidekt.txt`, texte);
           raisons.set(o.deck, [...(raisons.get(o.deck) || []), raison]);
+          const orph = MOTEUR.orphelines(a.poss, MOTEUR.lire(texte));
+          if (Object.keys(orph).length) {
+            ecrireAchats(o.deck, MOTEUR.retirerPossedees(a.poss, orph));
+            await ajouterCl(relCl(ranger), orph);
+          } else if (a.ecrire) ecrireAchats(o.deck, a.poss);
         };
         if (o.f === "deck") {
           const e = MOTEUR.lire(liste);
@@ -1257,10 +1525,10 @@
           const L0 = JSON.stringify(L);
           try { MOTEUR.modifier(e, o.op, o.d, L); } catch (_) { continue; }
           if (L && JSON.stringify(L) !== L0) fichiers.set(vf, JSON.stringify(L, null, 1));
-          changer(MOTEUR.texte(e), o.raison);
+          await changer(MOTEUR.texte(e), o.raison, o.d.ranger);
         } else if (o.f === "restaurer") {
           const t = await lire(`${o.deck}/${o.fichier}`);
-          if (t != null) changer(MOTEUR.texte(MOTEUR.lire(t)), o.raison);
+          if (t != null) await changer(MOTEUR.texte(MOTEUR.lire(t)), o.raison, o.ranger);
         } else if (o.f === "version") {                      // decks.sauver_version
           fichiers.set(`${o.deck}/${o.fichier}`, liste);
           supprimes.delete(`${o.deck}/${o.fichier}`);
@@ -1277,15 +1545,10 @@
           delete meta[o.fichier.split("/").pop()];
           fichiers.set(mf, JSON.stringify(meta, null, 1));
           nouveaux.push(`version « ${nom} » de ${titre(o.deck)} supprimée`);
-        } else if (o.f === "achats") {
-          const t = await lire(`${o.deck}/achats.json`);
-          let poss = t ? JSON.parse(t).possedees || {} : null;
-          if (!poss) {                                      // jamais noté : le deck est déjà monté (decks.possedees)
-            poss = {};
-            for (const e of MOTEUR.lire(liste)) if (MOTEUR.categorie(e) !== "Maybeboard") poss[e.nom] = (poss[e.nom] || 0) + e.n;
-          }
+        } else if (o.f === "achats") {                      // decks.marquer
+          const { poss } = await achatsDe(o.deck, liste);
           for (const [nom, n] of Object.entries(o.d)) poss[nom] = Math.max(0, parseInt(n, 10) || 0);
-          fichiers.set(`${o.deck}/achats.json`, JSON.stringify({ possedees: poss }, null, 1));
+          ecrireAchats(o.deck, poss);
         } else if (o.f === "simulation") {                   // un test du simulateur : son rapport et ses listes
           for (const [rel, t] of Object.entries(o.d)) if (/^simulations\/[\w./-]+$/.test(rel) && !rel.includes("..")) fichiers.set(`${o.deck}/${rel}`, t);
           nouveaux.push(`test de ${titre(o.deck)}`);
@@ -1317,15 +1580,19 @@
     }
     const resume = [...nouveaux, ...[...raisons.values()].flat()].slice(0, 3).join(" · ");
     const touches = new Set([...fichiers.keys(), ...supprimes].map((r) => r.split("/")[0]).concat([...origine.keys()], [...effaces]));
-    return { originaux, fichiers, supprimes, origine, effaces, resume, touches, sous };
+    return { originaux, fichiers, supprimes, origine, effaces, resume, touches, sous, corbeille };
   }
 
   // les fichiers gardés ici (@depot), puis les pages des decks touchés, refaites ici
   async function envoyerLocal(ops) {
     const d = await depot(), f = d.fichiers, depart = { ...f };
-    const r = await rejouer(ops, async (rel) => (rel in depart ? depart[rel] : null), "");
+    const r = await rejouer(ops, async (rel) => (rel in depart ? depart[rel] : null), "", Object.keys(depart));
     const renommes = new Set(r.origine.values());
-    for (const id of r.effaces) if (!renommes.has(id)) jeter(f, id);          // supprimé : dans la corbeille
+    for (const id of r.effaces) {
+      if (renommes.has(id)) continue;
+      if (r.corbeille.has(id)) f[`${id}/achats.json`] = r.corbeille.get(id);   // ses cartes rangées dans un classeur
+      jeter(f, id);                                       // supprimé : dans la corbeille
+    }
     for (const rel of Object.keys(f)) if (r.effaces.has(rel.split("/")[0])) delete f[rel];
     for (const [n, a] of r.origine) for (const rel of Object.keys(depart)) if (r.sous(rel, a)) f[n + rel.slice(a.length)] = depart[rel];
     for (const rel of r.supprimes) delete f[rel];
@@ -1769,7 +2036,10 @@
           || await uneImpression(ed.set, ed.num, "en").catch(() => null);
       },
       suggestions: async (entrees, refus, combos = {}) => {
-        const cl = Object.fromEntries(MOTEUR.lireClasseur(f["Classeur/classeur.txt"] || "").cartes);
+        const cl = {};                                  // tous les classeurs ensemble (classeur.cartes)
+        for (const rel of Object.values(MOTEUR.classeursDe(Object.keys(f)))) {
+          for (const [n, k] of MOTEUR.lireClasseur(f[rel] || "").cartes) cl[n] = (cl[n] || 0) + k;
+        }
         return etatBase.prete ? message("suggerer", [entrees, refus, cl, budget(), !!(window.REGLAGES || {}).sans_ub_suggestions, combos])
           .catch(() => ({ cartes: [], ecartees: refus })) : { cartes: [], ecartees: refus };
       },
@@ -1786,7 +2056,7 @@
   // suggestions), +1 avec l'analyse de Commander Spellbook de la liste. L'empreinte (même calcul sur le PC, compte.py ›
   // empreintes) : les fichiers du deck, le classeur et les réglages des cartes ; pour l'accueil (@index), le classeur,
   // les réglages et l'empreinte de chaque deck.
-  const FORMAT_PAGES = "1", INDEX_PAGES = "@index", BESOIN = "besoin", SEMAINE = 7 * 86400;
+  const FORMAT_PAGES = "2", INDEX_PAGES = "@index", BESOIN = "besoin", SEMAINE = 7 * 86400;
   const sha1 = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(t)))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
   async function shasDe(f) {                          // {chemin: empreinte git}, comme le compte les garde
@@ -1796,7 +2066,9 @@
   }
   async function empreintes(shas) {                   // {deck: empreinte, "@index": empreinte}
     const ligne = async (rel) => `${await sha1(rel)} ${shas[rel] || "-"}`, res = {}, parDeck = {};
-    const reg = await ligne(REG_CARTES), cl = await ligne("Classeur/classeur.txt");     // le classeur : les suggestions
+    const reg = await ligne(REG_CARTES);
+    const cls = Object.keys(shas).filter((r) => /^Classeur\/[^/]+\.txt$/.test(r)).sort();       // les classeurs : les suggestions
+    const cl = cls.length ? (await Promise.all(cls.map(ligne))).join("\n") : await ligne("Classeur/classeur.txt");
     for (const rel of Object.keys(shas)) (parDeck[rel.split("/")[0]] = parDeck[rel.split("/")[0]] || []).push(rel);
     for (const id of PAGES.decksDe(shas)) {
       res[id] = await sha1(["pages " + FORMAT_PAGES, reg, cl, ...(await Promise.all(parDeck[id].map(ligne))).sort()].join("\n"));
@@ -2325,7 +2597,7 @@
     await enAttente({ f: "supprimerVersion", deck: id, fichier });
     return { ok: true };
   }
-  async function restaurer(id, fichier) {
+  async function restaurer(id, fichier, ranger = null) {
     const texte = (await depot()).fichiers[`${id}/${fichier}`];
     if (texte == null) throw new Error(`version introuvable : ${fichier}`);
     const v = ((await api(`/api/decks/${id}/versions`).catch(() => [])).find((x) => x.fichier === fichier) || {}).nom || fichier;
@@ -2333,7 +2605,8 @@
     for (const e of entrees) if (!prec.cartes.some((c) => c.nom === e.nom)) infos[e.nom] = await ficheCarte(e.nom);
     const page = MOTEUR.page(id, entrees, prec, infos, budget());
     await surcharger({ [`/api/decks/${id}`]: page, [`/api/decks/${id}/export?format=archidekt`]: MOTEUR.texte(entrees) });
-    await enAttente({ f: "restaurer", deck: id, fichier, raison: `retour à « ${v} »` });
+    await rangerDeckIci(id, entrees, ranger);
+    await enAttente({ f: "restaurer", deck: id, fichier, raison: `retour à « ${v} »`, ranger: ranger ?? null });
     return copie(page);
   }
 
@@ -2641,7 +2914,7 @@
           for (const [rel, t] of Object.entries(contenu)) f[`${id}/${rel}`] = t;
           dep.modifies = { ...(dep.modifies || {}), [id]: Date.now() / 1000 };
           crees.push(id);
-        } else if (dossier === "Classeur" && !f["Classeur/classeur.txt"]) {
+        } else if (dossier === "Classeur" && !MOTEUR.nomsClasseurs(Object.keys(f)).length) {
           for (const [rel, t] of Object.entries(contenu)) f[`Classeur/${rel}`] = t;
         }
       }

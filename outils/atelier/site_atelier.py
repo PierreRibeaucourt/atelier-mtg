@@ -53,7 +53,7 @@ APPLI = "https://atelier-mtg.com/mes-decks/"           # l'appli en ligne, avec 
 APPLI_CHEMIN = "/mes-decks/"
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE, serveur/pages.py) : la page introuvable d'un deck privé, ouverte
 # dans un nouvel onglet depuis l'appli (Ctrl+clic), renvoie son propriétaire vers l'appli avec sa route
-ECRANS_APPLI = "deck|recherche|options|classeur|proxies|compte|deconnexion|slug|a-propos|module"
+ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module"
 BASE_CARTES = "https://app.atelier-mtg.com/base/"      # la base de cartes, toujours publiée avec l'ancienne adresse de l'appli
 SOURCE_MOTEUR = os.path.join(partage.STATIQUE, "telephone", "cartes.js")
 MOTEUR = "cartes.js?v=" + partage._version(SOURCE_MOTEUR)                 # dans recherche/

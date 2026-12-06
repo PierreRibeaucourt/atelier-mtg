@@ -322,12 +322,18 @@ function sortie(x, dans, imp = null) {
     versions: pr.length, dans: (dans || {})[cleCarte(x)] || null };
 }
 
-// dans : les cartes du deck lié {clé: "commandant" | "deck" | "maybe"} ; notes : pertinence pour ce deck {clé: note}
-function chercher(p, dans = {}, notes = null) {
+// dans : les cartes du deck lié {clé: "commandant" | "deck" | "maybe"} ; notes : pertinence pour ce deck {clé: note} ;
+// poss : ma collection {clé: [exemplaires que j'ai, dans les classeurs, nom]} (recherche._collection)
+function chercher(p, dans = {}, notes = null, poss = null) {
   prete();
   const tests = filtre(p);
   if ((p.horsdeck || "") === "1" && Object.keys(dans).length) tests.push((x) => !["deck", "commandant"].includes(dans[cleCarte(x)]));
+  const col = String(p.col || "").trim();         // 1 que j'ai, 0 que je n'ai pas, cl dans un classeur
+  if (poss && (col === "1" || p.noms === "1")) tests.push((x) => cleCarte(x) in poss);
+  else if (poss && col === "0") tests.push((x) => !(cleCarte(x) in poss));
+  else if (poss && col === "cl") tests.push((x) => ((poss[cleCarte(x)] || [0, 0])[1] > 0));
   let res = B.cartes.filter((x) => tests.every((t) => t(x)));
+  if (poss && p.noms === "1") return { total: res.length, noms: res.map((x) => poss[cleCarte(x)][2]) };   // l'écran Collection
   const ordre = p.ordre || "couleur", desc = p.sens === "desc";
   if (ordre === "pertinence" && notes) res = trier(res, (x) => [-(notes[cleCarte(x)] || 0), x.rk === null, x.rk || 0], desc);
   else res = trier(res, TRIS[ordre] || TRIS.couleur, desc);
@@ -342,7 +348,7 @@ function chercher(p, dans = {}, notes = null) {
   const pages = Math.max(1, Math.ceil(lignes.length / par));
   const page = Math.min(Math.max(1, Math.trunc(nombre(p.page) || 1)), pages);
   return { total: res.length, lignes: lignes.length, page, pages, par_page: par,
-    cartes: lignes.slice((page - 1) * par, page * par).map(([x, imp]) => sortie(x, dans, imp)) };
+    cartes: lignes.slice((page - 1) * par, page * par).map(([x, imp]) => ({ ...sortie(x, dans, imp), ...(poss ? { col: (poss[cleCarte(x)] || [0])[0] } : {}) })) };
 }
 
 function editions() {

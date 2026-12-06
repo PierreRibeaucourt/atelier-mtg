@@ -722,6 +722,24 @@ def _deck(deck):
     return res
 
 
+_col = {"index": None, "res": None}
+
+
+def _collection():
+    """Ma collection (classeur.index) : {clé de nom: [exemplaires que j'ai, dans les classeurs, nom]} ; refaite
+    seulement quand l'index change."""
+    import classeur
+    i = classeur.index(copie=False)
+    if _col["index"] is not i:
+        res = {}
+        for nom, v in i.items():
+            n = v["classeur"] + sum(x[2] for x in v["decks"])
+            if n:
+                res[ic._cle(nom).lower()] = [n, v["classeur"], nom]
+        _col.update(index=i, res=res)
+    return _col["res"]
+
+
 # ---------------------------------------------------------------- recherche
 def _filtre(p, b):
     """Les critères (paramètres de la page) -> une fonction carte -> bool."""
@@ -913,7 +931,17 @@ def chercher(p, deck=None):
     dans = _deck(deck)
     if (p.get("horsdeck") or "") == "1" and dans:
         tests.append(lambda x: dans.get(x["_cle"]) not in ("deck", "commandant"))
+    col = (p.get("col") or "").strip()             # ma collection : 1 que j'ai, 0 que je n'ai pas, cl dans un classeur
+    poss = _collection()                             # combien j'en ai : « J'en ai 2 » sur chaque carte, et le critère Collection
+    if col == "1" or p.get("noms") == "1":
+        tests.append(lambda x: x["_cle"] in poss)
+    elif col == "0":
+        tests.append(lambda x: x["_cle"] not in poss)
+    elif col == "cl":
+        tests.append(lambda x: (poss.get(x["_cle"]) or [0, 0])[1] > 0)
     res = [x for x in b["cartes"] if all(t(x) for t in tests)]
+    if p.get("noms") == "1":                         # l'écran Collection : les noms seulement, il trie et pagine lui-même
+        return dict(total=len(res), noms=[poss[x["_cle"]][2] for x in res])
     ordre = p.get("ordre") or "couleur"
     if ordre == "pertinence" and deck:               # pour le deck lié : son thème, puis la popularité (suggestions.py)
         import suggestions
@@ -934,8 +962,11 @@ def chercher(p, deck=None):
     pages = max(1, -(-len(lignes) // par))
     page = min(max(1, int(_nombre(p.get("page")) or 1)), pages)
     morceau = lignes[(page - 1) * par: page * par]
-    return dict(total=total, lignes=len(lignes), page=page, pages=pages, par_page=par,
-                cartes=[_sortie(x, b, dans, imp, jour) for x, imp in morceau], base=etat_base())
+    cartes = [_sortie(x, b, dans, imp, jour) for x, imp in morceau]
+    if poss is not None:                             # combien j'en ai
+        for c, (x, _) in zip(cartes, morceau):
+            c["col"] = (poss.get(x["_cle"]) or [0])[0]
+    return dict(total=total, lignes=len(lignes), page=page, pages=pages, par_page=par, cartes=cartes, base=etat_base())
 
 
 def editions():

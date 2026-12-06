@@ -264,8 +264,7 @@ window.PAGES = (() => {
     const nomsCb = [...new Set(((sp.sb && sp.sb.combos) || []).flatMap((c) => c.cartes))];
     const Icb = { ...(await o.fiches(nomsCb.filter((n) => !fiches[n]))), ...fiches };
     api[`${R}/combos`] = combosDeck(sp.sb, Icb, dansDe(jeuDe(entrees).map((e) => e.nom)), null);
-    const achats = json(f[`${id}/achats.json`], null);
-    api[`${R}/achats`] = { possedees: achats ? achats.possedees || {} : Object.fromEntries([...compter(nomsJeu(entrees))]) };
+    api[`${R}/achats`] = { possedees: MOTEUR.possedeesDe(f[`${id}/achats.json`] ?? null, entrees).poss };     // decks.possedees
     api[`${R}/suggestions`] = await o.suggestions(entrees, json(f[`${id}/suggestions.json`], {}).ecartees || [], presque(sp.sb));
     // comparer deux versions dans la page : chaque liste, et les fiches de toutes leurs cartes (partage.capturer)
     const listes = {};
@@ -287,28 +286,34 @@ window.PAGES = (() => {
     return { deck: id, date: Date.now() / 1000, api, comparer: { listes, infos } };
   }
 
-  // ------------------------------------------------------------------ l'accueil, le classeur, où sont mes cartes
+  // ------------------------------------------------------------------ l'accueil, les classeurs, où sont mes cartes
   async function index(f, pages, o) {
     const decks = Object.keys(pages).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-    const classeur = MOTEUR.lireClasseur(f["Classeur/classeur.txt"] || "").cartes;
-    const nomsCl = [...classeur.keys()].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1));
+    const chemins = Object.keys(f).filter((r) => f[r] != null), classeurs = MOTEUR.nomsClasseurs(chemins), par = {}, tout = new Map();
+    for (const cl of classeurs) {                       // classeur.par_classeur
+      par[cl] = MOTEUR.lireClasseur(f[MOTEUR.cheminClasseur(chemins, cl)] || "").cartes;
+      for (const [n, k] of par[cl]) { if (!tout.has(n)) tout.set(n, {}); tout.get(n)[cl] = k; }
+    }
+    const somme = (v) => Object.values(v).reduce((s, k) => s + k, 0);
+    const nomsCl = [...tout.keys()].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1));
     const I = await o.fiches(nomsCl);
     const ouSont = {};
-    for (const n of nomsCl) ouSont[n] = { classeur: classeur.get(n), decks: [] };
+    for (const n of nomsCl) ouSont[n] = { classeur: somme(tout.get(n)), classeurs: { ...tout.get(n) }, decks: [] };
     for (const id of decks) {
       const besoin = new Map();
       for (const e of MOTEUR.lire(f[`${id}/archidekt.txt`] || "")) {
         if (MOTEUR.categorie(e) !== "Maybeboard" && !MOTEUR.BASES.has(e.nom)) besoin.set(e.nom, (besoin.get(e.nom) || 0) + e.n);
       }
       const poss = pages[id].api[`/api/decks/${id}/achats`].possedees;
-      for (const [n, k] of besoin) (ouSont[n] = ouSont[n] || { classeur: 0, decks: [] }).decks.push([id, k, Math.min(k, parseInt(poss[n], 10) || 0)]);
+      for (const [n, k] of besoin) (ouSont[n] = ouSont[n] || { classeur: 0, classeurs: {}, decks: [] }).decks.push([id, k, Math.min(k, parseInt(poss[n], 10) || 0)]);
     }
     const frDe = {};
     for (const id of decks) for (const c of pages[id].api[`/api/decks/${id}`].cartes) frDe[c.nom] = c.info.fr;
     for (const [n, v] of Object.entries(ouSont)) v.fr = (I[n] || {}).fr ?? frDe[n] ?? null;
     return {
       "/api/decks": decks.map((id) => MOTEUR.resume(pages[id].api[`/api/decks/${id}`])),
-      "/api/classeur": { cartes: nomsCl.map((n) => ({ nom: n, n: classeur.get(n), info: I[n] || {} })) },
+      "/api/classeur": { cartes: nomsCl.map((n) => ({ nom: n, n: somme(tout.get(n)), classeurs: tout.get(n), info: I[n] || {} })),
+        classeurs: classeurs.map((cl) => ({ nom: cl, n: [...par[cl].values()].reduce((s, k) => s + k, 0) })) },
       "/api/ou-sont": ouSont,
     };
   }

@@ -532,45 +532,22 @@ def api_ouvrir_dossier():
 
 @app.get("/api/classeur")
 def api_classeur():
-    """Les cartes du classeur (Classeur/classeur.txt), avec nom français, prix et image."""
+    """Les cartes des classeurs (Classeur/*.txt), avec nom français, prix et image : {cartes: [{nom, n (tous les
+    classeurs), classeurs: {classeur: n}, info}], classeurs: [{nom, n}]} (les classeurs dans leur ordre)."""
     import classeur
-    c = classeur.cartes()
-    I = ic.infos(list(c))
-    return jsonify(cartes=[dict(nom=n, n=k, info=I.get(n) or {}) for n, k in sorted(c.items(), key=lambda x: x[0].lower())])
+    pc = classeur.par_classeur()
+    tout = {}
+    for cl, c in pc.items():
+        for nom, k in c.items():
+            tout.setdefault(nom, {})[cl] = k
+    I = ic.infos(list(tout))
+    return jsonify(cartes=[dict(nom=n, n=sum(v.values()), classeurs=v, info=I.get(n) or {})
+                           for n, v in sorted(tout.items(), key=lambda x: x[0].lower())],
+                   classeurs=[dict(nom=cl, n=sum(c.values())) for cl, c in pc.items()])
 
 
-@app.post("/api/classeur")
-def api_classeur_modifier():
-    """{liste : texte collé} ajoute ces cartes, noms corrigés comme à la création d'un deck ; {nom, n} : le nombre
-    d'exemplaires de cette carte (0 = retirée). Renvoie le classeur, et les noms introuvables."""
-    import classeur
-    d = request.get_json() or {}
-    inconnues = []
-    if "liste" in d:
-        ajouts = classeur.lire_liste(str(d["liste"]))
-        I = ic.infos(list(ajouts))
-        propres = {}
-        for nom, n in ajouts.items():
-            if I.get(nom):
-                propres[I[nom]["nom"]] = propres.get(I[nom]["nom"], 0) + n
-            else:
-                inconnues.append(nom)
-        classeur.ajouter(propres)
-        en_fond(lambda: (ic.noms_francais(list(propres)), ic.rafraichir_prix(list(propres))))
-    elif "nom" in d:
-        classeur.fixer(str(d["nom"]), int(d.get("n", 0)))
-    return jsonify(cartes=api_classeur().get_json()["cartes"], inconnues=inconnues)
-
-
-@app.post("/api/classeur/importer")
-def api_classeur_importer():
-    """Une collection exportée d'une autre appli (CSV de ManaBox, Moxfield, Archidekt… ou liste) : {texte, sans_decks,
-    remplacer, apercu}. sans_decks : sans les exemplaires déjà notés dans les decks (le classeur, c'est le reste) ;
-    remplacer : le classeur devient cette collection ; apercu : rien n'est écrit. Renvoie {cartes, en_decks, inconnues}
-    (en exemplaires), et le classeur s'il a changé."""
-    import classeur
-    d = request.get_json() or {}
-    lues = classeur.lire_fichier(str(d.get("texte") or ""))
+def _noms_propres(lues):
+    """Counter de noms lus (liste, CSV) → ({nom exact: exemplaires}, [introuvables])."""
     I = ic.infos(list(lues))
     propres, inconnues = {}, []
     for nom, n in lues.items():
@@ -578,6 +555,65 @@ def api_classeur_importer():
             propres[I[nom]["nom"]] = propres.get(I[nom]["nom"], 0) + n
         else:
             inconnues.append(nom)
+    return propres, inconnues
+
+
+@app.post("/api/classeur")
+def api_classeur_modifier():
+    """{liste : texte collé} ajoute ces cartes, noms corrigés comme à la création d'un deck ; {nom, n} : le nombre
+    d'exemplaires de cette carte (0 = retirée) ; {classeur} : dans ce classeur (aucun : le premier). Renvoie les
+    classeurs (api_classeur), et les noms introuvables."""
+    import classeur
+    d = request.get_json() or {}
+    inconnues = []
+    if "liste" in d:
+        propres, inconnues = _noms_propres(classeur.lire_liste(str(d["liste"])))
+        classeur.ajouter(propres, d.get("classeur"))
+        en_fond(lambda: (ic.noms_francais(list(propres)), ic.rafraichir_prix(list(propres))))
+    elif "nom" in d:
+        classeur.fixer(str(d["nom"]), int(d.get("n", 0)), d.get("classeur"))
+    return jsonify(**api_classeur().get_json(), inconnues=inconnues)
+
+
+@app.post("/api/classeurs")
+def api_classeurs():
+    """{op: creer, nom} · {op: renommer, nom, nouveau} · {op: supprimer, nom, vers (ses cartes y vont ; aucun : elles
+    quittent la collection)}. Renvoie les classeurs (api_classeur) et {nom} : le classeur créé ou renommé."""
+    import classeur
+    d = request.get_json() or {}
+    op, nom = d.get("op"), d.get("nom")
+    if op == "creer":
+        nom = classeur.creer(nom)
+    elif op == "renommer":
+        nom = classeur.renommer(nom, d.get("nouveau"))
+    elif op == "supprimer":
+        classeur.supprimer(nom, d.get("vers") or None)
+        nom = None
+    else:
+        raise ValueError(f"opération inconnue : {op}")
+    return jsonify(**api_classeur().get_json(), nom=nom)
+
+
+@app.post("/api/collection/deplacer")
+def api_deplacer():
+    """{nom, n, de, vers} : de et vers sont {classeur: nom} ou {deck: dossier} (« Prendre » : d'un classeur vers un
+    deck). Renvoie {n : exemplaires déplacés, possedees : {deck: cartes que j'y ai}}."""
+    import classeur
+    d = request.get_json() or {}
+    n = classeur.deplacer(str(d.get("nom") or ""), int(d.get("n") or 1), d.get("de") or {}, d.get("vers") or {})
+    ds = {x["deck"] for x in (d.get("de"), d.get("vers")) if isinstance(x, dict) and x.get("deck")}
+    return jsonify(n=n, possedees={deck: decks.possedees(deck) for deck in ds})
+
+
+@app.post("/api/classeur/importer")
+def api_classeur_importer():
+    """Une collection exportée d'une autre appli (CSV de ManaBox, Moxfield, Archidekt… ou liste) : {texte, sans_decks,
+    remplacer, apercu, classeur}. sans_decks : sans les exemplaires déjà notés dans les decks (le classeur, c'est le
+    reste) ; remplacer : ce classeur devient cette collection ; apercu : rien n'est écrit ; classeur : où elles vont
+    (aucun : le premier). Renvoie {cartes, en_decks, inconnues} (en exemplaires), et les classeurs s'ils ont changé."""
+    import classeur
+    d = request.get_json() or {}
+    propres, inconnues = _noms_propres(classeur.lire_fichier(str(d.get("texte") or "")))
     dans_decks = {nom: sum(x[2] for x in v["decks"]) for nom, v in classeur.index().items()}
     en_decks = sum(min(n, dans_decks.get(nom, 0)) for nom, n in propres.items())
     r = dict(cartes=sum(propres.values()), en_decks=en_decks, inconnues=sorted(inconnues))
@@ -586,22 +622,38 @@ def api_classeur_importer():
     if d.get("sans_decks"):
         propres = {nom: n - min(n, dans_decks.get(nom, 0)) for nom, n in propres.items()}
     if d.get("remplacer"):
-        classeur.remplacer(propres)
+        classeur.remplacer(propres, d.get("classeur"))
     else:
-        classeur.ajouter(propres)
+        classeur.ajouter(propres, d.get("classeur"))
     en_fond(lambda: (ic.noms_francais(list(propres)), ic.rafraichir_prix(list(propres))))
-    return jsonify(**r, classeur=api_classeur().get_json()["cartes"])
+    c = api_classeur().get_json()
+    return jsonify(**r, classeur=c["cartes"], classeurs=c["classeurs"])
+
+
+@app.get("/api/collection")
+def api_collection():
+    """Ma collection, les cartes que j'ai (classeurs et decks) : {cartes: [{nom, n (que j'ai), classeurs: {classeur: n},
+    decks: [[deck, joués, que j'ai]], info}], classeurs: [{nom, n}], decks: [{id, titre}]}."""
+    import classeur
+    i = classeur.index()
+    a = {nom: v["classeur"] + sum(x[2] for x in v["decks"]) for nom, v in i.items()}
+    noms = sorted((n for n, k in a.items() if k), key=str.lower)
+    I = ic.infos(noms)
+    return jsonify(cartes=[dict(nom=n, n=a[n], classeurs=i[n]["classeurs"], decks=i[n]["decks"], info=I.get(n) or {}) for n in noms],
+                   classeurs=[dict(nom=cl, n=sum(c.values())) for cl, c in classeur.par_classeur().items()],
+                   decks=[dict(id=d, titre=d.removeprefix("Deck ")) for d in decks.dossiers()
+                          if os.path.exists(decks.chemin(d))])
 
 
 @app.get("/api/ou-sont")
 def api_ou_sont():
-    """Où sont mes cartes, pour ne pas racheter une carte que j'ai déjà : {nom: {classeur, decks: [[deck, joués, que
-    j'ai]]}} ; nom=… : cette carte seulement."""
+    """Où sont mes cartes, pour ne pas racheter une carte que j'ai déjà : {nom: {classeur (tous les classeurs),
+    classeurs: {classeur: n}, decks: [[deck, joués, que j'ai]]}} ; nom=… : cette carte seulement."""
     import classeur
     i = classeur.index()
     nom = request.args.get("nom")
     if nom:
-        return jsonify({nom: i.get(nom, {"classeur": 0, "decks": []})})
+        return jsonify({nom: i.get(nom, {"classeur": 0, "classeurs": {}, "decks": []})})
     I = ic.infos(list(i))
     for n, v in i.items():
         v["fr"] = (I.get(n) or {}).get("fr")
@@ -711,8 +763,13 @@ def api_importer_decks():
 
 @app.post("/api/decks/<path:deck>/supprimer")
 def api_supprimer(deck):
-    """Le deck part dans la corbeille ; sa page partagée est retirée du site (en fond : il faut le réseau)."""
+    """Le deck part dans la corbeille ; sa page partagée est retirée du site (en fond : il faut le réseau). {ranger :
+    classeur} : les cartes que j'y ai vont d'abord dans ce classeur."""
+    import classeur
     import partage
+    vers = (request.get_json(silent=True) or {}).get("ranger")
+    if vers:                                            # « Remettre ses cartes dans … » : avant la corbeille
+        classeur.vider_deck(deck, vers)
     r = decks.supprimer(deck)
     if deck in partage._registre():
         en_fond(partage.retirer, deck)
@@ -774,8 +831,11 @@ def api_deck(deck):
 
 @app.post("/api/decks/<path:deck>/modifier")
 def api_modifier(deck):
+    import classeur
     d = request.get_json()
+    decks.possedees(deck)                               # un achats.json d'avant : mis au propre avec la liste d'avant
     entrees = decks.modifier(deck, d["op"], d)
+    classeur.ranger(deck, d.get("ranger"))              # une carte que j'avais, retirée : dans ce classeur (aucun : le 1er)
     nouveaux = [n for n in decks.noms(entrees) if n not in ic._charge()["cartes"]]
     if nouveaux:
         ic.infos(nouveaux)
@@ -878,7 +938,11 @@ def api_supprimer_version(deck):
 
 @app.post("/api/decks/<path:deck>/restaurer")
 def api_restaurer(deck):
-    decks.restaurer(deck, request.get_json()["fichier"])
+    import classeur
+    d = request.get_json()
+    decks.possedees(deck)
+    decks.restaurer(deck, d["fichier"])
+    classeur.ranger(deck, d.get("ranger"))
     return jsonify(resume_deck(deck, avec_cartes=True))
 
 

@@ -320,7 +320,7 @@ const DEUX_CHOIX = (petit = "") => `<span class="deux-choix"><a class="btn btn-a
 // route écrite dans l'adresse (lien « #/… », location.hash = …) est traduite (hashchange, plus bas).
 const SITE_APPLI = !!TELEPHONE && !PARTAGE && !window.ATELIER_VOIR;
 const CHEMIN_APPLI = SITE_APPLI ? new URL(".", document.currentScript.src).pathname : "";
-const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module"]);
+const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module"]);
 const pseudoLocal = () => { try { return (JSON.parse(localStorage.getItem("atelier-compte") || "null") || {}).pseudo || ""; } catch (_) { return ""; } };
 function adresseDeRoute(h) {
   const p = pseudoLocal(), r = String(h || "").replace(/^#\/?/, "");
@@ -380,7 +380,7 @@ if (PARTAGE) {
   const depot = PARTAGE.atelier ? esc(PARTAGE.atelier) : "";
   if (CHEZ_UN_AUTRE) {
     $(".logo").href = MES_DECKS_URL;
-    for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-classeur", "#/classeur"], ["#lien-options", "#/options"]]) $(id).href = MES_DECKS_URL + h;
+    for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-classeur", "#/collection"], ["#lien-options", "#/options"]]) $(id).href = MES_DECKS_URL + h;
   } else if (PARTAGE.recherche) $("#lien-recherche").href = PARTAGE.recherche;
   // lien instantané (voir/ de l'appli) : la liste au moment du partage
   if (PARTAGE.instantane && CHEZ_UN_AUTRE) $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-partage"><p>Deck tel qu'il était au moment du partage.</p></div>`);
@@ -447,7 +447,7 @@ function erreur(e) {
 // les trois écrans principaux. Le « + » de l'écran flotte au-dessus. Le thème passe dans les Options.
 ICONES.engrenage = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
 ICONES.reglages = '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>';
-const ECRANS_APPLI = [["", "Decks", "cartes"], ["classeur", "Classeur", "livre"], ["recherche", "Recherche", "chercher"], ["options", "Options", "engrenage"]];
+const ECRANS_APPLI = [["", "Decks", "cartes"], ["collection", "Collection", "livre"], ["recherche", "Recherche", "chercher"], ["options", "Options", "engrenage"]];
 if (ECRAN_TELEPHONE) {
   const barre = $(".barre"), champ = $("#aller");
   barre.insertAdjacentHTML("afterbegin", `<a id="app-retour" class="btn btn-discret btn-icone" aria-label="Retour" hidden>${ico("precedent")}</a>`);
@@ -486,7 +486,7 @@ function barreAppli(parts, qs) {
     if (rd) retour = `#/deck/${enc(rd)}`;
   } else if (parts[0] === "options") titre = "Options";
   else if (parts[0] === "compte") { titre = "Mon compte"; retour = "#/"; }
-  else if (parts[0] === "classeur") titre = "Classeur";
+  else if (parts[0] === "collection") { titre = "Collection"; etat.menuEcran = () => (col.menu ? col.menu() : []); }
   else if (parts[0]) retour = "#/";
   else etat.menuEcran = () => [["Importer des decks…", modaleImportDecks, "", "dossier"], ...(claudeMasque() ? [] : [["Demander à Claude", () => (TELEPHONE && TELEPHONE.pc ? ouvrirChat() : surPC("claude")), "", "discussion"]])];
   $("#app-titre").textContent = titre;
@@ -495,7 +495,7 @@ function barreAppli(parts, qs) {
   if (retour) r.href = retour;
   $(".barre .logo").hidden = !!retour;
   $("#app-menu").hidden = !etat.menuEcran;
-  const ecran = ["recherche", "options", "classeur"].includes(parts[0]) && !rd ? parts[0] : "";
+  const ecran = ["recherche", "options", "collection"].includes(parts[0]) && !rd ? parts[0] : "";
   $$(".app-onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.ecran === ecran));
 }
 
@@ -997,8 +997,8 @@ function majTitre() {
   } else if (parts[0] === "recherche") {
     const p = new URLSearchParams(qs || "");
     t = ["Recherche avancée", p.get("nom") && `« ${p.get("nom")} »`, (p.get("deck") || "").replace(/^Deck /, "")].filter(Boolean).join(" · ");
-  } else if (parts[0] === "options" || parts[0] === "classeur") {
-    t = parts[0] === "options" ? "Options" : "Classeur";
+  } else if (parts[0] === "options" || parts[0] === "collection") {
+    t = parts[0] === "options" ? "Options" : "Collection";
   } else if (parts[0] === "proxies") {
     t = "Proxies · " + (new URLSearchParams(qs || "").get("deck") || "").replace(/^Deck /, "");
   }
@@ -1029,6 +1029,7 @@ async function route() {
     const voulue = new URL(adresseDeRoute(routeActuelle), location.href).href;
     if (location.href !== voulue) history.replaceState(history.state, "", voulue);
   }
+  if (/^#\/classeur(\?|$)/.test(routeHash())) remplacerRoute("#/collection");          // l'ancienne adresse
   majTitre();
   const [chemin, qs] = routeHash().replace(/^#\/?/, "").split(/\?(.*)/s);
   const parts = chemin.split("/");
@@ -1037,8 +1038,8 @@ async function route() {
   if (ecran !== etat.ecran) { etat.ecran = ecran; scrollTo(0, 0); }
   $("#lien-recherche").classList.toggle("actif", parts[0] === "recherche" && !new URLSearchParams(qs || "").get("deck"));   // pour un deck : son bandeau
   $("#lien-options").classList.toggle("actif", parts[0] === "options");
-  $("#lien-classeur").classList.toggle("actif", parts[0] === "classeur");
-  vue.classList.toggle("vue-large", ["recherche", "options", "classeur", "proxies"].includes(parts[0]));
+  $("#lien-classeur").classList.toggle("actif", parts[0] === "collection");
+  vue.classList.toggle("vue-large", ["recherche", "options", "collection", "proxies"].includes(parts[0]));
   vue.classList.remove("vue-pleine");                       // la page « C'est quoi » la remet : son en-tête prend toute la largeur
   document.body.classList.toggle("impression", parts[0] === "proxies");   // à l'impression, rien d'autre que les feuilles
   try {
@@ -1056,7 +1057,7 @@ async function route() {
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "deconnexion") await deconnexionDemandee();
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "module") await vueModule(parts[1], parts[2]);
     else if (!PARTAGE && parts[0] === "options") await vueOptions();
-    else if (!PARTAGE && parts[0] === "classeur") await vueClasseur();
+    else if (!PARTAGE && parts[0] === "collection") await vueCollection(new URLSearchParams(qs || ""));
     else if (!PARTAGE && parts[0] === "proxies") await vueProxies(new URLSearchParams(qs || ""));
     else if (parts[0] === "deck" && parts[1]) await vueDeck(decodeURIComponent(parts[1]), parts[2] || "liste", parts[3] ? decodeURIComponent(parts[3]) : null);
     else await vueAccueil();
@@ -2254,13 +2255,6 @@ async function vueOptions() {
   optionsGenerales($("#opt-general"), await api("/api/options"));
 }
 
-// le classeur : un écran à lui (bouton du haut ; sur le téléphone, onglet du bas)
-function vueClasseur() {
-  vue.innerHTML = `<nav class="fil" aria-label="Fil d'Ariane"><a href="#/">Mes decks</a><span aria-hidden="true">›</span><span aria-current="page">Classeur</span></nav>
-    <section class="panneau options" id="opt-classeur"></section>`;
-  return classeurOptions($("#opt-classeur"));
-}
-
 // téléphone et navigateur : le compte, les réglages des cartes, le thème
 function optionsTelephone() {
   vue.innerHTML = `<nav class="fil" aria-label="Fil d'Ariane"><a href="#/">Mes decks</a><span aria-hidden="true">›</span><span aria-current="page">Options</span></nav>
@@ -2482,11 +2476,11 @@ function optionsGenerales(el, o) {
   optionsCompte($("#opt-compte", el));
 }
 
-// le classeur, présenté comme les résultats de la recherche : en-têtes Coul. · Nom VO · Nom VF · Type · Coût · Qté · Prix
-// (un clic trie, un second inverse), 30 cartes par page, en liste ou en images ; la couleur rangée comme Magic-Ville :
+// la collection, présentée comme les résultats de la recherche : en-têtes Coul. · Nom VO · Nom VF · Type · Coût · Où · Qté ·
+// Prix (un clic trie, un second inverse), 30 cartes par page, en liste ou en images ; la couleur rangée comme Magic-Ville :
 // W, U, B, R, G, bicolores, multicolores, incolores, puis les terrains
-const COLONNES_CLASSEUR = [["couleur", "Coul."], ["nom", "Nom VO"], ["nomfr", "Nom VF"], ["type", "Type"], ["ccm", "Coût"], ["n", "Qté"], ["prix", "Prix"]];
-const TRI_CLASSEUR_DESC = { prix: true, n: true };          // sens naturel : les plus chères, les plus nombreuses d'abord
+const COLONNES_COLLECTION = [["couleur", "Coul."], ["nom", "Nom VO"], ["nomfr", "Nom VF"], ["type", "Type"], ["ccm", "Coût"], ["ou", "Où"], ["n", "Qté"], ["prix", "Prix"]];
+const TRI_COLLECTION_DESC = { prix: true, n: true };        // sens naturel : les plus chères, les plus nombreuses d'abord
 // cartes par page des listes (recherche, classeur, suggestions) : un seul réglage, choisi en bas de liste
 const PAR_PAGE_CHOIX = [30, 60, 120, 240];                  // 30 : comme Magic-Ville ; mêmes valeurs côté serveur (recherche.py)
 const parPage = () => { const n = +PREF.get("par-page", 30); return PAR_PAGE_CHOIX.includes(n) ? n : 30; };
@@ -2506,30 +2500,32 @@ const cmpListes = (a, b) => {
 };
 const mvCarte = (x) => x.info.mv ?? 0;
 const estTerrainInfo = (x) => (/\bLand\b/.test(x.info.type || "") ? 1 : 0);
-const TRI_CLASSEUR = {
+const TRI_COLLECTION = {
   nom: () => 0,                                              // le nom départage toujours
   nomfr: (a, b) => sansAccent(a.info.fr || a.nom).localeCompare(sansAccent(b.info.fr || b.nom)),
   couleur: (a, b) => cmpListes(cleCouleur(a.info), cleCouleur(b.info)) || mvCarte(a) - mvCarte(b),
   ccm: (a, b) => estTerrainInfo(a) - estTerrainInfo(b) || mvCarte(a) - mvCarte(b),        // les terrains à la fin
   type: (a, b) => ORDRE_TYPES.indexOf(typeCarte(a.info.type)) - ORDRE_TYPES.indexOf(typeCarte(b.info.type)) || mvCarte(a) - mvCarte(b),
+  ou: (a, b) => a.ou.localeCompare(b.ou, "fr"),
   prix: (a, b) => (a.info.prix ?? -1) - (b.info.prix ?? -1),
   n: (a, b) => a.n - b.n,
 };
 
-// une carte du classeur au format des résultats de la recherche : même présentation, même fiche
-const carteClasseur = (x) => {
+// une carte de la collection au format des résultats de la recherche : même présentation, même fiche ; n : combien
+// j'en ai là où je regarde, cl : le classeur dont on règle le nombre (− / +) et ncl : combien il y en a
+const carteCollection = (x) => {
   const f = x.info || {};
-  return { nom: x.nom, n: x.n, fr: f.fr, cout: f.cout, type: f.type, type_fr: f.fr_type, pt: f.pt, texte: f.texte, texte_fr: f.fr_texte,
-    prix: f.prix, prix_lien: f.prix_lien, image: f.image, petite: f.petite, image_dos: (f.dos && f.dos.image) || "", gc: f.gc,
-    legal: !["banned", "not_legal"].includes(f.legal), couleurs: f.couleurs || [] };
+  return { nom: x.nom, n: x.n, ou: x.ou, cl: x.cl, ncl: x.ncl, fr: f.fr, cout: f.cout, type: f.type, type_fr: f.fr_type, pt: f.pt, texte: f.texte,
+    texte_fr: f.fr_texte, prix: f.prix, prix_lien: f.prix_lien, image: f.image, petite: f.petite, image_dos: (f.dos && f.dos.image) || "",
+    gc: f.gc, legal: !["banned", "not_legal"].includes(f.legal), couleurs: f.couleurs || [] };
 };
 
-const qteClasseur = (x) => `<span class="cl-qte">
-    <button type="button" class="btn-menu ecrit" data-n="${x.n - 1}" aria-label="Un de moins : ${esc(x.nom)}" title="Un de moins">${ico("moins")}</button>
+const qteCollection = (x) => (x.cl == null ? `<span class="cl-qte"><span class="cl-n">${x.n}</span></span>` : `<span class="cl-qte">
+    <button type="button" class="btn-menu ecrit" data-n="${(x.ncl ?? x.n) - 1}" aria-label="Un de moins : ${esc(x.nom)}">${ico("moins")}</button>
     <span class="cl-n">${x.n}</span>
-    <button type="button" class="btn-menu ecrit" data-n="${x.n + 1}" aria-label="Un de plus : ${esc(x.nom)}" title="Un de plus">${ico("plus")}</button></span>`;
+    <button type="button" class="btn-menu ecrit" data-n="${(x.ncl ?? x.n) + 1}" aria-label="Un de plus : ${esc(x.nom)}">${ico("plus")}</button></span>`);
 
-function ligneClasseur(x, i) {
+function ligneCollection(x, i) {
   const cher = (x.prix || 0) > BUDGET;
   const apercu = `data-image="${esc(x.image)}" data-legende="${esc(`${x.fr || x.nom} — ${prixRch(x)}`)}" ${cher ? 'data-cher="1"' : ""}`;
   const texte = (x.texte_fr || x.texte || "").split("\n").map((l) => l.trim() === "//" ? "<hr>" : l.trim() ? `<p>${texteMana(l)}</p>` : "").join("");
@@ -2540,8 +2536,9 @@ function ligneClasseur(x, i) {
     <div class="rch-vf">${x.fr && x.fr !== x.nom ? `<button type="button" class="rch-nom" data-act="ouvrir" ${apercu}>${esc(x.fr)}</button>` : ""}</div>
     <div class="rch-typecourt">${esc(TYPE_COURT[typeCarte(x.type)] || "")}</div>
     <div class="rch-cm">${mana(x.cout)}</div>
-    ${qteClasseur(x)}
-    <div class="rch-prix"><a class="prix ${cher ? "cher" : ""}" href="${esc(x.prix_lien || lienCardmarket(x.nom))}" target="_blank" rel="noopener" title="Cardmarket">${prixRch(x)}</a></div>
+    <div class="col-ou">${esc(x.ou)}</div>
+    ${qteCollection(x)}
+    <div class="rch-prix"><a class="prix ${cher ? "cher" : ""}" href="${esc(x.prix_lien || lienCardmarket(x.nom))}" target="_blank" rel="noopener">${prixRch(x)}</a></div>
     <div class="rch-detail">
       <div class="rch-type">${esc(x.type_fr || x.type || "")}</div>
       ${texte ? `<div class="rch-texte fs-texte">${texte}</div>` : ""}
@@ -2550,79 +2547,283 @@ function ligneClasseur(x, i) {
   </article>`;
 }
 
-function carteImageClasseur(x, i) {
+function carteImageCollection(x, i) {
   const cher = (x.prix || 0) > BUDGET;
   return `<div class="carte-v rch-carte-v" data-i="${i}" data-nom="${esc(x.nom)}">
     <button type="button" class="pile" data-act="ouvrir" aria-label="${esc(x.nom)} : fiche">${imageCarte({ petite: x.petite, image: x.image, nom: x.nom }, "recto")}</button>
-    <div class="legende-v"><span class="nom-v" title="${esc(x.nom + (x.fr && x.fr !== x.nom ? " — " + x.fr : ""))}">${esc(x.fr || x.nom)}</span><span class="prix-v ${cher ? "cher" : ""}">${prixRch(x)}</span></div>
-    <div class="rch-actions-v">${qteClasseur(x)}</div>
+    <div class="legende-v"><span class="nom-v">${esc(x.fr || x.nom)}</span><span class="prix-v ${cher ? "cher" : ""}">${prixRch(x)}</span></div>
+    <div class="col-ou-v">${esc(x.ou)}</div>
+    <div class="rch-actions-v">${qteCollection(x)}</div>
   </div>`;
 }
 
-// le classeur : les cartes qu'on a en dehors des decks (Classeur/classeur.txt, sur ce PC seulement)
-async function classeurOptions(el) {
-  let cartes = [], vus = [], page = 1;
-  let tri = PREF.get("tri-classeur", "nom");
-  if (!TRI_CLASSEUR[tri]) tri = "nom";
-  let sens = PREF.get("sens-classeur", TRI_CLASSEUR_DESC[tri] ? "desc" : "asc");
-  let vueImages = PREF.get("vue-classeur", "liste") === "images";
-  el.innerHTML = `<div class="opt-titre"><h2>${ico("livre")}Classeur</h2>
-      <label class="btn btn-petit btn-discret ecrit" id="cl-importer">${ico("dossier")}Importer une collection…<input type="file" class="fichier-cache" accept=".csv,.txt,text/csv,text/plain"></label>
-      <button type="button" class="btn btn-petit btn-discret" id="cl-copier">${ico("copier")}Copier la liste</button></div>
-    <div class="cl-outils"><div id="cl-ajout" class="ecrit"></div><input class="champ" id="cl-filtre" type="search" placeholder="Filtrer…" aria-label="Filtrer le classeur"></div>
-    <details class="cl-coller ecrit"><summary>Coller une liste</summary>
-      <textarea class="champ" id="cl-liste" rows="6" placeholder="1 Sol Ring&#10;2 Lightning Bolt&#10;…"></textarea>
-      <div class="boutons"><button class="btn btn-accent btn-petit" id="cl-ajouter">Ajouter au classeur</button></div></details>
-    <details class="cl-coller" id="cl-partagees"><summary>Dans plusieurs decks</summary><div id="cl-partagees-res"></div></details>
-    <div id="cl-res"><p class="chargement">Chargement…</p></div>`;
-  const res = $("#cl-res", el), filtre = $("#cl-filtre", el);
-  const nb = (l) => l.reduce((s, x) => s + x.n, 0);
-  const entete = () => `<div class="rch-cols">${COLONNES_CLASSEUR.map(([k, l]) => {
-    const actif = tri === k;
-    return `<button type="button" class="rch-col ${actif ? "actif" : ""}" data-tri="${k}" aria-pressed="${actif}">${l}${actif ? `<span aria-label="${sens === "desc" ? "décroissant" : "croissant"}">${sens === "desc" ? "↓" : "↑"}</span>` : ""}</button>`;
-  }).join("")}</div>`;
+// les critères de la recherche avancée que la feuille Filtres reprend (mêmes noms, même moteur : recherche.py, cartes.js)
+const COL_CRIT = ["coul", "oblig", "id", "types", "tm", "texte", "mvmin", "mvmax", "prixmin", "prixmax", "fn"];
+const COL_GROUPES = [["coul", "oblig", "id"], ["types", "tm"], ["texte"], ["mvmin", "mvmax"], ["prixmin", "prixmax"], ["fn"]];   // une puce chacun
+const col = { menu: null };                               // les actions de l'écran, pour « … » de l'appli du téléphone
+
+// ma collection : les cartes que j'ai, dans mes classeurs et dans mes decks. Où : #/collection?ou=classeurs&cl=…,
+// ?ou=decks&deck=…, prendre=1 (au classeur, et un deck en manque), plusieurs=1 (jouée dans plusieurs decks) ; les
+// critères de la recherche (Filtres) dans l'adresse aussi
+async function vueCollection(params) {
+  vue.innerHTML = `<nav class="fil" aria-label="Fil d'Ariane"><a href="#/">Mes decks</a><span aria-hidden="true">›</span><span aria-current="page">Collection</span></nav>
+    <section class="panneau options" id="col"></section>`;
+  return ecranCollection($("#col"), params);
+}
+
+async function ecranCollection(el, params) {
+  const s = { ou: ["classeurs", "decks"].includes(params.get("ou")) ? params.get("ou") : "tout", cl: params.get("cl") || "", deck: params.get("deck") || "",
+    prendre: params.get("prendre") === "1", plusieurs: params.get("plusieurs") === "1", q: params.get("q") || "",
+    crit: Object.fromEntries(COL_CRIT.map((k) => [k, params.get(k) || ""]).filter(([, v]) => v)) };
+  let data = { cartes: [], classeurs: [], decks: [] }, trouves = null, vus = [], page = 1, numero = 0;
+  let tri = PREF.get("tri-collection", "nom");
+  if (!TRI_COLLECTION[tri]) tri = "nom";
+  let sens = PREF.get("sens-collection", TRI_COLLECTION_DESC[tri] ? "desc" : "asc");
+  let vueImages = PREF.get("vue-collection", "liste") === "images";
+  el.innerHTML = `<div class="opt-titre col-tete"><h2>${ico("livre")}Collection</h2>
+      <button type="button" class="btn btn-petit btn-discret" data-act="classeurs">${ico("livre")}Classeurs</button>
+      <button type="button" class="btn btn-petit btn-discret" data-act="copier">${ico("copier")}Copier la liste</button>
+      <button type="button" class="btn btn-accent ecrit" id="btn-ajouter" data-act="ajouter">${ico("plus")}<span class="txt">Ajouter</span></button></div>
+    <div class="col-barre">
+      <input class="champ" id="col-q" type="search" placeholder="Chercher une carte" aria-label="Chercher dans ma collection" value="${esc(s.q)}">
+      <button type="button" class="btn" data-act="filtres">${ico("reglages")}Filtres<span class="col-nb"></span></button>
+    </div>
+    <div class="col-lieux" id="col-lieux"></div>
+    <div class="puces col-puces" id="col-puces"></div>
+    <div id="col-res"><p class="chargement">Chargement…</p></div>`;
+  const res = $("#col-res", el), champ = $("#col-q", el);
+  const titre = (id) => ((data.decks.find((d) => d.id === id) || {}).titre || id.replace(/^Deck /, ""));
+  const plusieursCl = () => data.classeurs.length > 1;
+  // dans l'adresse, sans recharger l'écran (retour arrière, lien depuis un deck)
+  const adresse = () => {
+    const p = new URLSearchParams();
+    if (s.ou !== "tout") p.set("ou", s.ou);
+    if (s.ou === "classeurs" && s.cl) p.set("cl", s.cl);
+    if (s.ou === "decks" && s.deck) p.set("deck", s.deck);
+    if (s.prendre) p.set("prendre", "1");
+    if (s.plusieurs) p.set("plusieurs", "1");
+    if (s.q) p.set("q", s.q);
+    for (const [k, v] of Object.entries(s.crit)) if (v) p.set(k, v);
+    remplacerRoute("#/collection" + (p.toString() ? "?" + p : ""));
+  };
+  // combien j'en ai là où je regarde : tout, les classeurs (ou l'un d'eux), les decks (ou l'un d'eux)
+  const nDans = (x) => {
+    const cls = Object.entries(x.classeurs), dks = x.decks.filter((d) => d[2] > 0);
+    if (s.ou === "classeurs") return s.cl ? x.classeurs[s.cl] || 0 : cls.reduce((t, [, k]) => t + k, 0);
+    if (s.ou === "decks") return s.deck ? (dks.find((d) => d[0] === s.deck) || [0, 0, 0])[2] : dks.reduce((t, d) => t + d[2], 0);
+    return x.n;
+  };
+  const ouTexte = (x) => {
+    const p = Object.keys(x.classeurs), dks = x.decks.filter((d) => d[2] > 0).map((d) => titre(d[0]));
+    p.push(...(dks.length > 3 ? [`${dks.length} decks`] : dks));
+    const manque = x.decks.filter((d) => d[2] < d[1]).map((d) => titre(d[0]));
+    if (manque.length) p.push(`manque à ${manque.length > 2 ? `${manque.length} decks` : manque.join(", ")}`);
+    return p.join(" · ");
+  };
+  const aPrendre = (x) => Object.keys(x.classeurs).length && x.decks.some((d) => d[2] < d[1]);
+  const lieux = () => {
+    const somme = (f) => data.cartes.reduce((t, x) => t + f(x), 0);
+    const nCl = somme((x) => Object.values(x.classeurs).reduce((a, k) => a + k, 0)), nDk = somme((x) => x.decks.reduce((a, d) => a + d[2], 0));
+    const seg = [["tout", "Tout", nCl + nDk], ["classeurs", plusieursCl() ? "Classeurs" : "Classeur", nCl], ["decks", "Decks", nDk]];
+    $("#col-lieux", el).innerHTML = `<div class="segments segments-pages" role="group" aria-label="Où">${seg.map(([k, l, n]) =>
+      `<button type="button" data-ou="${k}" class="${s.ou === k ? "actif" : ""}" aria-pressed="${s.ou === k}"><span class="seg-lib">${l}</span> <span class="col-seg-n">${sepMilliers(n)}</span></button>`).join("")}</div>
+      ${s.ou === "classeurs" && plusieursCl() ? `<select class="champ champ-petit" id="col-cl" aria-label="Classeur"><option value="">Tous les classeurs</option>${data.classeurs.map((c) =>
+        `<option value="${esc(c.nom)}" ${c.nom === s.cl ? "selected" : ""}>${esc(c.nom)} · ${sepMilliers(c.n)}</option>`).join("")}</select>` : ""}
+      ${s.ou === "decks" ? `<div class="fn-champ col-deck"><input class="champ champ-petit" id="col-deck" type="search" autocomplete="off"
+        placeholder="Tous les decks" value="${esc(s.deck ? titre(s.deck) : "")}" aria-label="Deck" role="combobox" aria-expanded="false"
+        aria-controls="col-decks" aria-autocomplete="list"><div id="col-decks" class="fn-liste" role="listbox" hidden></div></div>` : ""}`;
+    if (s.ou === "decks") brancherDecks($("#col-deck", el), $("#col-decks", el));
+  };
+  // le champ du deck : au clic, tous les decks (avec combien de mes cartes y sont) ; en tapant, ceux qui correspondent
+  // (nom ou commandant) ; flèches, Entrée, Échap ; « Tous les decks » en tête
+  const brancherDecks = (champ, boite) => {
+    let trouves = [], actif = 0;
+    const nb = new Map();
+    for (const x of data.cartes) for (const d of x.decks) nb.set(d[0], (nb.get(d[0]) || 0) + d[2]);
+    const ligne = (d, i) => `<button type="button" class="aller-item ${i === actif ? "choisi" : ""}" data-i="${i}" role="option">
+        <span class="identite">${d.id ? identiteHtml(d.identite) : ""}</span>
+        <span class="aller-nom">${esc(d.titre)}</span>
+        <span class="aller-cmd">${d.id ? esc([nomsCommandants(d), nb.get(d.id) ? `${sepMilliers(nb.get(d.id))} carte${nb.get(d.id) > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "))
+          : `${sepMilliers(data.decks.length)} deck${data.decks.length > 1 ? "s" : ""}`}</span></button>`;
+    const ouvrir = async (toutes = false) => {
+      const ds = (await listeDecks()).filter((d) => data.decks.some((e) => e.id === d.id)).sort((a, b) => a.titre.localeCompare(b.titre));
+      const q = toutes ? "" : sansAccent(champ.value.trim());
+      trouves = q ? ds.filter((d) => sansAccent(`${d.titre} ${nomsCommandants(d)}`).includes(q))
+        .sort((a, b) => sansAccent(b.titre).startsWith(q) - sansAccent(a.titre).startsWith(q)) : [{ id: "", titre: "Tous les decks" }, ...ds];
+      actif = 0;
+      boite.innerHTML = trouves.length ? trouves.map(ligne).join("") : `<div class="aller-vide muet petit">Aucun deck.</div>`;
+      boite.hidden = false;
+      boite.scrollTop = 0;
+      champ.setAttribute("aria-expanded", "true");
+    };
+    const fermer = () => { boite.hidden = true; champ.setAttribute("aria-expanded", "false"); };
+    const marque = () => $$(".aller-item", boite).forEach((b, i) => b.classList.toggle("choisi", i === actif));
+    const prendre = (d) => { fermer(); champ.blur(); s.deck = d.id; page = 1; tout(); };
+    champ.addEventListener("focus", () => { champ.select(); ouvrir(true); });
+    champ.addEventListener("input", () => ouvrir());
+    champ.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (boite.hidden) return ouvrir(true);
+        if (!trouves.length) return;
+        actif = (actif + (ev.key === "ArrowDown" ? 1 : -1) + trouves.length) % trouves.length;
+        marque();
+        $$(".aller-item", boite)[actif].scrollIntoView({ block: "nearest" });
+      } else if (ev.key === "Enter") { ev.preventDefault(); if (!boite.hidden && trouves[actif]) prendre(trouves[actif]); }
+      else if (ev.key === "Escape") { fermer(); champ.blur(); }
+    });
+    boite.addEventListener("mousedown", (ev) => { if (ev.target.closest(".aller-item")) ev.preventDefault(); });
+    boite.addEventListener("mousemove", (ev) => {
+      const b = ev.target.closest(".aller-item");
+      if (b && +b.dataset.i !== actif) { actif = +b.dataset.i; marque(); }
+    });
+    boite.addEventListener("click", (ev) => { const b = ev.target.closest(".aller-item"); if (b) prendre(trouves[+b.dataset.i]); });
+    champ.addEventListener("blur", () => setTimeout(() => { fermer(); champ.value = s.deck ? titre(s.deck) : ""; }, 150));
+  };
+  // les filtres en cours, en puces (✕ : retiré) ; Filtres montre combien il y en a
+  const puces = () => {
+    const groupes = COL_GROUPES.filter((g) => g.some((k) => s.crit[k]))
+      .map((g) => [g.join(","), resumeCrit(Object.fromEntries(g.map((k) => [k, s.crit[k] || ""]))).join(", ")]).filter(([, t]) => t);
+    const l = [...(s.prendre ? [["prendre", "À prendre au classeur"]] : []), ...(s.plusieurs ? [["plusieurs", "Dans plusieurs decks"]] : []), ...groupes];
+    $("#col-puces", el).innerHTML = l.map(([k, t]) => `<span class="puce puce-1"><span class="puce-nom">${esc(t)}</span>
+      <button type="button" data-ote="${esc(k)}" aria-label="Retirer : ${esc(t)}">✕</button></span>`).join("");
+    $(".col-nb", el).textContent = l.length ? ` · ${l.length}` : "";
+  };
+  const critActifs = () => Object.values(s.crit).some(Boolean);
+  // les critères de la recherche : le moteur dit quelles cartes de ma collection y répondent (la base de cartes)
+  const chercherNoms = async (crit) => {
+    const p = new URLSearchParams({ fr: "1", en: "1", tm: "1", mvx: "1", fx: "1", ex: "1", ...crit, noms: "1" });
+    return new Set((await api("/api/recherche?" + p)).noms);
+  };
+  const dansQ = (x) => { const q = sansAccent(s.q.trim()); return !q || sansAccent(x.nom + " " + (x.info.fr || "")).includes(q); };
+  const filtrer = (x, noms = trouves, b = s) => !!nDans(x) && (!b.prendre || aPrendre(x)) && (!b.plusieurs || x.decks.length > 1)
+    && (!noms || noms.has(x.nom)) && dansQ(x);
+  // les exemplaires que la liste montrerait (« Voir 9 cartes » de Filtres, comme l'en-tête de la liste)
+  const compte = (noms, b) => data.cartes.reduce((t, x) => t + (filtrer(x, noms, b) ? nDans(x) : 0), 0);
+  // − / + : le classeur regardé, ou le seul classeur de la carte (dans plusieurs : sa fiche) ; rien dans la vue Decks
+  const clDe = (x) => {
+    if (s.ou === "decks") return null;
+    if (s.ou === "classeurs" && s.cl) return s.cl;
+    const k = Object.keys(x.classeurs);
+    return k.length === 1 ? k[0] : null;
+  };
   const rendre = () => {
-    const q = sansAccent(filtre.value.trim()), dir = sens === "desc" ? -1 : 1;
-    vus = cartes.filter((x) => !q || sansAccent(x.nom + " " + (x.info.fr || "")).includes(q))
-      .sort((a, b) => dir * TRI_CLASSEUR[tri](a, b) || (tri === "nom" ? dir : 1) * a.nom.localeCompare(b.nom)).map(carteClasseur);
+    const dir = sens === "desc" ? -1 : 1;
+    vus = data.cartes.filter((x) => filtrer(x)).map((x) => { const cl = clDe(x); return { ...x, n: nDans(x), ou: ouTexte(x), cl, ncl: cl ? x.classeurs[cl] || 0 : null }; })
+      .sort((a, b) => dir * TRI_COLLECTION[tri](a, b) || (tri === "nom" ? dir : 1) * a.nom.localeCompare(b.nom)).map(carteCollection);
     const par = parPage(), pages = Math.max(1, Math.ceil(vus.length / par));
     page = Math.min(Math.max(1, page), pages);
-    const debut = (page - 1) * par, r = { page, pages }, n = nb(vus);
+    const debut = (page - 1) * par, r = { page, pages }, n = vus.reduce((t, x) => t + x.n, 0);
+    const entete = `<div class="rch-cols">${COLONNES_COLLECTION.map(([k, l]) => {
+      const actif = tri === k;
+      return `<button type="button" class="rch-col ${actif ? "actif" : ""}" data-tri="${k}" aria-pressed="${actif}">${l}${actif ? `<span aria-label="${sens === "desc" ? "décroissant" : "croissant"}">${sens === "desc" ? "↓" : "↑"}</span>` : ""}</button>`;
+    }).join("")}</div>`;
     res.innerHTML = `
       <div class="rch-entete">
-        <div class="rch-compte"><strong>${sepMilliers(n)} carte${n > 1 ? "s" : ""}</strong> <span class="muet">· ${euros(vus.reduce((s, x) => s + (x.prix || 0) * x.n, 0))}</span></div>
+        <div class="rch-compte"><strong>${sepMilliers(n)} carte${n > 1 ? "s" : ""}</strong> <span class="muet">· ${euros(vus.reduce((t, x) => t + (x.prix || 0) * x.n, 0))}</span></div>
         ${paginationRch(r)}
         <div class="rch-outils"><div class="segments" role="group" aria-label="Affichage">${[["liste", "Liste"], ["images", "Images"]].map(([k, l]) =>
           `<button type="button" data-vue="${k}" class="${(k === "images") === vueImages ? "actif" : ""}" aria-pressed="${(k === "images") === vueImages}">${l}</button>`).join("")}</div></div>
       </div>
-      ${vus.length ? `<div class="rch-liste ${vueImages ? "etale" : "avec-images cl-table"}">${vueImages ? "" : entete()}${vus.slice(debut, debut + par)
-        .map((x, j) => (vueImages ? carteImageClasseur : ligneClasseur)(x, debut + j)).join("")}</div>`
-        : `<div class="panneau vide"><p>Aucune carte.</p></div>`}
+      ${vus.length ? `<div class="rch-liste ${vueImages ? "etale" : "avec-images col-table"}">${vueImages ? "" : entete}${vus.slice(debut, debut + par)
+        .map((x, j) => (vueImages ? carteImageCollection : ligneCollection)(x, debut + j)).join("")}</div>`
+        : `<div class="panneau vide"><p>${data.cartes.length ? "Aucune carte." : "Aucune carte pour l'instant."}</p></div>`}
       ${basDeListe(r, vus.length)}`;
   };
-  const modifier = async (corps) => {
-    const avant = nb(cartes);
-    const r = await api("/api/classeur", { method: "POST", body: corps });
-    cartes = r.cartes;
+  const tout = async () => {                        // les filtres changent : les noms du moteur, puis la liste
+    const k = ++numero;
+    lieux();
+    puces();
+    adresse();
+    if (!critActifs()) trouves = null;
+    else {
+      res.innerHTML = `<p class="chargement">Recherche…</p>`;
+      try { trouves = await chercherNoms(s.crit); }
+      catch (e) {
+        if (k !== numero) return;
+        if (/pas encore prête/.test(e.message)) {
+          res.innerHTML = `<div class="panneau"><p>La base de cartes ${TELEPHONE ? "arrive" : "se construit"} : les filtres seront prêts dans un instant.</p></div>`;
+          await attendre(3000);
+          if (k === numero && res.isConnected) tout();
+          return;
+        }
+        res.innerHTML = `<p class="erreur">${esc(e.message)}</p>`;
+        return;
+      }
+      if (k !== numero) return;
+    }
     rendre();
-    return { n: nb(cartes) - avant, inconnues: r.inconnues };
   };
+  const recharger = async () => { data = await api("/api/collection"); if (s.cl && !data.classeurs.some((c) => c.nom === s.cl)) s.cl = ""; };
+
+  // ---- changer le nombre d'exemplaires dans un classeur (− / +, la fiche, Ajouter) : la liste suit sans tout relire
+  const majClasseur = (r) => {
+    data.classeurs = r.classeurs || data.classeurs;
+    const dans = new Map((r.cartes || []).map((x) => [x.nom, x]));
+    for (const x of data.cartes) {
+      const c = dans.get(x.nom);
+      x.classeurs = c ? { ...(c.classeurs || {}) } : {};
+      x.n = Object.values(x.classeurs).reduce((t, k) => t + k, 0) + x.decks.reduce((t, d) => t + d[2], 0);
+    }
+    for (const [nom, c] of dans) if (!data.cartes.some((x) => x.nom === nom)) data.cartes.push({ nom, n: c.n, classeurs: { ...(c.classeurs || {}) }, decks: [], info: c.info || {} });
+    data.cartes = data.cartes.filter((x) => x.n > 0).sort((a, b) => (a.nom.toLowerCase() < b.nom.toLowerCase() ? -1 : 1));
+  };
+  const modifier = async (corps) => {
+    const r = await api("/api/classeur", { method: "POST", body: corps });
+    majClasseur(r);
+    lieux();
+    rendre();
+    return r;
+  };
+
+  // ---- les actions de l'écran (« … » de l'appli du téléphone : Classeurs et Copier la liste)
+  const copier = async () => {
+    try {
+      await navigator.clipboard.writeText(vus.map((x) => `${x.n} ${x.nom}`).join("\n") + "\n");
+      toast(`${sepMilliers(vus.length)} carte${vus.length > 1 ? "s" : ""} copiée${vus.length > 1 ? "s" : ""}.`);
+    } catch (e) { erreur(e); }
+  };
+  const actions = {
+    ajouter: () => modaleAjoutCollection(data, s.ou === "classeurs" && s.cl ? s.cl : "", async (r) => { majClasseur(r); lieux(); rendre(); }),
+    classeurs: () => modaleClasseurs(data, async () => { await recharger(); tout(); }),
+    copier,
+    filtres: async () => {
+      if (!rch.fonctions) rch.fonctions = (await api("/api/recherche/fonctions").catch(() => [])) || [];     // le nom des fonctions
+      if (!rch.fonctions.length) rch.fonctions = null;
+      modaleFiltresCollection(s, data, { compte, chercherNoms }, () => { page = 1; tout(); });
+    },
+  };
+  col.menu = () => [["Classeurs", actions.classeurs, "", "livre"], ["Copier la liste", copier, "", "copier"]];
+  el.addEventListener("click", (ev) => {
+    const a = ev.target.closest(".col-tete [data-act], .col-barre [data-act]");
+    if (a) return actions[a.dataset.act]();
+    const ou = ev.target.closest("[data-ou]");
+    if (ou) { s.ou = ou.dataset.ou; s.cl = ""; s.deck = ""; page = 1; return tout(); }
+    const o = ev.target.closest("[data-ote]");
+    if (o) {
+      if (["prendre", "plusieurs"].includes(o.dataset.ote)) s[o.dataset.ote] = false;
+      else for (const k of o.dataset.ote.split(",")) delete s.crit[k];
+      page = 1;
+      return tout();
+    }
+  });
+  el.addEventListener("change", (ev) => {
+    if (ev.target.id === "col-cl") { s.cl = ev.target.value; page = 1; return tout(); }
+  });
+  let minuteur;
+  champ.oninput = () => { clearTimeout(minuteur); minuteur = setTimeout(() => { s.q = champ.value; page = 1; adresse(); rendre(); }, 120); };
   res.onclick = async (ev) => {
-    const col = ev.target.closest(".rch-col");
-    if (col) {                                               // en-tête : trier, ou inverser l'ordre
-      if (col.dataset.tri === tri) sens = sens === "desc" ? "asc" : "desc";
-      else { tri = col.dataset.tri; sens = TRI_CLASSEUR_DESC[tri] ? "desc" : "asc"; }
-      PREF.set("tri-classeur", tri);
-      PREF.set("sens-classeur", sens);
+    const c = ev.target.closest(".rch-col");
+    if (c) {                                                 // en-tête : trier, ou inverser l'ordre
+      if (c.dataset.tri === tri) sens = sens === "desc" ? "asc" : "desc";
+      else { tri = c.dataset.tri; sens = TRI_COLLECTION_DESC[tri] ? "desc" : "asc"; }
+      PREF.set("tri-collection", tri);
+      PREF.set("sens-collection", sens);
       page = 1;
       return rendre();
     }
     const v = ev.target.closest("[data-vue]");
-    if (v) {
-      vueImages = v.dataset.vue === "images";
-      PREF.set("vue-classeur", v.dataset.vue);
-      return rendre();
-    }
+    if (v) { vueImages = v.dataset.vue === "images"; PREF.set("vue-collection", v.dataset.vue); return rendre(); }
     const p = ev.target.closest("[data-page]");
     if (p) {
       const bas = !!p.closest(".rch-bas");
@@ -2633,8 +2834,9 @@ async function classeurOptions(el) {
     }
     const b = ev.target.closest("[data-n]");
     if (b) {
+      const x = vus[+b.closest("[data-i]").dataset.i];
       b.disabled = true;
-      try { await modifier({ nom: b.closest("[data-nom]").dataset.nom, n: +b.dataset.n }); } catch (e) { erreur(e); b.disabled = false; }
+      try { await modifier({ nom: x.nom, n: +b.dataset.n, classeur: x.cl }); } catch (e) { erreur(e); b.disabled = false; }
       return;
     }
     const o = ev.target.closest('[data-act="ouvrir"]');
@@ -2646,44 +2848,260 @@ async function classeurOptions(el) {
     page = +ev.target.value || 1;
     rendre();
   };
-  filtre.oninput = () => { page = 1; rendre(); };
-  const rech = rechercheCarte($("#cl-ajout", el), { deck: () => null, placeholder: "Ajouter une carte…",
-    surChoix: async (x) => {
-      try { await modifier({ liste: "1 " + x.nom }); toast(`${x.fr || x.nom} : dans le classeur.`); rech.vider(); } catch (e) { erreur(e); }
-    } });
-  $("#cl-ajouter", el).onclick = async (ev) => {
-    const t = $("#cl-liste", el), b = ev.currentTarget;
-    if (!t.value.trim()) return;
-    b.disabled = true;
-    try {
-      const { n, inconnues } = await modifier({ liste: t.value });
-      t.value = inconnues.join("\n");                 // les introuvables restent, à corriger
-      toast([n && `${n} carte${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""}.`,
-        inconnues.length && `Introuvable${inconnues.length > 1 ? "s" : ""} : ${inconnues.join(", ")}`].filter(Boolean).join(" "));
-    } catch (e) { erreur(e); }
-    b.disabled = false;
-  };
-  $("#cl-importer input", el).onchange = async (ev) => {
-    const f = ev.target.files[0];
-    ev.target.value = "";
-    if (f) importerCollection(f, cartes.length, (nouv) => { cartes = nouv; page = 1; rendre(); });
-  };
-  $("#cl-partagees", el).ontoggle = (ev) => { if (ev.target.open) cartesPartagees($("#cl-partagees-res", el)); };
-  $("#cl-copier", el).onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(cartes.map((x) => `${x.n} ${x.nom}`).join("\n") + "\n");
-      toast("Liste copiée.");
-    } catch (e) { erreur(e); }
-  };
   try {
-    cartes = (await api("/api/classeur")).cartes;
-    rendre();
+    await recharger();
+    await tout();
   } catch (e) { res.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; }
 }
 
-// une collection exportée d'une autre appli (CSV de ManaBox, Moxfield, Archidekt… ou liste) : aperçu, puis ajout au
+// Filtres : où (au classeur et en manque dans un deck, dans plusieurs decks) et les critères de la recherche avancée les
+// plus courants ; le bouton du bas dit combien de cartes il reste. « Recherche avancée » : tous les critères, dans ma
+// collection
+function modaleFiltresCollection(s, data, { compte, chercherNoms }, fin) {
+  const c = { ...s.crit };
+  ouvrirModale(`<h2>Filtres</h2>
+    <form class="col-filtres" id="col-filtres" autocomplete="off">
+      <section><h3>Où</h3><div class="rch-bascules">
+        <button type="button" class="rch-bascule ${s.prendre ? "actif" : ""}" data-bascule="prendre" aria-pressed="${s.prendre}">À prendre au classeur</button>
+        <button type="button" class="rch-bascule ${s.plusieurs ? "actif" : ""}" data-bascule="plusieurs" aria-pressed="${s.plusieurs}">Dans plusieurs decks</button></div></section>
+      <section><h3>Couleurs</h3>${rchSymboles("coul", c.coul, "WUBRGC", c.oblig)}
+        <p class="rch-explic muet petit"><span class="rch-explic-txt">${esc(texteCouleurs(c.coul, c.oblig, c.id === "1"))}</span><button type="button" class="aide-q" data-act="aide-couleurs" aria-label="Pense-bête des couleurs">?</button></p>
+        <div class="rch-cases">${rchCase("id", "Identité de couleur", c)}</div></section>
+      <section><h3>Types</h3><div class="rch-types">${RCH_TYPES.map(([k, l]) => `<label class="rch-case"><input type="checkbox" name="types" value="${k}" ${(c.types || "").split(",").includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></section>
+      <section><h3>Texte <button type="button" class="aide-q" data-act="aide-texte" aria-label="Pense-bête de la recherche texte">?</button></h3>
+        <input class="champ" name="texte" type="search" value="${esc(c.texte || "")}" placeholder="défaussez, &quot;chaque adversaire&quot;…"></section>
+      <section class="col-nombres"><h3>Valeur de mana · Prix</h3>
+        <label>Min ${rchChamp("mvmin", c, 'inputmode="decimal" size="3"')}</label><label>Max ${rchChamp("mvmax", c, 'inputmode="decimal" size="3"')}</label>
+        <label>Prix max ${rchChamp("prixmax", c, 'inputmode="decimal" size="4"')} €</label>
+        ${BUDGET < Infinity ? `<button type="button" class="btn btn-petit" data-act="budget">≤ ${BUDGET_TXT}</button>` : ""}</section>
+      <section><h3>Fonctions</h3><div class="rch-bascules">${FN_RAPIDES.map((k) => `<button type="button" class="rch-bascule ${(c.fn || "").split(",").includes(k) ? "actif" : ""}" data-fn="${k}" aria-pressed="${(c.fn || "").split(",").includes(k)}">${esc(nomFn(k, true))}</button>`).join("")}</div></section>
+      <p><a class="lien-discret" data-act="avancee" href="#/recherche">${ico("chercher")}Recherche avancée dans ma collection</a></p>
+    </form>
+    <div class="boutons"><button type="button" class="btn btn-discret" data-act="raz">Tout effacer</button>
+      <button type="button" class="btn btn-accent" data-act="voir">Voir les cartes</button></div>`, (b) => {
+    const form = $("#col-filtres", b), voir = $('[data-act="voir"]', b);
+    let numero = 0, minuteur;
+    const lire = () => {
+      const r = {};
+      for (const n of ["texte", "mvmin", "mvmax", "prixmax"]) { const v = form.elements[n].value.trim(); if (v) r[n] = v; }
+      if (c.prixmin) r.prixmin = c.prixmin;                  // gardé s'il vient de la recherche avancée
+      const coul = $$(".rch-sym.actif", form).map((x) => x.dataset.k).join(""), oblig = $$(".rch-sym.oblig", form).map((x) => x.dataset.k).join("");
+      if (coul) r.coul = coul;
+      if (oblig) r.oblig = oblig;
+      if (form.elements.id.checked) r.id = "1";
+      const types = $$('input[name="types"]:checked', form).map((x) => x.value).join(",");
+      if (types) { r.types = types; if (c.tm) r.tm = c.tm; }
+      const fn = $$("[data-fn].actif", form).map((x) => x.dataset.fn).join(",");
+      if (fn) r.fn = fn;
+      return r;
+    };
+    const bascules = () => Object.fromEntries($$("[data-bascule]", form).map((x) => [x.dataset.bascule, x.classList.contains("actif")]));
+    const compter = async () => {                         // « Voir 9 cartes »
+      const k = ++numero, crit = lire(), bs = bascules();
+      voir.textContent = "Voir les cartes";
+      let noms = null;
+      if (Object.keys(crit).length) { try { noms = await chercherNoms(crit); } catch (_) { return; } }
+      if (k !== numero) return;
+      const n = compte(noms, bs);
+      voir.textContent = n ? `Voir ${sepMilliers(n)} carte${n > 1 ? "s" : ""}` : "Aucune carte";
+    };
+    const plusTard = () => { clearTimeout(minuteur); minuteur = setTimeout(compter, 250); };
+    form.addEventListener("input", plusTard);
+    form.addEventListener("change", (ev) => { if (ev.target.name === "id") majTexteCouleurs(form); plusTard(); });
+    form.addEventListener("submit", (ev) => ev.preventDefault());
+    b.addEventListener("click", (ev) => {
+      const sym = ev.target.closest(".rch-sym");
+      if (sym) {
+        marquerCouleur(sym, !sym.classList.contains("actif") ? "actif" : sym.classList.contains("oblig") || sym.dataset.k === "C" ? "" : "oblig");
+        majTexteCouleurs(form);
+        return plusTard();
+      }
+      const t = ev.target.closest("[data-bascule], [data-fn]");
+      if (t) { const on = !t.classList.contains("actif"); t.classList.toggle("actif", on); t.setAttribute("aria-pressed", on); return plusTard(); }
+      const a = ev.target.closest("[data-act]");
+      if (!a) return;
+      if (a.dataset.act === "aide-couleurs") return penseBeteCouleurs(form);
+      if (a.dataset.act === "aide-texte") return penseBeteTexte(form);
+      if (a.dataset.act === "budget") { form.elements.prixmax.value = String(BUDGET); return plusTard(); }
+      if (a.dataset.act === "raz") {
+        form.reset();
+        for (const x of $$(".rch-sym", form)) marquerCouleur(x, "");
+        for (const x of $$("[data-bascule].actif, [data-fn].actif", form)) { x.classList.remove("actif"); x.setAttribute("aria-pressed", "false"); }
+        for (const n of ["texte", "mvmin", "mvmax", "prixmax"]) form.elements[n].value = "";
+        for (const x of $$('input[type="checkbox"]', form)) x.checked = false;
+        delete c.prixmin;
+        majTexteCouleurs(form);
+        return plusTard();
+      }
+      if (a.dataset.act === "avancee") {                    // tous les critères : la recherche avancée, dans ma collection
+        ev.preventDefault();
+        fermerModale();
+        location.hash = "#/recherche?" + critVersHash({ ...RCH_DEFAUTS, format: "", ...lire(), col: "1", r: "1" });
+        return;
+      }
+      if (a.dataset.act === "voir") {
+        s.crit = lire();
+        Object.assign(s, bascules());
+        fermerModale();
+        fin();
+      }
+    });
+    compter();
+  }, { focus: false });
+}
+
+// Ajouter : on tape, on touche la carte, elle va dans le classeur choisi ; le champ reste ouvert pour la suivante. Aussi :
+// coller une liste, importer une collection (CSV de ManaBox, Moxfield…)
+function modaleAjoutCollection(data, choisi, fin) {
+  const noms = data.classeurs.map((c) => c.nom);
+  let cl = noms.includes(choisi) ? choisi : noms[0] || "Classeur", total = 0;
+  const ajoutees = new Map();                                // nom → {fr, n dans le classeur}
+  ouvrirModale(`<h2>Ajouter</h2>
+    <div id="ca-champ"></div>
+    ${noms.length > 1 ? `<label class="opt-champ col-dans"><span>Dans</span><select class="champ" id="ca-cl">${noms.map((n) =>
+      `<option value="${esc(n)}" ${n === cl ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
+    <div id="ca-liste" class="col-ajoutees"></div>
+    <details class="cl-coller"><summary>Coller une liste</summary>
+      <textarea class="champ" id="ca-texte" rows="6" placeholder="1 Sol Ring&#10;2 Lightning Bolt&#10;…"></textarea>
+      <div class="form-ligne"><button type="button" class="btn btn-petit" id="ca-coller">Ajouter ces cartes</button></div></details>
+    <label class="btn btn-discret ecrit col-importer">${ico("dossier")}Importer une collection…<input type="file" class="fichier-cache" accept=".csv,.txt,text/csv,text/plain"></label>
+    <div class="boutons"><span class="muet" id="ca-total"></span><button type="button" class="btn btn-accent" id="ca-fin">Terminé</button></div>`, (b) => {
+    const liste = $("#ca-liste", b);
+    const rendre = () => {
+      liste.innerHTML = [...ajoutees].reverse().map(([nom, x]) => `<div class="col-ajoutee" data-nom="${esc(nom)}">
+          <span class="nom"><span class="en">${esc(nom)}</span>${x.fr && x.fr !== nom ? `<span class="fr muet">${esc(x.fr)}</span>` : ""}</span>
+          ${qteCollection({ nom, n: x.n, cl })}</div>`).join("");
+      $("#ca-total", b).textContent = total ? `${sepMilliers(total)} carte${total > 1 ? "s" : ""}` : "";
+    };
+    const ecrire = async (corps) => {
+      const r = await api("/api/classeur", { method: "POST", body: { ...corps, classeur: cl } });
+      fin(r);
+      return r;
+    };
+    const dans = (r, nom) => ((r.cartes || []).find((x) => x.nom === nom) || { classeurs: {} }).classeurs[cl] || 0;
+    const rech = rechercheCarte($("#ca-champ", b), { deck: () => null, placeholder: "Nom de la carte…",
+      surChoix: async (x) => {
+        try {
+          const r = await ecrire({ liste: "1 " + x.nom });
+          ajoutees.delete(x.nom);
+          ajoutees.set(x.nom, { fr: x.fr, n: dans(r, x.nom) });
+          total += 1;
+          rendre();
+          rech.vider();
+        } catch (e) { erreur(e); }
+      } });
+    if ($("#ca-cl", b)) $("#ca-cl", b).onchange = (ev) => { cl = ev.target.value; ajoutees.clear(); rendre(); };
+    liste.onclick = async (ev) => {
+      const bt = ev.target.closest("[data-n]");
+      if (!bt) return;
+      const nom = bt.closest("[data-nom]").dataset.nom, x = ajoutees.get(nom), n = Math.max(0, +bt.dataset.n);
+      bt.disabled = true;
+      try {
+        const r = await ecrire({ nom, n });
+        total += n - x.n;
+        x.n = dans(r, nom);
+        rendre();
+      } catch (e) { erreur(e); bt.disabled = false; }
+    };
+    $("#ca-coller", b).onclick = async (ev) => {
+      const t = $("#ca-texte", b), bt = ev.currentTarget;
+      if (!t.value.trim()) return;
+      bt.disabled = true;
+      try {
+        const avant = (data.classeurs.find((c) => c.nom === cl) || { n: 0 }).n;
+        const r = await ecrire({ liste: t.value });
+        const n = ((r.classeurs || []).find((c) => c.nom === cl) || { n: 0 }).n - avant;
+        total += n;
+        t.value = (r.inconnues || []).join("\n");              // les introuvables restent, à corriger
+        rendre();
+        toast([n && `${n} carte${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""}.`,
+          (r.inconnues || []).length && `Introuvable${r.inconnues.length > 1 ? "s" : ""} : ${r.inconnues.join(", ")}`].filter(Boolean).join(" "));
+      } catch (e) { erreur(e); }
+      bt.disabled = false;
+    };
+    $(".col-importer input", b).onchange = (ev) => {
+      const f = ev.target.files[0];
+      ev.target.value = "";
+      if (f) importerCollection(f, cl, (data.classeurs.find((c) => c.nom === cl) || { n: 0 }).n, fin);
+    };
+    $("#ca-fin", b).onclick = () => fermerModale();
+    rendre();
+  });
+}
+
+// Classeurs : les créer, les renommer, les supprimer (ses cartes vont dans un autre classeur, ou quittent la collection)
+function modaleClasseurs(data, fin) {
+  const rendre = (b) => {
+    const cls = data.classeurs;
+    $("#mc-liste", b).innerHTML = cls.length ? cls.map((c) => `<div class="col-classeur" data-cl="${esc(c.nom)}">
+        <span class="nom">${esc(c.nom)} <span class="muet petit">${sepMilliers(c.n)} carte${c.n > 1 ? "s" : ""}</span></span>
+        <button type="button" class="btn btn-petit btn-discret" data-mc="renommer">Renommer</button>
+        ${cls.length > 1 || c.n ? `<button type="button" class="btn btn-petit btn-discret" data-mc="supprimer">Supprimer</button>` : ""}</div>`).join("")
+      : `<p class="muet">Aucun classeur.</p>`;
+  };
+  const gerer = async (b, corps) => {
+    const r = await api("/api/classeurs", { method: "POST", body: corps });
+    data.classeurs = r.classeurs;
+    rendre(b);
+    fin();
+    return r;
+  };
+  ouvrirModale(`<h2>Classeurs</h2>
+    <div id="mc-liste"></div>
+    <form class="form-ligne col-nouveau" id="mc-nouveau"><input class="champ" name="nom" maxlength="60" placeholder="Nouveau classeur" aria-label="Nom du nouveau classeur">
+      <button class="btn btn-accent" type="submit">${ico("plus")}Créer</button></form>`, (b) => {
+    rendre(b);
+    $("#mc-nouveau", b).onsubmit = async (ev) => {
+      ev.preventDefault();
+      const champ = ev.target.elements.nom;
+      if (!champ.value.trim()) return champ.focus();
+      try { const r = await gerer(b, { op: "creer", nom: champ.value }); champ.value = ""; toast(`Classeur « ${r.nom} » créé.`); }
+      catch (e) { erreur(e); }
+    };
+    $("#mc-liste", b).onclick = async (ev) => {
+      const bt = ev.target.closest("[data-mc]");
+      if (!bt) return;
+      const nom = bt.closest("[data-cl]").dataset.cl, c = data.classeurs.find((x) => x.nom === nom) || { n: 0 };
+      if (bt.dataset.mc === "renommer") {
+        const ligne = bt.closest("[data-cl]");
+        ligne.innerHTML = `<form class="form-ligne col-renommer"><input class="champ" name="nom" maxlength="60" value="${esc(nom)}" aria-label="Nouveau nom de ${esc(nom)}">
+          <button class="btn btn-petit btn-accent" type="submit">Renommer</button><button class="btn btn-petit btn-discret" type="button" data-mc="annuler">Annuler</button></form>`;
+        const f = $("form", ligne);
+        f.elements.nom.select();
+        f.onsubmit = async (e2) => { e2.preventDefault(); try { await gerer(b, { op: "renommer", nom, nouveau: f.elements.nom.value }); } catch (e) { erreur(e); } };
+        $('[data-mc="annuler"]', f).onclick = () => rendre(b);
+        return;
+      }
+      // supprimer : vide, sans question ; sinon, où vont ses cartes
+      const autres = data.classeurs.filter((x) => x.nom !== nom);
+      if (!c.n) {
+        try { await gerer(b, { op: "supprimer", nom }); toast(`Classeur « ${nom} » supprimé.`); } catch (e) { erreur(e); }
+        return;
+      }
+      ouvrirModale(`<h2>Supprimer « ${esc(nom)} »</h2>
+        <label class="opt-champ"><span>Ses ${sepMilliers(c.n)} carte${c.n > 1 ? "s" : ""}</span><select class="champ" id="ms-vers">
+          ${autres.map((x) => `<option value="${esc(x.nom)}">vont dans ${esc(x.nom)}</option>`).join("")}
+          <option value="">quittent ma collection</option></select></label>
+        <div class="boutons"><button class="btn btn-danger" id="ms-oui">Supprimer</button></div>`, (b2) => {
+        $("#ms-oui", b2).onclick = async (e2) => {
+          e2.currentTarget.disabled = true;
+          try {
+            const vers = $("#ms-vers", b2).value;
+            const r = await api("/api/classeurs", { method: "POST", body: { op: "supprimer", nom, vers } });
+            data.classeurs = r.classeurs;
+            fin();
+            toast(`Classeur « ${nom} » supprimé.`);
+            modaleClasseurs(data, fin);
+          } catch (e) { erreur(e); e2.currentTarget.disabled = false; }
+        };
+      }, { focus: false });
+    };
+  }, { focus: false });
+}
+
+// une collection exportée d'une autre appli (CSV de ManaBox, Moxfield, Archidekt… ou liste) : aperçu, puis ajout dans un
 // classeur, sans les exemplaires déjà notés dans les decks (le classeur, c'est ce qui n'est pas dans un deck)
-async function importerCollection(fichier, dejaLa, fin) {
+async function importerCollection(fichier, cl, dejaLa, fin) {
   let texte, a;
   try {
     texte = await fichier.text();
@@ -2699,16 +3117,16 @@ async function importerCollection(fichier, dejaLa, fin) {
     ${a.inconnues.length ? `<details class="petit"><summary>${a.inconnues.length} introuvable${a.inconnues.length > 1 ? "s" : ""}</summary>
       <p class="muet">${a.inconnues.map(esc).join(", ")}</p></details>` : ""}
     <div class="boutons">
-      ${dejaLa ? `<button class="btn" id="ic-remplacer">Remplacer le classeur</button>` : ""}
-      <button class="btn btn-accent" id="ok">Ajouter au classeur</button></div>`, (b) => {
+      ${dejaLa ? `<button class="btn" id="ic-remplacer">Remplacer ${esc(cl)}</button>` : ""}
+      <button class="btn btn-accent" id="ok">Ajouter dans ${esc(cl)}</button></div>`, (b) => {
     const importer = async (remplacer, bouton) => {
       $$(".boutons .btn", b).forEach((x) => { x.disabled = true; });
       bouton.textContent = "Import…";
       try {
         const sans = $("#ic-sans", b);
-        const r = await api("/api/classeur/importer", { method: "POST", body: { texte, remplacer, sans_decks: !!(sans && sans.checked) } });
+        const r = await api("/api/classeur/importer", { method: "POST", body: { texte, remplacer, sans_decks: !!(sans && sans.checked), classeur: cl } });
         fermerModale();
-        fin(r.classeur);
+        fin({ cartes: r.classeur, classeurs: r.classeurs });
         toast("Collection importée.");
       } catch (e) {
         erreur(e);
@@ -2718,22 +3136,6 @@ async function importerCollection(fichier, dejaLa, fin) {
     $("#ok", b).onclick = (ev) => importer(false, ev.currentTarget);
     if ($("#ic-remplacer", b)) $("#ic-remplacer", b).onclick = (ev) => importer(true, ev.currentTarget);
   });
-}
-
-// les cartes jouées dans plusieurs decks : combien j'en ai (classeur et decks) pour combien il en faut
-async function cartesPartagees(el) {
-  el.innerHTML = `<p class="chargement">Chargement…</p>`;
-  try {
-    const idx = await api("/api/ou-sont");
-    const l = Object.entries(idx).filter(([, x]) => x.decks.length > 1)
-      .map(([nom, x]) => ({ nom, fr: x.fr, decks: x.decks, ai: x.classeur + x.decks.reduce((s, y) => s + y[2], 0), faut: x.decks.reduce((s, y) => s + y[1], 0) }))
-      .sort((a, b) => b.decks.length - a.decks.length || (a.fr || a.nom).localeCompare(b.fr || b.nom, "fr"));
-    el.innerHTML = l.length ? `<div class="cl-partagees">${l.map((x) => `<div class="ligne ligne-partagee">
-        <span class="nom"><span class="en">${esc(x.nom)}</span>${x.fr && x.fr !== x.nom ? `<span class="fr">${esc(x.fr)}</span>` : ""}</span>
-        <span class="petit muet">${x.decks.map(([id]) => esc(id.replace(/^Deck /, ""))).join(", ")}</span>
-        <span class="petit ${x.ai < x.faut ? "manque" : "muet"}" title="J'en ai ${x.ai}, les decks en jouent ${x.faut}">${x.ai} / ${x.faut}</span>
-      </div>`).join("")}</div>` : `<p class="muet petit">Aucune.</p>`;
-  } catch (e) { el.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; }
 }
 
 async function supprimerDeck(d) {
@@ -4583,6 +4985,7 @@ const RCH_TRI_DECK = [["pertinence", "Pertinence"]];   // avec un deck lié : so
 const FN_RAPIDES = ["ramp", "pioche", "tuteur", "spot", "balayage", "contresort", "recursion", "reanimation", "sacrifice", "mort",
   "jetons", "celerite", "burn", "defausse", "wheel", "protection", "blink"];
 const RCH_GC = [["", "Game Changers : indifférent"], ["sans", "Sans Game Changer"], ["seul", "Game Changers seulement"]];
+const RCH_COL = [["", "Collection : indifférent"], ["1", "Dans ma collection"], ["cl", "Dans mes classeurs"], ["0", "Pas dans ma collection"]];
 const RCH_CMD = [["", "Commandant : indifférent"], ["peut", "Peut être commandant"], ["duo", "Partenaires et Historiques (deux commandants)"]];
 const rch = { crit: null, deck: null, res: null, editions: null, fonctions: null, ouvert: true, numero: 0 };
 
@@ -4849,6 +5252,7 @@ function formulaireRecherche(c) {
         </div>
         ${rchSelect("gc", RCH_GC, c)}
         ${rchSelect("cmd", RCH_CMD, c)}
+        ${PARTAGE ? "" : rchSelect("col", RCH_COL, c)}
         ${d ? rchCase("horsdeck", `Pas déjà dans ${esc(d.titre)}`, c) : ""}
       </section>
       <section class="fen fen-fonctions"><h3 class="fen-titre">Fonctions</h3>
@@ -4878,7 +5282,7 @@ function formulaireRecherche(c) {
 function lireFormulaire(form) {
   const c = {};
   const val = (n) => (form.elements[n] ? form.elements[n].value.trim() : "");
-  for (const n of ["nom", "type", "texte", "mv", "mvmax", "mvmin", "f", "fmax", "fmin", "e", "emax", "emin", "prixmax", "prixmin", "spe", "spt", "gc", "cmd"]) c[n] = val(n);
+  for (const n of ["nom", "type", "texte", "mv", "mvmax", "mvmin", "f", "fmax", "fmin", "e", "emax", "emin", "prixmax", "prixmin", "spe", "spt", "gc", "cmd", "col"]) c[n] = val(n);
   c.fn = (rch.fns || []).join(",");
   for (const n of ["fr", "en", "vanilla", "id", "mvx", "pair", "impair", "fx", "ex", "neuves", "horsdeck"]) {
     const el = form.elements[n];
@@ -4927,6 +5331,7 @@ function resumeCrit(c) {
   if (c.fn) r.push("Fonctions : " + c.fn.split(",").map((k) => nomFn(k, true)).join(" + "));
   if (c.gc) r.push((RCH_GC.find((g) => g[0] === c.gc) || ["", c.gc])[1]);
   if (c.cmd) r.push((RCH_CMD.find((g) => g[0] === c.cmd) || ["", c.cmd])[1]);
+  if (c.col) r.push((RCH_COL.find((g) => g[0] === c.col) || ["", c.col])[1]);
   if (c.horsdeck === "1") r.push("pas déjà dans le deck");
   return r;
 }
@@ -5640,6 +6045,7 @@ function etatDeckRch(x) {
 
 function badgesRch(x, d = rch.deck) {
   return [
+    x.col ? `<span class="badge">J'en ai ${x.col}</span>` : "",
     x.gc ? `<span class="badge badge-gc" title="Game Changer : compte dans le bracket">Game Changer</span>` : "",
     x.legal ? "" : `<span class="badge badge-alerte" title="Pas légale en Commander">non légale</span>`,
     horsCouleurs(x, d) ? `<span class="badge badge-alerte" title="Hors de l'identité de couleur de ${esc(d.titre)}">hors couleurs</span>` : "",
@@ -5694,6 +6100,7 @@ function carteImageRch(x, i) {
   const cher = (x.prix || 0) > BUDGET;
   const marques = [
     x.gc ? `<span class="marque marque-gc" title="Game Changer">GC</span>` : "",
+    x.col ? `<span class="marque">J'en ai ${x.col}</span>` : "",
     horsCouleurs(x) ? `<span class="marque marque-alerte">hors couleurs</span>` : "",
     x.dans === "deck" || x.dans === "commandant" ? `<span class="marque marque-ok">✓ deck</span>` : x.dans === "maybe" ? `<span class="marque marque-maybe">maybe</span>` : "",
   ].join("");
