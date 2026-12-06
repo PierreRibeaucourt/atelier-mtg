@@ -575,6 +575,13 @@ def api_classeur_modifier():
     return jsonify(**api_classeur().get_json(), inconnues=inconnues)
 
 
+@app.get("/api/classeurs")
+def api_classeurs_liste():
+    """Les classeurs, dans leur ordre : {classeurs: [{nom, n}]} (la fiche d'une carte, retirer une carte d'un deck)."""
+    import classeur
+    return jsonify(classeurs=[dict(nom=cl, n=sum(c.values())) for cl, c in classeur.par_classeur().items()])
+
+
 @app.post("/api/classeurs")
 def api_classeurs():
     """{op: creer, nom} · {op: renommer, nom, nouveau} · {op: supprimer, nom, vers (ses cartes y vont ; aucun : elles

@@ -324,6 +324,10 @@
     if (p === "/api/recherche/noms") { pret(); return message("noms", [u.searchParams.get("q") || "", await dansDeck(u.searchParams.get("deck")), 8]); }
     if (p === "/api/recherche-cartes") return decksAvecCarte(u.searchParams.get("q") || "");
     if (p === "/api/collection" && (await fichier("index.json.gz"))) return collectionIci();
+    if (p === "/api/classeurs") {                         // app.py › api_classeurs_liste
+      const c = await api("/api/classeur").catch(() => ({}));
+      return { classeurs: c.classeurs || ((c.cartes || []).length ? [{ nom: MOTEUR.CLASSEUR, n: c.cartes.reduce((s, x) => s + x.n, 0) }] : []) };
+    }
     const pm = p.match(/^\/api\/decks\/([^/]+)\/partage$/);
     if (pm) return etatPage(decodeURIComponent(pm[1]));
     if (/^\/api\/compte(\/|$)/.test(p)) { const r = await routeCompte(p, "GET"); if (r !== undefined) return r; }

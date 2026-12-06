@@ -414,9 +414,16 @@ const hauteurBarre = () => document.documentElement.style.setProperty("--haut-ba
 hauteurBarre();
 addEventListener("resize", hauteurBarre);
 
-function toast(msg, ms = 2600) {
+// action : [libellé, fonction] : un bouton dans le toast (« Prendre »), qui reste alors affiché plus longtemps
+function toast(msg, ms = 2600, action = null) {
   const t = $("#toast");
   t.textContent = msg;
+  if (action) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "toast-action", textContent: action[0] });
+    b.onclick = () => { t.hidden = true; action[1](); };
+    t.append(b);
+    ms = Math.max(ms, 6000);
+  }
   t.hidden = false;
   clearTimeout(toast.minuteur);
   toast.minuteur = setTimeout(() => (t.hidden = true), ms);
@@ -702,7 +709,8 @@ const minuscules = (s) => s.toLowerCase().replace(/[’‘]/g, "'");
 const LETTRE = /[\p{L}\p{N}]/u;
 const SANS_CITE = "script, style, textarea, input, select, option, code, pre, svg, h1, h2, summary, .fil, .nc, [data-apercu], [data-image], "
   + "[data-survol], [data-survol-r], .fs-texte, .texte, .fc-tete, .fiche, .moteur, #apercu, #bulle, #fiche-survol, #toast, #menu, [contenteditable], "
-  + ".px-carte";                                     // les proxies s'impriment : pas de liens soulignés
+  + ".px-carte, "                                    // les proxies s'impriment : pas de liens soulignés
+  + ".ou-est, .col-ou, .col-ou-v, .ou-hint";       // des classeurs et des decks (« Boue contre l'humanité » est aussi une carte)
 
 function apercuCite(el) {
   const nom = el.dataset.apercu;
@@ -1821,19 +1829,38 @@ const besoinCarte = (d, c) => d.cartes.filter((x) => x.nom === c.nom && (x.cat =
   .reduce((s, x) => s + x.n, 0);
 const jAi = (c, poss, n) => Math.min(n, poss[c.nom] ?? (estBase(c) ? n : 0));      // un terrain de base : je l'ai
 
-// le deck sans le Maybeboard, une ligne par carte : à acheter et déjà là, les plus chères d'abord
-function bilanAchats(d, poss) {
+// le deck sans le Maybeboard, une ligne par carte : à prendre au classeur (dispo : {nom: exemplaires dans mes
+// classeurs}), à acheter (le reste) et déjà là, les plus chères d'abord
+function bilanAchats(d, poss, dispo = {}) {
   const par = new Map();
   for (const c of d.cartes) if (c.cat !== "Maybeboard" && !par.has(c.nom)) par.set(c.nom, c);
-  const acheter = [], ai = [];
+  const prendre = [], acheter = [], ai = [];
   for (const c of par.values()) {
-    const total = besoinCarte(d, c), j = jAi(c, poss, total);
+    const total = besoinCarte(d, c), j = jAi(c, poss, total), k = Math.min(total - j, dispo[c.nom] || 0);
     if (j) ai.push({ c, n: j, total });
-    if (total > j) acheter.push({ c, n: total - j, total });
+    if (k > 0) prendre.push({ c, n: k, total });
+    if (total - j - k > 0) acheter.push({ c, n: total - j - k, total });
   }
   const tri = (a, b) => (b.c.info.prix || 0) - (a.c.info.prix || 0) || a.c.nom.localeCompare(b.c.nom);
-  return { acheter: acheter.sort(tri), ai: ai.sort(tri) };
+  return { prendre: prendre.sort(tri), acheter: acheter.sort(tri), ai: ai.sort(tri) };
 }
+// les exemplaires de mes classeurs, par carte (/api/ou-sont) ; rien si elle ne répond pas
+const dispoClasseurs = () => api("/api/ou-sont").then((idx) =>
+  Object.fromEntries(Object.entries(idx).filter(([, v]) => v.classeur > 0).map(([n, v]) => [n, v.classeur]))).catch(() => ({}));
+// « Prendre » : n exemplaires passent de mes classeurs (dans leur ordre) à ce deck ; renvoie ce que j'y ai
+async function prendreAuClasseur(nom, n, deckId) {
+  const x = (await api("/api/ou-sont?nom=" + enc(nom)))[nom] || {};
+  let poss = null;
+  for (const [cl, k] of Object.entries(x.classeurs || {})) {
+    if (n <= 0) break;
+    const r = await api("/api/collection/deplacer", { method: "POST", body: { nom, n: Math.min(n, k), de: { classeur: cl }, vers: { deck: deckId } } });
+    n -= r.n;
+    poss = (r.possedees || {})[deckId] || poss;
+  }
+  return poss;
+}
+// une carte a changé de place : la fiche ouverte, l'onglet Achats et l'écran Collection suivent (source : qui l'a fait)
+const collectionChangee = (source = null) => dispatchEvent(new CustomEvent("atelier-collection", { detail: { source } }));
 const nbAchats = (l) => l.reduce((s, x) => s + x.n, 0);
 const coutAchats = (l) => l.reduce((s, x) => s + (x.c.info.prix || 0) * x.n, 0);
 const WANTS_CARDMARKET = "https://www.cardmarket.com/fr/Magic/Wants";
@@ -1841,7 +1868,8 @@ const WANTS_CARDMARKET = "https://www.cardmarket.com/fr/Magic/Wants";
 // liste de wants Cardmarket (« Ajouter une decklist ») : « 2 Nom anglais », une carte par ligne, seulement ce qui manque
 async function copierCardmarket(d) {
   try {
-    const { acheter } = bilanAchats(d, await possedeesDeck(d));
+    const [poss, dispo] = await Promise.all([possedeesDeck(d), dispoClasseurs()]);
+    const { acheter } = bilanAchats(d, poss, dispo);                // pas celles qui m'attendent au classeur
     if (!acheter.length) return toast("Rien à acheter.");
     await navigator.clipboard.writeText(acheter.map((x) => `${x.n} ${x.c.nom}`).join("\n") + "\n");
     const n = nbAchats(acheter);
@@ -1857,10 +1885,10 @@ const PROXIES_PAR_PAGE = 9;
 
 // les cartes à imprimer : celles à acheter, tout le deck (sans le Maybeboard), avec ou sans les terrains de base, ou ses
 // jetons (un de chaque)
-function proxiesDuDeck(d, poss, cartes, bases, jetons = []) {
+function proxiesDuDeck(d, poss, cartes, bases, jetons = [], dispo = {}) {
   if (cartes === "jetons") return jetons.map((j) => ({ c: { nom: j.nom, cat: "", info: { image: j.image, type: j.type, texte: j.texte, pt: j.pt } }, n: 1 }));
   const garde = (c) => bases || !estBase(c);
-  const l = cartes === "acheter" ? bilanAchats(d, poss).acheter.filter((x) => garde(x.c))
+  const l = cartes === "acheter" ? bilanAchats(d, poss, dispo).acheter.filter((x) => garde(x.c))
     : d.cartes.filter((c) => c.cat !== "Maybeboard" && garde(c)).map((c) => ({ c, n: c.n }));
   return l.sort((a, b) => (b.c.cat === "Commander") - (a.c.cat === "Commander") || nomAffiche(a.c).localeCompare(nomAffiche(b.c), "fr"));
 }
@@ -1907,14 +1935,14 @@ function ajusterProxies(el) {
 async function vueProxies(p) {
   const id = p.get("deck");
   vue.innerHTML = `<p class="chargement">Préparation des proxies…</p>`;
-  const [d, poss] = await Promise.all([api(`/api/decks/${enc(id)}`),
-    api(`/api/decks/${enc(id)}/achats`).then((r) => r.possedees).catch(() => ({}))]);
+  const [d, poss, dispo] = await Promise.all([api(`/api/decks/${enc(id)}`),
+    api(`/api/decks/${enc(id)}/achats`).then((r) => r.possedees).catch(() => ({})), dispoClasseurs()]);
   const jetons = await jetonsDuDeck(d);
-  const compte = (cartes, bases) => nbAchats(proxiesDuDeck(d, poss, cartes, bases, jetons));
+  const compte = (cartes, bases) => nbAchats(proxiesDuDeck(d, poss, cartes, bases, jetons, dispo));
   let cartes = p.get("cartes") === "jetons" && jetons.length ? "jetons" : compte("acheter", PREF.get("proxies-bases", "") === "1") ? "acheter" : "tout";
   const rendre = () => {
     const format = PREF.get("proxies-format", "texte"), langue = PREF.get("proxies-langue", "fr"), bases = PREF.get("proxies-bases", "") === "1";
-    const proxies = proxiesDuDeck(d, poss, cartes, bases, jetons).flatMap(({ c, n }) =>
+    const proxies = proxiesDuDeck(d, poss, cartes, bases, jetons, dispo).flatMap(({ c, n }) =>
       Array.from({ length: n }, () => (format === "images" ? proxyImages(c) : [proxyTexte(c, langue)])).flat());
     const pages = [];
     for (let i = 0; i < proxies.length; i += PROXIES_PAR_PAGE) pages.push(proxies.slice(i, i + PROXIES_PAR_PAGE));
@@ -1965,17 +1993,28 @@ async function basculerAchat(b, d, c) {
     const nouv = await marquerPossedees(d, { [c.nom]: jAi(c, poss, n) >= n ? 0 : n });
     boutonAchat(b, d, c, nouv);
     if ($("#contenu .achats")) ongletAchats($("#contenu"), d, nouv);
+    collectionChangee();
   } catch (e) { erreur(e); }
 }
 
-// onglet Achats : ce qu'il reste à acheter (et combien ça coûte), ce que j'ai déjà
+// onglet Achats : ce qui manque (à prendre au classeur, puis à acheter, et combien ça coûte), ce que j'ai déjà
 async function ongletAchats(el, d, poss = null) {
-  if (!poss) {
-    el.innerHTML = `<p class="chargement">Chargement…</p>`;
-    try { poss = await possedeesDeck(d); } catch (e) { el.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
-  }
-  const { acheter, ai } = bilanAchats(d, poss);
-  etat.ordre = [...new Set([...acheter, ...ai].map((x) => x.c.index))];
+  if (!poss) el.innerHTML = `<p class="chargement">Chargement…</p>`;
+  let dispo;
+  try { [poss, dispo] = await Promise.all([poss || possedeesDeck(d), dispoClasseurs()]); }
+  catch (e) { el.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
+  const { prendre, acheter, ai } = bilanAchats(d, poss, dispo), manque = nbAchats(prendre) + nbAchats(acheter);
+  etat.ordre = [...new Set([...prendre, ...acheter, ...ai].map((x) => x.c.index))];
+  const lignePrendre = (x) => {
+    const c = x.c, f = c.info || {}, cher = (f.prix || 0) > BUDGET;
+    return `<div class="ligne ligne-carte ligne-achat ligne-prendre" data-carte="${c.index}">
+      <span class="qte">${x.n > 1 ? x.n + "×" : ""}</span>
+      <span class="nom"><span class="en" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</span>${f.fr && f.fr !== c.nom ? `<span class="fr">${esc(f.fr)}</span>` : ""}</span>
+      ${mana(f.cout)}
+      <span class="prix muet">${euros(f.prix)}</span>
+      <button type="button" class="btn btn-petit" data-prendre="${esc(c.nom)}" data-v="${x.n}">Prendre</button>
+    </div>`;
+  };
   const ligne = (x, achat) => {
     const c = x.c, f = c.info || {}, cher = (f.prix || 0) > BUDGET, lib = achat ? "Je l'ai" : "À acheter";
     return `<div class="ligne ligne-carte ligne-achat" data-carte="${c.index}">
@@ -1988,12 +2027,15 @@ async function ongletAchats(el, d, poss = null) {
   };
   el.innerHTML = `<div class="achats">
     <div class="segments segments-pages" role="tablist">
-      <button type="button" role="tab">À acheter <span class="sg-n">${nbAchats(acheter)}</span></button>
+      <button type="button" role="tab">Il manque <span class="sg-n">${manque}</span></button>
       <button type="button" role="tab">J'ai déjà <span class="sg-n">${nbAchats(ai)}</span></button></div>
     <div class="glisse cote-a-cote">
     <section class="groupe glisse-page">
-      <h3 class="page-titre">À acheter <span class="muet">(${nbAchats(acheter)})</span></h3>
-      <div class="groupe-titre"><span class="achats-cout">${euros(coutAchats(acheter))}</span>
+      <h3 class="page-titre">Il manque <span class="muet">(${manque})</span></h3>
+      ${prendre.length ? `<div class="groupe-titre"><span>Au classeur · ${nbAchats(prendre)}</span>
+        <span class="achats-outils"><button type="button" class="btn btn-petit" id="ach-prendre">${ico("livre")}Tout prendre</button></span></div>
+      ${prendre.map(lignePrendre).join("")}` : ""}
+      <div class="groupe-titre">${prendre.length ? `<span>À acheter · ${nbAchats(acheter)}</span>` : ""}<span class="achats-cout">${euros(coutAchats(acheter))}</span>
         ${acheter.length ? `<span class="achats-outils">
           <button type="button" class="btn btn-petit" id="ach-copier">${ico("copier")}Copier pour Cardmarket</button>
           <a class="lien-discret" href="${WANTS_CARDMARKET}" target="_blank" rel="noopener">Wants ↗</a>
@@ -2009,22 +2051,38 @@ async function ongletAchats(el, d, poss = null) {
   const pages = ongletAchats.pages || (ongletAchats.pages = {});          // la liste ouverte, gardée pour ce deck
   pagesGlissees($(".glisse", el), $$(".segments-pages button", el), pages[d.id] ?? (acheter.length ? 0 : 1));
   $(".glisse", el).addEventListener("page", (ev) => { pages[d.id] = ev.detail; });
-  // à acheter, mais déjà là ailleurs : au classeur, ou dans un autre deck (où je l'ai)
+  // à acheter, mais je l'ai dans d'autres decks (celles du classeur sont « à prendre ») : les trois premiers, puis combien
   if (acheter.length) api("/api/ou-sont").then((idx) => {
     for (const s of $$("[data-ou]", el)) {
       const x = idx[s.dataset.ou];
       if (!x) continue;
-      const bouts = [x.classeur ? `Classeur${x.classeur > 1 ? " : " + x.classeur : ""}` : "",
-        ...x.decks.filter(([id, , ai]) => id !== d.id && ai > 0).map(([id, , ai]) => id.replace(/^Deck /, "") + (ai > 1 ? " : " + ai : ""))].filter(Boolean);
-      if (!bouts.length) continue;
-      s.textContent = "J'en ai : " + bouts.join(", ");
+      const ds = x.decks.filter(([id, , ai]) => id !== d.id && ai > 0).map(([id, , ai]) => id.replace(/^Deck /, "") + (ai > 1 ? " : " + ai : ""));
+      if (!ds.length) continue;
+      s.textContent = "J'en ai : " + (ds.length > 3 ? `${ds.slice(0, 2).join(", ")} et ${ds.length - 2} autres` : ds.join(", "));
       s.hidden = false;
     }
   }).catch(() => {});
   const marquer = async (changements) => {
-    try { ongletAchats(el, d, await marquerPossedees(d, changements)); } catch (e) { erreur(e); }
+    try { ongletAchats(el, d, await marquerPossedees(d, changements)); collectionChangee(el); } catch (e) { erreur(e); }
+  };
+  // prendre au classeur : une carte, ou toutes
+  const prendreLes = async (l, bouton) => {
+    bouton.disabled = true;
+    try {
+      let p = null, n = 0;
+      for (const x of l) {
+        const r = await prendreAuClasseur(x.c.nom, x.n, d.id);
+        if (r) { p = r; n += x.n; }
+      }
+      if (l.length > 1) toast(`Pris au classeur : ${n} carte${n > 1 ? "s" : ""}.`);
+      collectionChangee(el);
+      ongletAchats(el, d, p || null);
+    } catch (e) { erreur(e); bouton.disabled = false; }
   };
   el.onclick = (ev) => {
+    const pr = ev.target.closest("[data-prendre]");
+    if (pr) return prendreLes(prendre.filter((x) => x.c.nom === pr.dataset.prendre), pr);
+    if (ev.target.closest("#ach-prendre")) return prendreLes(prendre, ev.target.closest("#ach-prendre"));
     const b = ev.target.closest("[data-bascule]");
     if (b) return marquer({ [b.dataset.bascule]: +b.dataset.v });
     if (ev.target.closest("#ach-copier")) return copierCardmarket(d);
@@ -2794,6 +2852,12 @@ async function ecranCollection(el, params) {
     },
   };
   col.menu = () => [["Classeurs", actions.classeurs, "", "livre"], ["Copier la liste", copier, "", "copier"]];
+  // une carte prise ou rangée depuis une fiche (ou un deck) : la liste suit, tant que l'écran est là
+  const suivre = async () => {
+    if (!el.isConnected) return removeEventListener("atelier-collection", suivre);
+    try { await recharger(); lieux(); rendre(); } catch (_) {}
+  };
+  addEventListener("atelier-collection", suivre);
   el.addEventListener("click", (ev) => {
     const a = ev.target.closest(".col-tete [data-act], .col-barre [data-act]");
     if (a) return actions[a.dataset.act]();
@@ -3138,15 +3202,43 @@ async function importerCollection(fichier, cl, dejaLa, fin) {
   });
 }
 
+// supprimer un deck : les cartes que j'y ai retournent au classeur (case cochée ; lequel, si j'en ai plusieurs), ou
+// quittent ma collection avec lui
 async function supprimerDeck(d) {
-  if (!confirm(`Supprimer le deck « ${d.titre} » ?`)) return;
+  let n = 0, cls = [];
   try {
-    await api(`/api/decks/${enc(d.id)}/supprimer`, { method: "POST" });
-    etat.deck = null;
-    etat.decks = [];
-    location.hash = "#/";
-    toast(`Deck « ${d.titre} » supprimé.`);
-  } catch (e) { erreur(e); }
+    const [plein, poss, r] = await Promise.all([d.cartes ? d : api(`/api/decks/${enc(d.id)}`), possedeesDeck(d), api("/api/classeurs")]);
+    const ex = {};
+    for (const c of plein.cartes) if (!estBase(c)) ex[c.nom] = (ex[c.nom] || 0) + c.n;
+    n = Object.entries(ex).reduce((s, [nom, k]) => s + Math.min(k, +poss[nom] || 0), 0);
+    cls = r.classeurs.map((c) => c.nom);
+  } catch (_) {}
+  const supprimer = async (ranger) => {
+    try {
+      await api(`/api/decks/${enc(d.id)}/supprimer`, { method: "POST", body: ranger ? { ranger } : {} });
+      etat.deck = null;
+      etat.decks = [];
+      location.hash = "#/";
+      toast(`Deck « ${d.titre} » supprimé.`);
+      collectionChangee();
+    } catch (e) { erreur(e); }
+  };
+  if (!n) return confirm(`Supprimer le deck « ${d.titre} » ?`) && supprimer("");
+  const choisi = cls.includes(PREF.get("ranger-classeur", "")) ? PREF.get("ranger-classeur", "") : cls[0] || "Classeur";
+  ouvrirModale(`<h2>Supprimer le deck « ${esc(d.titre)} » ?</h2>
+    <label class="sd-ranger"><input type="checkbox" id="sd-ranger" checked> Remettre ses ${n} carte${n > 1 ? "s" : ""} ${cls.length > 1 ? "dans" : "au classeur"}</label>
+    ${cls.length > 1 ? `<select class="champ" id="sd-cl" aria-label="Classeur">${cls.map((c) => `<option ${c === choisi ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : ""}
+    <div class="boutons"><button class="btn" data-act="non">Annuler</button><button class="btn btn-danger" data-act="oui">${ico("corbeille")}Supprimer</button></div>`, (b) => {
+    const cl = $("#sd-cl", b), coche = $("#sd-ranger", b);
+    coche.onchange = () => { if (cl) cl.disabled = !coche.checked; };
+    $('[data-act="non"]', b).onclick = () => fermerModale();
+    $('[data-act="oui"]', b).onclick = () => {
+      const v = coche.checked ? (cl ? cl.value : choisi) : "";
+      if (cl && coche.checked) PREF.set("ranger-classeur", v);
+      fermerModale();
+      supprimer(v);
+    };
+  });
 }
 
 // ------------------------------------------------------------------ onglet Liste : rangement, tri, filtre
@@ -3427,20 +3519,63 @@ document.addEventListener("click", (ev) => {
 }, true);
 
 // fiche d'une carte (clic gauche sur une carte, en liste ou en visuel) : grande image, texte, prix, tags et actions
-// où est cette carte : le classeur et les autres decks qui la jouent, pour ne pas racheter une carte qu'on a déjà
-// (« à acheter » : ce deck la joue, mais elle n'y est pas encore)
-async function ouEst(el, nom, deckId = null) {
+// le bloc « Ma collection » des fiches (deck, recherche, collection) : combien j'en ai ; chacun de mes classeurs avec
+// − / + ; les autres decks qui la jouent (ceux où je l'ai d'abord ; « à acheter » sinon), 5 puis « Les 12 decks » et
+// un champ pour en trouver un ; dans un deck qui la joue sans que je l'aie, « Prendre au classeur ». apres(possedees) :
+// ce deck a changé (la fiche du deck met à jour « Je l'ai », l'onglet Achats suit)
+const DECKS_FICHE = 5;
+async function ouEst(el, nom, deckId = null, apres = null) {
   if (PARTAGE || !el) return;
-  try {
-    const x = (await api("/api/ou-sont?nom=" + enc(nom)))[nom] || { classeur: 0, decks: [] };
-    const autres = x.decks.filter(([id]) => id !== deckId);
-    const morceaux = [];
-    if (x.classeur) morceaux.push(`${ico("livre")}Classeur : ${x.classeur}`);
-    if (autres.length) morceaux.push(`${ico("cartes")}${deckId ? "Aussi dans" : "Dans"} ${autres.map(([id, n, ai]) =>
-      `<a href="#/deck/${enc(id)}">${esc(id.replace(/^Deck /, ""))}</a>${ai < n ? ` <span class="muet">(à acheter)</span>` : ""}`).join(", ")}`);
-    el.innerHTML = morceaux.map((m) => `<span>${m}</span>`).join("");
-    el.hidden = !morceaux.length;
-  } catch (_) { el.hidden = true; }
+  let tous = false;
+  const titre = (id) => id.replace(/^Deck /, "");
+  const rendre = async () => {
+    let x, cls;
+    try {
+      [x, cls] = await Promise.all([api("/api/ou-sont?nom=" + enc(nom)).then((r) => r[nom]), api("/api/classeurs").then((r) => r.classeurs)]);
+    } catch (_) { el.hidden = true; return; }
+    x = x || { classeur: 0, classeurs: {}, decks: [] };
+    const cl = x.classeurs || {}, auClasseur = Object.values(cl).reduce((s, k) => s + k, 0);
+    const total = auClasseur + x.decks.reduce((s, d) => s + d[2], 0), ici = deckId && x.decks.find(([id]) => id === deckId);
+    const manque = ici ? ici[1] - ici[2] : 0;
+    const dk = x.decks.filter(([id]) => id !== deckId).sort((a, b) => (b[2] > 0) - (a[2] > 0) || titre(a[0]).localeCompare(titre(b[0]), "fr"));
+    el.innerHTML = `<div class="mc-tete"><span>Ma collection</span><strong>${total}</strong></div>
+      ${manque > 0 && auClasseur ? `<button type="button" class="btn btn-petit btn-accent mc-prendre" data-prendre="${Math.min(manque, auClasseur)}">${ico("livre")}Prendre au classeur</button>` : ""}
+      ${(cls.length ? cls : [{ nom: "Classeur" }]).map((c) => {
+        const k = cl[c.nom] || 0;
+        return `<div class="mc-ligne">${ico("livre")}<span class="mc-nom">${esc(c.nom)}</span><span class="cl-qte">
+          <button type="button" class="btn-menu ecrit" data-cl="${esc(c.nom)}" data-n="${k - 1}" ${k ? "" : "disabled"} aria-label="Un de moins dans ${esc(c.nom)}">${ico("moins")}</button>
+          <span class="cl-n">${k}</span>
+          <button type="button" class="btn-menu ecrit" data-cl="${esc(c.nom)}" data-n="${k + 1}" aria-label="Un de plus dans ${esc(c.nom)}">${ico("plus")}</button></span></div>`;
+      }).join("")}
+      ${ici && ici[2] ? `<div class="mc-ligne">${ico("cartes")}<span class="mc-nom">${esc(titre(ici[0]))}</span><span class="cl-n">${ici[2]}</span><span class="mc-va mc-va-sans" aria-hidden="true">›</span></div>` : ""}
+      ${tous && dk.length > 10 ? `<input class="champ champ-petit mc-filtre" type="search" placeholder="Chercher un deck" aria-label="Chercher un deck">` : ""}
+      ${dk.map(([id, , ai], i) => `<a class="mc-ligne" href="${esc(lienDeck(id))}" data-titre="${esc(sansAccent(titre(id)))}" ${!tous && i >= DECKS_FICHE ? "hidden" : ""}>
+        ${ico("cartes")}<span class="mc-nom">${esc(titre(id))}</span>${ai ? `<span class="cl-n">${ai}</span>` : `<span class="muet petit">à acheter</span>`}<span class="mc-va" aria-hidden="true">›</span></a>`).join("")}
+      ${!tous && dk.length > DECKS_FICHE ? `<button type="button" class="lien-discret mc-tous">Les ${dk.length} decks</button>` : ""}`;
+    el.hidden = false;
+    const f = $(".mc-filtre", el);
+    if (f) f.oninput = () => { const q = sansAccent(f.value.trim()); $$("a.mc-ligne", el).forEach((a) => { a.hidden = !!q && !a.dataset.titre.includes(q); }); };
+  };
+  el.onclick = async (ev) => {
+    const b = ev.target.closest("button");
+    if (!b || b.disabled) return;
+    if (b.classList.contains("mc-tous")) { tous = true; await rendre(); $(".mc-filtre", el)?.focus(); return; }
+    b.disabled = true;
+    try {
+      let poss = null;
+      if (b.dataset.cl != null) await api("/api/classeur", { method: "POST", body: { nom, n: Math.max(0, +b.dataset.n), classeur: b.dataset.cl } });
+      else if (b.dataset.prendre) poss = await prendreAuClasseur(nom, +b.dataset.prendre, deckId);
+      await rendre();
+      collectionChangee(el);
+      if (apres) apres(poss);
+    } catch (e) { erreur(e); b.disabled = false; }
+  };
+  const suivre = (ev) => {                          // changée ailleurs (Achats, « Je l'ai ») : le bloc suit, tant qu'il est là
+    if (!el.isConnected) return removeEventListener("atelier-collection", suivre);
+    if (ev.detail.source !== el) rendre();
+  };
+  addEventListener("atelier-collection", suivre);
+  await rendre();
 }
 
 function ouvrirCarte(c) {
@@ -3500,7 +3635,11 @@ function ouvrirCarte(c) {
     const retrouver = (nd) => nd && nd.cartes.find((x) => x.nom === c.nom);
     const achat = $('[data-act="achat"]', b);
     if (achat) possedeesDeck(d).then((poss) => boutonAchat(achat, d, c, poss)).catch(() => {});
-    ouEst($(".ou-est", b), c.nom, d.id);
+    ouEst($(".ou-est", b), c.nom, d.id, (poss) => {
+      if (!poss) return;
+      if (achat) boutonAchat(achat, d, c, poss);
+      if ($("#contenu .achats")) ongletAchats($("#contenu"), d, poss);
+    });
     b.addEventListener("click", async (ev) => {
       const x = ev.target.closest("[data-act]");
       if (!x || x.disabled) return;
@@ -3509,11 +3648,7 @@ function ouvrirCarte(c) {
       if (act === "prec" || act === "suiv") return ouvrirCarte(d.cartes[ordre[pos + (act === "suiv" ? 1 : -1)]]);
       if (act === "tags") return modaleTags(c, true);
       if (act === "version") return modaleVersion(c);
-      if (act === "retirer") {
-        if (!confirm(`Retirer ${c.nom} du deck ?`)) return;
-        fermerModale();
-        return modifier("retirer", c);
-      }
+      if (act === "retirer") return retirerCarte(d, c);
       const nd = await modifier(act === "maybe" ? "maybeboard" : "commandant", c);
       ouvrirCarte(retrouver(nd));
     });
@@ -3531,9 +3666,57 @@ document.addEventListener("keydown", (ev) => {     // ← → : carte précéden
   if (b && !b.disabled) { ev.preventDefault(); b.click(); }
 });
 
+// retirer une carte du deck : les exemplaires que j'y avais retournent au classeur (lequel, si j'en ai plusieurs : le
+// dernier choisi est proposé, et sert aussi quand on baisse le nombre d'exemplaires)
+async function retirerCarte(d, c) {
+  let rendus = 0, cls = [];
+  try {
+    const [poss, r] = await Promise.all([possedeesDeck(d), api("/api/classeurs")]);
+    const n = besoinCarte(d, c);
+    rendus = estBase(c) ? 0 : Math.max(0, jAi(c, poss, n) - (n - c.n));
+    cls = r.classeurs.map((x) => x.nom);
+  } catch (_) {}
+  const nom = nomAffiche(c), choisi = cls.includes(PREF.get("ranger-classeur", "")) ? PREF.get("ranger-classeur", "") : cls[0] || "";
+  const retirer = async (ranger) => {
+    fermerModale();
+    const res = await modifier("retirer", c, ranger ? { ranger } : {}, ranger ? `↩ ${nom} → ${ranger}` : "Enregistré.");
+    if (res && rendus) collectionChangee();
+    return res;
+  };
+  if (!rendus || cls.length < 2) {
+    if (!confirm(`Retirer ${c.nom} du deck ?${rendus ? ` ${rendus > 1 ? "Tes " + rendus + " exemplaires retournent" : "Elle retourne"} au classeur.` : ""}`)) return;
+    return retirer(rendus ? choisi : "");
+  }
+  ouvrirModale(`<h2>Retirer ${esc(nom)} du deck ?</h2>
+    <div class="form-ligne"><label for="rc-cl">${rendus > 1 ? `Tes ${rendus} exemplaires retournent dans` : "Elle retourne dans"}</label>
+      <select class="champ" id="rc-cl">${cls.map((x) => `<option ${x === choisi ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
+    <div class="boutons"><button class="btn" data-act="non">Annuler</button><button class="btn btn-danger" data-act="oui">${ico("corbeille")}Retirer</button></div>`, (b) => {
+    $('[data-act="non"]', b).onclick = () => ouvrirCarte(c);
+    $('[data-act="oui"]', b).onclick = () => { PREF.set("ranger-classeur", $("#rc-cl", b).value); retirer($("#rc-cl", b).value); };
+  }, { fermer: () => ouvrirCarte(c) });
+}
+
+// une carte ajoutée à un deck, et il en reste dans mes classeurs : « Prendre » d'un toucher, dans le toast
+async function proposerPrendre(d, nom, message) {
+  try {
+    const x = (await api("/api/ou-sont?nom=" + enc(nom)))[nom];
+    const ici = x && x.decks.find(([id]) => id === d.id);
+    if (!x || !x.classeur || !ici || ici[2] >= ici[1]) return toast(message);
+    toast(`${message} · ${x.classeur} au classeur`, 6000, ["Prendre", async () => {
+      try {
+        const poss = await prendreAuClasseur(nom, ici[1] - ici[2], d.id);
+        toast(`✓ ${nom} : pris au classeur`);
+        collectionChangee();
+        if (poss && etat.deck && etat.deck.id === d.id && $("#contenu .achats")) ongletAchats($("#contenu"), etat.deck, poss);
+      } catch (e) { erreur(e); }
+    }]);
+  } catch (_) { toast(message); }
+}
+
 async function modifier(op, c, extra = {}, message = "Enregistré.") {
   try {
-    const d = await api(`/api/decks/${enc(etat.deck.id)}/modifier`, { method: "POST", body: { op, index: c ? c.index : undefined, nom_actuel: c ? c.nom : undefined, ...extra } });
+    const d = await api(`/api/decks/${enc(etat.deck.id)}/modifier`, { method: "POST", body: { op, index: c ? c.index : undefined, nom_actuel: c ? c.nom : undefined,
+      ranger: PREF.get("ranger-classeur", "") || undefined, ...extra } });
     const y = scrollY;
     await vueDeck(d.id, routeHash().split("/")[3] === "achats" ? "achats" : "liste", null, d);
     scrollTo(0, y);
@@ -3864,6 +4047,7 @@ function modaleAjout() {
       if (maybe) tags.unshift("Maybeboard");
       const n = Math.max(1, +$("#qte-ajout", b).value || 1);
       const res = await modifier("ajouter", null, { nom, tags, n, edition }, "");
+      if (res && !maybe) proposerPrendre(d, nom, `✓ ${nom}`);
       if (res) $("#journal", b).insertAdjacentHTML("afterbegin",
         `<div>✓ ${n > 1 ? n + "× " : ""}${esc(nom)}${maybe ? " (Maybeboard)" : ""} · ${res.total} cartes</div>`);
       return res;
@@ -6140,7 +6324,8 @@ async function ajouterRecherche(x, { maybe = false, tags = [], n = 1, edition = 
       remplacerResultat(x);
     }
     majDeckOuvert(res);
-    toast(`✓ ${x.fr || x.nom} → ${maybe ? "Maybeboard" : d.titre}`);
+    if (maybe) toast(`✓ ${x.fr || x.nom} → Maybeboard`);
+    else proposerPrendre(d, x.nom, `✓ ${x.fr || x.nom} → ${d.titre}`);
     return res;
   } catch (e) { erreur(e); return null; }
 }
