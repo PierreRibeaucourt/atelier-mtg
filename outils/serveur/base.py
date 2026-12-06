@@ -24,10 +24,17 @@ TABLES = {
     # les pages des decks toutes prêtes (JSON compressé), faites par un appareil pour les autres : voir serveur › pages
     "pages": "compte BIGINT NOT NULL, deck VARCHAR(200) NOT NULL, empreinte CHAR(40) NOT NULL, niveau INT NOT NULL, "
              "maj BIGINT NOT NULL, taille INT NOT NULL, contenu {octets} NOT NULL, PRIMARY KEY (compte, deck)",
+    # les combos MTGPics, partagées entre tous les joueurs (combos_mtgpics.py) : les cartes (lu = 0 : à lire ; par : le
+    # compte qui l'a fait mettre à lire, pour sa limite du jour), les combos, et pour chaque carte (nom simplifié) ses combos
+    "mtgpics_cartes": "nom VARCHAR(200) NOT NULL PRIMARY KEY, lu BIGINT NOT NULL DEFAULT 0, cite BIGINT NOT NULL, "
+                      "cree BIGINT NOT NULL, par BIGINT, priorite INT NOT NULL DEFAULT 0, essais INT NOT NULL DEFAULT 0, "
+                      "infos {texte}",
+    "mtgpics_combos": "id VARCHAR(20) NOT NULL PRIMARY KEY, contenu {texte} NOT NULL, maj BIGINT NOT NULL",
+    "mtgpics_liens": "carte VARCHAR(200) NOT NULL, combo VARCHAR(20) NOT NULL, PRIMARY KEY (carte, combo)",
 }
 # les colonnes venues après la création des tables : ajoutées à une base qui ne les a pas encore
 AJOUTS = {"partages": {"visibilite": "VARCHAR(20) NOT NULL DEFAULT 'public'"}}
-INDEX = {"envois": "cle, quand", "sessions": "compte"}
+INDEX = {"envois": "cle, quand", "sessions": "compte", "mtgpics_cartes": "par, cree"}
 
 
 class Base:

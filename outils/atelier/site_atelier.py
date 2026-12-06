@@ -392,6 +392,9 @@ def confidentialite(dossier):
           et pendant 24 heures
           l'adresse IP qui a demandé un code, pour limiter les abus.</li>
       </ul>
+      <p>Les combos de MTGPics sont communes à tous les joueurs : le serveur lit lui-même sur MTGPics celles des cartes
+        de vos decks, avec les seuls noms des cartes, et les garde pour tout le monde. Pendant 24 heures, il retient quel
+        compte a fait lire une carte nouvelle, pour limiter les abus.</p>
       <p>Base légale : l'exécution du service que vous demandez en créant le compte (RGPD, article 6.1.b).</p>
       <p>Ces données sont hébergées en France par o2switch, et les e-mails partent de ses serveurs. Elles ne sont ni
         vendues, ni louées, ni partagées. L'éditeur n'y accède que pour faire fonctionner le service ou pour répondre à
@@ -410,7 +413,7 @@ def confidentialite(dossier):
       <p>L'appli ({DOMAINE}/mes-decks/) garde une copie de vos decks dans le stockage de votre navigateur, pour marcher
         sans réseau, avec la clé de votre connexion et la base des cartes. Rien de tout cela ne sert à vous suivre, et
         « Se déconnecter » efface vos decks et la clé. Sur un PC où le module Claude est relié au même compte, l'appli lui
-        parle directement, sur ce PC, pour Claude, les synergies et MTGPics. Elle interroge Scryfall pour les cartes, et
+        parle directement, sur ce PC, pour Claude, les synergies et les combos. Elle interroge Scryfall pour les cartes, et
         Commander Spellbook par un petit relais (Cloudflare) qui transmet les demandes sans rien garder. Pour simuler des
         parties, elle télécharge une fois le langage Python, adapté au navigateur (Pyodide), depuis jsDelivr. La base des
         cartes vient de GitHub Pages, qui tient ses propres journaux techniques.</p>
@@ -422,7 +425,8 @@ def confidentialite(dossier):
         <li><strong>Scryfall</strong>, pour les données, les prix et les images des cartes ;</li>
         <li><strong>Commander Spellbook</strong>, avec la liste des cartes d'un deck, pour trouver ses combos et estimer
           son bracket ;</li>
-        <li><strong>MTGPics</strong>, avec des noms de cartes, pour d'autres combos ;</li>
+        <li><strong>MTGPics</strong>, avec des noms de cartes, pour d'autres combos (connecté au compte, il les prend
+          d'abord dans la base commune du serveur) ;</li>
         <li><strong>GitHub</strong>, pour savoir s'il existe une nouvelle version.</li>
       </ul>
       <p>La discussion et les synergies passent par <strong>Claude Code</strong>, installé sur votre PC avec votre propre

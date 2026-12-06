@@ -14,6 +14,9 @@ Facultatifs : "quota" (octets par compte), "taille_max" (octets par fichier), "r
 
 Les pages des decks toutes prêtes (GET/PUT /pages) : chaque appareil fait celles de ses decks et les dépose ici, pour
 qu'un autre appareil qui a les mêmes fichiers les reprenne au lieu de les refaire (voir « pages toutes prêtes »).
+
+Les combos MTGPics (POST /mtgpics) : une base partagée entre tous les joueurs, que le serveur remplit lui-même en lisant
+MTGPics pour les cartes des decks (combos_mtgpics.py, lancé chaque minute par cron).
 """
 import base64
 import functools
@@ -32,6 +35,7 @@ from datetime import datetime, timezone
 from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+import combos_mtgpics
 import courriel
 import pages
 from base import Base
@@ -307,6 +311,7 @@ def creer(reglages):
             pseudo = s.un("SELECT pseudo FROM comptes WHERE id = ?", g.compte)[0]
             for table in ("fichiers", "sessions", "partages", "pages"):
                 s.faire(f"DELETE FROM {table} WHERE compte = ?", g.compte)
+            s.faire("UPDATE mtgpics_cartes SET par = NULL WHERE par = ?", g.compte)     # les combos restent à tous
             s.faire("DELETE FROM codes WHERE email = ?", g.email)
             s.faire("DELETE FROM comptes WHERE id = ?", g.compte)
             if pseudo and cfg_pages:                     # ses pages publiques partent avec lui
@@ -419,7 +424,34 @@ def creer(reglages):
             if a_faire:
                 revision += 1
                 s.faire("UPDATE comptes SET revision = ?, octets = ?, vu = ? WHERE id = ?", revision, octets, t, g.compte)
+        # les cartes des decks écrits : leurs combos MTGPics, lues par le serveur pour tout le monde
+        listes = [contenu for chemin, contenu, _ in a_faire
+                  if contenu is not None and chemin.count("/") == 1 and chemin.endswith("/archidekt.txt")]
+        if listes:
+            try:
+                noms = [n for texte in listes for n in combos_mtgpics.noms_du_deck(texte)]
+                with base.session() as s:
+                    combos_mtgpics.citer(s, noms, g.compte)
+            except Exception as e:                              # noqa: BLE001 - les fichiers sont écrits : ça suffit
+                print(f"mtgpics : {type(e).__name__} : {e}", file=sys.stderr, flush=True)
         return jsonify(revision=revision, ecrits=ecrits, conflits=conflits)
+
+    # --- combos MTGPics partagées (combos_mtgpics.py) -----------------------------------------------------------
+    @app.post("/mtgpics")
+    @connecte
+    def mtgpics():
+        """{cartes: [noms], complet: false (un deck : ses combos seulement), voir: nom (la carte qu'on attend)} ->
+        {cartes: {nom: infos, ou null tant qu'elle n'est pas lue}, combos: {id: combo}}. Ce qui n'est pas lu est mis à
+        lire ; « voir » passe devant."""
+        d = corps()
+        noms, voir = d.get("cartes"), d.get("voir")
+        if (not isinstance(noms, list) or len(noms) > combos_mtgpics.DEMANDE_MAX
+                or not all(isinstance(n, str) for n in noms)):
+            raise Refus("Liste de cartes invalide.")
+        voir = voir if combos_mtgpics.nom_valide(voir) else None
+        with base.session() as s:
+            combos_mtgpics.citer(s, noms + ([voir] if voir else []), g.compte, voir)
+            return jsonify(combos_mtgpics.etat_cartes(s, noms, complet=d.get("complet") is not False))
 
     # --- pages publiques des decks (pages.py) -------------------------------------------------------------------
     cfg_pages = pages.Reglages(reglages["pages"]) if reglages.get("pages") else None

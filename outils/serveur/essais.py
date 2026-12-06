@@ -509,5 +509,182 @@ class EssaisPages(unittest.TestCase):
         self.assertEqual(c.post("/partages", json={"deck": "Deck K", "donnees": donnees("Deck K")}, headers=h).status_code, 503)
 
 
+# --- combos MTGPics partagées : un faux MTGPics (mêmes morceaux de pages que le vrai) ----------------------------
+FAUX_MTGPICS = {
+    "Sol Ring": ("sr", "SR1", [("101", ["Sol Ring", "Dramatic Reversal", "Isochron Scepter"], "Infinite (Win)", None),
+                               ("102", ["Sol Ring", "Basalt Monolith"], "Infinite", 12),
+                               ("103", ["Sol Ring"], "Synergy", None)]),          # générique : « Sol Ring + un artefact »
+    "Basalt Monolith": ("bm", "BM1", [("102", ["Sol Ring", "Basalt Monolith"], "Infinite", 12)]),
+    "Llanowar Elves": ("le", "", []),
+}
+
+
+def faux_get(appels, casse=()):
+    def get(chemin, donnees=None):
+        appels.append(chemin)
+        if chemin.startswith("/results.php"):
+            nom = urllib.parse.unquote_plus(donnees.decode().split("=", 1)[1], encoding="cp1252")
+            if nom in casse:
+                raise ValueError("page inattendue")
+            x = FAUX_MTGPICS.get(nom)
+            return f'<script>location.href="card?ref={x[0]}"</script>' if x else "<p>No card found</p>"
+        if chemin.startswith("/card?ref="):
+            x = next(v for v in FAUX_MTGPICS.values() if v[0] == chemin.split("=")[1])
+            return f'<a href="combos/results?card_to_search[{x[1]}]=x">See all combos</a>' if x[1] else "<p>fiche</p>"
+        x = next(v for v in FAUX_MTGPICS.values() if v[1] and f"[{v[1]}]" in chemin)
+        lignes = "".join(
+            f'<tr id="r_{i}"><td><a href="showcombo?ref={ident}">voir</a></td><td>'
+            + " + ".join(f'<a href="card?ref=c{j}">{n}</a>' for j, n in enumerate(cartes))
+            + (" + any artifact" if ident == "103" else "")
+            + f'</td><td></td><td>{top8 or ""}</td><td>Cmd</td><td>{classe}</td></tr>'
+            for i, (ident, cartes, classe, top8) in enumerate(x[2]))
+        return f'<input name="page_nb" value="1"> / 1 {len(x[2])} combos found<table>{lignes}</table>'
+    return get
+
+
+class EssaisMtgpics(unittest.TestCase):
+    setUp, tearDown, code, connecter, ecrire = Essais.setUp, Essais.tearDown, Essais.code, Essais.connecter, Essais.ecrire
+
+    def lire_mtgpics(self, appels=None, casse=()):
+        import combos_mtgpics as cm
+        appels = [] if appels is None else appels
+        journal = []
+        avant = cm._get, cm.PAUSE
+        cm._get, cm.PAUSE = faux_get(appels, casse), 0
+        try:
+            n = cm.lire(serveur.Base(self.reglages["base"]), os.path.join(self.dossier, "etat.json"), secondes=60,
+                        journal=journal.append)
+        finally:
+            cm._get, cm.PAUSE = avant
+        return n, journal
+
+    def demander(self, h, cartes, **x):
+        r = self.c.post("/mtgpics", json=dict(cartes=cartes, **x), headers=h)
+        self.assertEqual(r.status_code, 200, r.json)
+        return r.json
+
+    def file(self):
+        with serveur.Base(self.reglages["base"]).session() as s:
+            return {n: (lu, p) for n, lu, p in s.tous("SELECT nom, lu, priorite FROM mtgpics_cartes")}
+
+    def test_deck_ecrit_puis_lu(self):
+        h, _ = self.connecter()
+        liste = ("1x Kels, Fight Fixer [Commander]\n1x Sol Ring [Ramp]\n1x Basalt Monolith (cmm) 410 [Ramp]\n"
+                 "8x Island\n1x Snow-Covered Swamp\n1x Llanowar Elves [Maybeboard]\n")
+        self.ecrire(h, [{"chemin": "Deck Kels/archidekt.txt", "contenu": liste, "base": None},
+                        {"chemin": "Deck Kels/historique/ancienne.txt", "contenu": "1x Dark Ritual\n", "base": None}])
+        self.assertEqual(set(self.file()), {"Kels, Fight Fixer", "Sol Ring", "Basalt Monolith"})   # ni base, ni Maybeboard
+        deck = ["Kels, Fight Fixer", "Sol Ring", "Basalt Monolith"]
+        r = self.demander(h, deck, complet=False)
+        self.assertEqual(r, {"cartes": {n: None for n in deck}, "combos": {}})     # pas encore lues
+        n, journal = self.lire_mtgpics()
+        self.assertEqual((n, journal), (3, []))
+        self.assertEqual(self.lire_mtgpics()[0], 0)                                # rien de plus à lire
+        r = self.demander(h, deck, complet=False)
+        self.assertEqual(list(r["combos"]), ["102"])                              # toutes ses cartes dans le deck
+        self.assertEqual(r["combos"]["102"]["top8"], 12)
+        self.assertIsNone(r["cartes"]["Kels, Fight Fixer"]["ref"])               # introuvable sur MTGPics
+        self.assertEqual(r["cartes"]["Sol Ring"]["combos"], ["101", "102", "103"])
+        self.assertTrue(r["cartes"]["Sol Ring"]["date"])
+        r = self.demander(h, ["Sol Ring"])
+        self.assertEqual(sorted(r["combos"]), ["101", "102"])                     # la générique ne part pas
+        r = self.demander(h, ["Basalt Monolith"])                                 # 101 lue en cherchant Sol Ring
+        self.assertEqual(sorted(r["combos"]), ["102"])
+
+    def test_voir_passe_devant_et_relecture(self):
+        import combos_mtgpics as cm
+        h, _ = self.connecter()
+        self.demander(h, ["Sol Ring", "Basalt Monolith"])
+        self.demander(h, ["Llanowar Elves"], voir="Llanowar Elves")
+        self.assertEqual(self.file()["Llanowar Elves"][1], 2)
+        b = serveur.Base(self.reglages["base"])
+        t = int(cm.time.time())
+        with b.session() as s:
+            self.assertEqual(cm.prochaine(s, t), "Llanowar Elves")
+        appels = []
+        self.lire_mtgpics(appels)
+        self.assertEqual(appels[0], "/results.php?zbob=1")
+        with b.session() as s:                                                    # lue il y a 31 jours
+            s.faire("UPDATE mtgpics_cartes SET lu = ?, cite = ?", t - 31 * 86400, t - 40 * 86400)
+            self.assertIsNone(cm.prochaine(s, t))                                 # personne ne l'a citée depuis : pas relue
+        self.demander(h, ["Sol Ring"])                                            # citée : relue
+        with b.session() as s:
+            self.assertEqual(cm.prochaine(s, t), "Sol Ring")
+        self.demander(h, ["Basalt Monolith"], voir="Basalt Monolith")
+        with b.session() as s:
+            self.assertEqual(cm.prochaine(s, t), "Basalt Monolith")
+
+    def test_limites(self):
+        import combos_mtgpics as cm
+        h, _ = self.connecter()
+        avant = cm.NOUVELLES_PAR_JOUR
+        cm.NOUVELLES_PAR_JOUR = 2
+        try:
+            self.demander(h, ["A", "B", "C"])
+            self.assertEqual(set(self.file()), {"A", "B"})
+            self.demander(h, ["C"])
+            self.assertEqual(set(self.file()), {"A", "B"})                        # la limite du jour est atteinte
+        finally:
+            cm.NOUVELLES_PAR_JOUR = avant
+        self.assertEqual(self.c.post("/mtgpics", json={"cartes": "Sol Ring"}, headers=h).status_code, 400)
+        self.assertEqual(self.c.post("/mtgpics", json={"cartes": ["x"] * 1001}, headers=h).status_code, 400)
+        self.assertEqual(self.c.post("/mtgpics", json={"cartes": ["Sol Ring"]}).status_code, 401)
+        self.demander(h, ["", " Sol Ring", "x" * 151, "a\nb"])                     # noms impossibles : ignorés
+        self.assertEqual(set(self.file()), {"A", "B"})
+        r = self.c.delete("/compte", json={"email": "joueur@exemple.fr"}, headers=h)
+        self.assertEqual(r.status_code, 200)
+        with serveur.Base(self.reglages["base"]).session() as s:                    # les cartes restent, sans le compte
+            self.assertEqual([tuple(x) for x in s.tous("SELECT DISTINCT par FROM mtgpics_cartes")], [(None,)])
+
+    def test_erreurs(self):
+        import combos_mtgpics as cm
+        import urllib.error
+        h, _ = self.connecter()
+        self.demander(h, ["Sol Ring", "Basalt Monolith"])
+        avant = cm._get
+
+        def panne(chemin, donnees=None):
+            raise urllib.error.URLError("pas de réseau")
+        cm._get = panne
+        try:
+            journal = []
+            etat = os.path.join(self.dossier, "etat.json")
+            self.assertEqual(cm.lire(serveur.Base(self.reglages["base"]), etat, journal=journal.append), 0)
+            self.assertIn("pause", journal[0])
+            cm._get = avant
+            self.assertEqual(self.lire_mtgpics()[0], 0)                            # un quart d'heure sans rien demander
+            os.remove(etat)
+        finally:
+            cm._get = avant
+        for i in range(3):                                                         # une page illisible, trois fois
+            n, journal = self.lire_mtgpics(casse={"Basalt Monolith"})
+            self.assertEqual(n, 1 if i == 0 else 0)
+            self.assertIn("Basalt Monolith : ValueError", journal[0])
+        r = self.demander(h, ["Basalt Monolith"])
+        self.assertTrue(r["cartes"]["Basalt Monolith"]["erreur"])                 # mise de côté : relue dans 30 jours
+        self.assertEqual(self.lire_mtgpics()[0], 0)
+
+    def test_semer_et_importer(self):
+        import combos_mtgpics as cm
+        h, _ = self.connecter()
+        h2, _ = self.connecter("autre@exemple.fr")
+        self.ecrire(h, [{"chemin": "Deck A/archidekt.txt", "contenu": "1x Sol Ring\n", "base": None}])
+        self.ecrire(h2, [{"chemin": "Deck B/archidekt.txt", "contenu": "1 Basalt Monolith\n1 Sol Ring\n", "base": None}])
+        b = serveur.Base(self.reglages["base"])
+        with b.session() as s:
+            s.faire("DELETE FROM mtgpics_cartes")
+        self.assertEqual(cm.semer(b), 2)
+        p = os.path.join(self.dossier, "mtgpics.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"cartes": {"Sol Ring": {"ref": "SR1", "date": 1765000000, "total": 1, "combos": ["102"], "pages": 1, "lues": 1}},
+                       "combos": {"102": {"id": "102", "cartes": ["Sol Ring", "Basalt Monolith"], "generique": False,
+                                          "formats": "Cmd", "top8": 12, "classe": "Infinite"}}}, f)
+        self.assertEqual(cm.importer(b, p), 1)
+        r = self.demander(h, ["Basalt Monolith", "Sol Ring"], complet=False)
+        self.assertEqual(list(r["combos"]), ["102"])
+        self.assertIsNone(r["cartes"]["Basalt Monolith"])
+        self.assertEqual(r["cartes"]["Sol Ring"]["date"], 1765000000)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

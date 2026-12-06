@@ -787,8 +787,7 @@ def api_supprimer(deck):
 def api_renommer(deck):
     """{nom} : le nouveau nom. Pas pendant que Claude, une analyse ou une simulation travaille sur ce deck. La page
     partagée garde son adresse et se republie avec le nouveau titre."""
-    for module, quoi in (("discussion", "Claude répond dans sa discussion"), ("synergies", "l'analyse des synergies tourne"),
-                         ("mtgpics", "la recherche des combos tourne")):
+    for module, quoi in (("discussion", "Claude répond dans sa discussion"), ("synergies", "l'analyse des synergies tourne")):
         m = sys.modules.get(module)                         # module pas encore chargé : rien ne tourne
         if m and (m._jobs.get(deck) or {}).get("actif"):
             raise RuntimeError(f"Pas maintenant : {quoi}. Réessaie quand c'est fini.")
@@ -1579,6 +1578,9 @@ if __name__ == "__main__":
     if compte._connexion().get("jeton"):
         compte.publier_pont(PORT)                  # l'appli en ligne, sur ce PC, saura joindre cet Atelier
     en_fond(compte.boucle)                         # ce PC et le compte, synchronisés toutes les 20 s (connecté)
+    if "--essai" not in sys.argv or os.environ.get("ATELIER_MTGPICS_FOND"):
+        import mtgpics
+        en_fond(mtgpics.boucle)                    # les combos MTGPics de toutes les cartes des decks, toutes seules
     if "--essai" not in sys.argv or os.environ.get("ATELIER_RELAIS"):     # un Atelier d'essai : seulement vers son relais
         import relais_pont
         en_fond(relais_pont.boucle, compte.secret_pont, appel_relais)    # le site joint ce PC par le relais (2.5.0)

@@ -303,6 +303,9 @@
     const u = new URL(chemin, "http://atelier"), k = cleDe(u), p = u.pathname;
     if (pc && (ROUTES_PONT.test(p) || (ROUTES_PONT_251.test(p) && pcAuMoins("2.5.1")))) return pontAppel(chemin, opts);
     if ((opts.method || "GET") !== "GET") return ecrire(u, opts.body || {});
+    // l'onglet Combos, vue « le deck » : la page du deck, avec les combos MTGPics de la base partagée du serveur
+    const cbm = !opts.sansMtgpics && p.match(/^\/api\/decks\/([^/]+)\/combos$/);
+    if (cbm) return avecMtgpics(decodeURIComponent(cbm[1]), await api(chemin, { ...opts, sansMtgpics: true }), u.searchParams.get("force") === "1");
     const s = (await lesSurcharges())[k];                // modifiée ici, pas encore recalculée par le PC
     if (s) return copie(s.v);
     const os = p === "/api/ou-sont" && u.searchParams.has("nom") && (await lesSurcharges())["/api/ou-sont"];
@@ -2211,7 +2214,36 @@
           && (h === "#/" || h === "" || h === `${deck}/bracket` || h === `${deck}/combos`)) route();
     }
   }
-  // l'onglet Combos, vue « une carte » (combos.combos_carte) : les combos de Spellbook avec cette carte
+  // ------------------------------------------------------------------ combos MTGPics : la base partagée du serveur
+  // Le serveur lit MTGPics pour tous les joueurs, dès qu'une carte entre dans un deck (outils/serveur/combos_mtgpics.py).
+  // L'appli lui demande les combos des cartes d'un deck ; une réponse sert 20 s (le temps de changer d'onglet).
+  const mtgpicsVus = new Map();
+  async function mtgpicsDe(noms, complet, voir = "", force = false) {
+    const k = JSON.stringify([noms, complet, voir]), x = mtgpicsVus.get(k);
+    if (x && !force && Date.now() - x.t < 20000) return x.r;
+    const r = await serveur("/mtgpics", "POST", { cartes: noms, complet, ...(voir ? { voir } : {}) });
+    mtgpicsVus.delete(k);
+    mtgpicsVus.set(k, { t: Date.now(), r });
+    if (mtgpicsVus.size > 20) mtgpicsVus.delete(mtgpicsVus.keys().next().value);
+    return r;
+  }
+  // les cartes d'un deck dont on cherche les combos (mtgpics.cartes_a_chercher) : hors Maybeboard et terrains de base
+  const aChercher = (cartes) => [...new Set(cartes.filter((c) => c.cat !== "Maybeboard").map((c) => c.nom))]
+    .filter((n) => !MOTEUR.BASES.has(n) && !n.startsWith("Snow-Covered ")).sort();
+  // vue « le deck » ; mtgpics : {cartes, connues, actif} (combien sont déjà lues par le serveur)
+  async function avecMtgpics(id, res, force) {
+    if (!local || !compte || !res || !Array.isArray(res.combos)) return res;
+    let page;
+    try { page = await api(`/api/decks/${encodeURIComponent(id)}`); } catch (_) { return res; }
+    const noms = aChercher(page.cartes), jeu = page.cartes.filter((c) => c.cat !== "Maybeboard");
+    let m;
+    try { m = await mtgpicsDe(noms, false, "", force); }
+    catch (e) { return { ...res, mtgpics: { cartes: noms.length, connues: 0, actif: false, erreur: e.message } }; }
+    const connues = noms.filter((n) => m.cartes[n]).length;
+    return PAGES.combosAvecMtgpics(res, Object.values(m.combos), Object.fromEntries(page.cartes.map((c) => [c.nom, c.info || {}])),
+      PAGES.dansDe(jeu.map((c) => c.nom)), { cartes: noms.length, connues, actif: connues < noms.length, erreur: "" });
+  }
+  // l'onglet Combos, vue « une carte » (combos.combos_carte) : les combos de Spellbook et de MTGPics avec cette carte
   async function combosCarte(id, u) {
     const nom = u.searchParams.get("nom") || "", page = await api(`/api/decks/${encodeURIComponent(id)}`);
     const jeu = page.cartes.filter((c) => c.cat !== "Maybeboard"), cmds = jeu.filter((c) => c.cat === "Commander");
@@ -2222,10 +2254,18 @@
       const q = `card:"${cle(nom)}" legal:commander` + (filtre ? ` ci<=${[...filtre].sort().join("").toLowerCase() || "c"}` : "");
       res = (await relais("/spellbook/variants", { q })).results || [];
     } catch (e) { erreur = `Commander Spellbook ne répond pas : ${e.message}`; }
-    const noms = [...new Set(res.flatMap((c) => (c.uses || []).map((x) => x.card.name)))];
+    let mp = [], infoMp = null;                       // MTGPics : pas encore lue, la carte passe devant (voir)
+    if (local && compte) {
+      try {
+        const m = await mtgpicsDe([nom], true, nom, u.searchParams.get("force") === "1");
+        mp = Object.values(m.combos);
+        infoMp = m.cartes[nom] || { attente: true };
+      } catch (e) { erreur = [erreur, `MTGPics : ${e.message}`].filter(Boolean).join(" · "); }
+    }
+    const noms = [...new Set([...res.flatMap((c) => (c.uses || []).map((x) => x.card.name)), ...mp.flatMap((c) => c.cartes)])];
     const I = noms.length ? await fiches(noms).catch(() => ({})) : {};
     return PAGES.combosCarte(nom, res, I, PAGES.dansDe(jeu.map((c) => c.nom)),
-      filtre, new Set(page.cartes.filter((c) => c.cat === "Maybeboard").map((c) => c.nom)), erreur);
+      filtre, new Set(page.cartes.filter((c) => c.cat === "Maybeboard").map((c) => c.nom)), erreur, mp, infoMp);
   }
 
   // ------------------------------------------------------------------ le compte : connexion et synchronisation

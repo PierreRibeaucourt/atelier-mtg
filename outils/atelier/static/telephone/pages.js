@@ -158,9 +158,12 @@ window.PAGES = (() => {
       massLandDenial: drapeau("massLandDenial"), extraTurn: drapeau("extraTurn"),
       combos: (fmc.included || []).map((c) => comboSb(c, dans)), presque: (fmc.almostIncluded || []).map((c) => comboSb(c, dans)).slice(0, 80) };
   }
-  function sansDoublons(liste) {                       // une même combo (mêmes cartes) : la plus populaire
-    const cle = (c) => c.cartes.map((n) => n.split(" // ")[0].toLowerCase()).sort().join("|"), garde = new Map();
-    for (const c of [...liste].sort((a, b) => (b.popularite || 0) - (a.popularite || 0))) if (!garde.has(cle(c))) garde.set(cle(c), c);
+  // une même combo (mêmes cartes) : celle de Spellbook, qui l'explique pas à pas, sinon la plus populaire (combos._sans_doublons)
+  function sansDoublons(liste) {
+    const cle = (c) => c.cartes.map(simple).sort().join("|"), garde = new Map(), rang = { spellbook: 0, mtgpics: 1 };
+    for (const c of [...liste].sort((a, b) => (rang[a.source] ?? 2) - (rang[b.source] ?? 2) || (b.popularite || 0) - (a.popularite || 0))) {
+      if (!garde.has(cle(c))) garde.set(cle(c), c);
+    }
     const retenues = new Set(garde.values());
     return liste.filter((c) => retenues.has(c));
   }
@@ -171,22 +174,50 @@ window.PAGES = (() => {
     }
     return liste;
   }
-  // l'onglet Combos, vue « le deck » (combos.combos_deck), sans MTGPics ni Claude
+  // MTGPics : les combos de la base partagée du serveur (outils/serveur/combos_mtgpics.py), au format commun
+  const simple = (n) => n.split(" // ")[0].normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();       // infos_cartes._simple
+  const LIBELLES_MP = { win: ["victoire", "Win"], lock: ["verrou", "Lock"], infinite: ["boucle", "Infini"], threat: ["menace", "Menace"],
+    synergy: ["syn", "Synergie"], synergie: ["syn", "Synergie"] };
+  function ligneMtgpics(c) {
+    const b = (c.classe || "").toLowerCase();
+    let [k] = LIBELLES_MP[b.split(" ")[0]] || ["syn"];
+    if (b.includes("win")) k = "victoire";
+    return { source: "mtgpics", id: c.id, cartes: [...c.cartes], autres: [], produit: [], resultats: [], description: "", prerequis: "",
+      prerequis2: "", mana: "", popularite: c.top8 ?? null, identite: "", lien: `https://www.mtgpics.com/combos/showcombo?ref=${c.id}`,
+      formats: c.formats || "", classe: k, classe_lib: CLASSES[k] };
+  }
+  // MTGPics écrit parfois un nom autrement (la première face seulement, sans accent) : on reprend celui du deck
+  function harmoniser(liste, noms) {
+    const par = new Map([...noms].sort((a, b) => a.includes(" // ") - b.includes(" // ")).map((n) => [simple(n), n]));
+    for (const c of liste) c.cartes = c.cartes.map((n) => par.get(simple(n)) || n);
+    return liste;
+  }
+  // vue « le deck » : les combos MTGPics dont toutes les cartes sont dans le deck, avant celles de Spellbook (combos.combos_deck)
+  function combosAvecMtgpics(res, combos, I, dans, etat) {
+    const mp = avecFiches(harmoniser(combos.map(ligneMtgpics), dans).filter((c) => c.cartes.every((n) => dans.has(n))), I, dans);
+    const ordre = { mtgpics: 0, spellbook: 1, claude: 2 };
+    const liste = sansDoublons([...mp, ...res.combos.filter((c) => c.source !== "mtgpics")]);
+    liste.sort((a, b) => (ordre[a.source] ?? 3) - (ordre[b.source] ?? 3) || (b.popularite || b.force || 0) - (a.popularite || a.force || 0));
+    return { ...res, combos: liste, mtgpics: etat };
+  }
+  // l'onglet Combos, vue « le deck » (combos.combos_deck), sans MTGPics (ajoutées par telephone.js) ni Claude
   function combosDeck(sb, I, dans, erreur) {
     const liste = avecFiches(sansDoublons((sb ? sb.combos : []).map(enCommun)), I, dans);
     liste.sort((a, b) => (b.popularite || 0) - (a.popularite || 0));
     return { combos: liste, synergies: { actif: false, resultat: null, erreur: "", a_jour: false }, erreur, mtgpics: null };
   }
-  // vue « une carte » (combos.combos_carte) : resultats de /variants de Spellbook
-  function combosCarte(carte, resultats, I, dans, ident, maybe, erreur) {
-    let liste = avecFiches(sansDoublons(resultats.map((c) => enCommun(comboSb(c, new Set())))), I, dans);
+  // vue « une carte » (combos.combos_carte) : resultats de /variants de Spellbook, et les combos MTGPics de la carte
+  function combosCarte(carte, resultats, I, dans, ident, maybe, erreur, mp = [], infoMp = null) {
+    const mtgpics = harmoniser(mp.map(ligneMtgpics), new Set([...dans, carte]));
+    let liste = avecFiches(sansDoublons([...mtgpics, ...resultats.map((c) => enCommun(comboSb(c, new Set())))]), I, dans);
     if (ident) liste = liste.filter((c) => c.fiches.every((f) => f.couleurs.every((x) => ident.has(x))));
     for (const c of liste) {
       c.manque = c.fiches.filter((f) => !f.dans && f.nom !== carte).map((f) => f.nom);
       c.maybe = c.manque.filter((n) => maybe.has(n));
     }
-    liste.sort((a, b) => a.manque.length - b.manque.length || (b.popularite || 0) - (a.popularite || 0));
-    return { carte, combos: liste, erreur, mtgpics: null, couleurs: ident ? [...ident].sort().join("") : null };
+    liste.sort((a, b) => a.manque.length - b.manque.length || (a.source !== "mtgpics") - (b.source !== "mtgpics")
+      || (b.popularite || 0) - (a.popularite || 0));
+    return { carte, combos: liste, erreur, mtgpics: infoMp, couleurs: ident ? [...ident].sort().join("") : null };
   }
   // les suggestions « combos » : une carte manque (suggestions._combos)
   function presque(sb) {
@@ -328,5 +359,5 @@ window.PAGES = (() => {
   }
   const decksDe = (f) => [...new Set(Object.keys(f).filter((r) => /^Deck [^/]+\/archidekt\.txt$/.test(r)).map((r) => r.split("/")[0]))];
 
-  return { deck, index, categories, decksDe, exporter, versions, bracket, libelle, corpsSpellbook, analyse, combosCarte, dansDe };
+  return { deck, index, categories, decksDe, exporter, versions, bracket, libelle, corpsSpellbook, analyse, combosCarte, dansDe, combosAvecMtgpics };
 })();

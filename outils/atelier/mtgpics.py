@@ -1,8 +1,11 @@
 """Combos de MTGPics (www.mtgpics.com), le site jumeau de Magic-Ville : même base de combos, mêmes classes, en anglais.
 
-Magic-Ville est derrière Cloudflare ; MTGPics non, et il ne pose aucune restriction (pas de robots.txt). L'Atelier
-l'interroge poliment : une requête toutes les 1,5 s au plus, un User-Agent qui dit qui il est, et tout est gardé
-dans mtgpics.json pendant 30 jours.
+Magic-Ville est derrière Cloudflare ; MTGPics non, et il ne pose aucune restriction (pas de robots.txt). Les combos de
+toutes les cartes des decks se lisent toutes seules, en fond (boucle), et sont gardées dans mtgpics.json pendant 30 jours :
+- connecté à un compte : dans la base partagée du serveur, qui lit MTGPics pour tous les joueurs
+  (outils/serveur/combos_mtgpics.py) ; une carte qu'il n'a pas encore lue, il la lit, et ce PC la redemande ensuite ;
+- sinon, sur MTGPics directement, poliment : une requête toutes les 1,5 s au plus, un User-Agent qui dit qui il est.
+La vue « Une carte » d'une carte pas encore lue par le serveur la lit tout de suite sur MTGPics, comme « Actualiser ».
 Pour une carte : recherche du nom -> fiche de la carte -> lien « See all combos » (code de référence de la carte, ex.
 4th023 pour Ball Lightning) -> pages de résultats, seulement les « vraies » combos (Win, Lock, Infinite, Threat, Synergy,
 clones), triées comme sur le site (les plus fortes d'abord).
@@ -11,8 +14,10 @@ import html as _html
 import json
 import os
 import re
+import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -41,7 +46,11 @@ def _lire():
     global _cache
     with _verrou:
         if _cache is None:
-            _cache = json.load(open(FICHIER, encoding="utf-8")) if os.path.exists(FICHIER) else {}
+            if os.path.exists(FICHIER):
+                with open(FICHIER, encoding="utf-8") as f:
+                    _cache = json.load(f)
+            else:
+                _cache = {}
             _cache.setdefault("combos", {})
             _cache.setdefault("cartes", {})
         return _cache
@@ -50,7 +59,8 @@ def _lire():
 def _ecrire():
     with _verrou:
         tmp = FICHIER + ".tmp"
-        json.dump(_cache, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_cache, f, ensure_ascii=False)
         os.replace(tmp, FICHIER)
 
 
@@ -118,12 +128,21 @@ def _analyser(page):
     return res
 
 
-def combos_carte(nom, force=False):
-    """Combos MTGPics d'une carte (gardées 30 jours) : dict(ref, date, total, combos=[numéros], pages, lues)."""
+def combos_carte(nom, force=False, direct=False):
+    """Combos MTGPics d'une carte (gardées 30 jours) : dict(ref, date, total, combos=[numéros], pages, lues).
+    Connecté à un compte : d'abord la base partagée (la carte y passe devant) ; force, direct : MTGPics."""
     d = _lire()
     info = d["cartes"].get(nom)
     if info and not force and time.time() - info["date"] < DUREE:
         return info
+    c = None if force or direct else _compte()
+    if c:
+        try:
+            ranger_serveur(c._appel("POST", "/mtgpics", {"cartes": [nom], "voir": nom}))
+            if connue(nom):
+                return d["cartes"][nom]
+        except Exception as e:                             # noqa: BLE001 - le serveur ne répond pas : MTGPics directement
+            print(f"MTGPics : base partagée : {e}", file=sys.stderr, flush=True)
     ref = _ref_combos(nom)
     ids, total, nb = [], 0, 0
     if ref:
@@ -180,41 +199,118 @@ def ligne(c):
                 lien=f"{BASE}/combos/showcombo?ref={c['id']}", formats=c.get("formats", ""), classe=k, classe_lib=lib)
 
 
-# ---------------------------------------------------------------- toutes les cartes d'un deck, en tâche de fond
-_jobs = {}
+# ---------------------------------------------------------------- la base partagée du serveur
+def _compte():
+    """Le module compte, si ce PC est connecté à un compte ; sinon None."""
+    import compte
+    return compte if compte._connexion().get("jeton") else None
+
+
+def ranger_serveur(r):
+    """Une réponse du serveur (/mtgpics : {cartes: {nom: infos, ou None si pas encore lue}, combos}), gardée ici comme
+    une lecture faite aujourd'hui (« lu » : la date de la lecture sur MTGPics)."""
+    d, t = _lire(), time.time()
+    with _verrou:
+        for i, c in (r.get("combos") or {}).items():
+            d["combos"][i] = c
+        for nom, info in (r.get("cartes") or {}).items():
+            if info:
+                d["cartes"][nom] = dict(ref=info.get("ref"), date=t, lu=info.get("date"), total=info.get("total", 0),
+                                        combos=info.get("combos", []), pages=info.get("pages", 0), lues=info.get("lues", 0))
+    _ecrire()
+
+
+# ---------------------------------------------------------------- toutes les cartes des decks, en fond
+LOT_SERVEUR = 200                  # cartes par demande au serveur
+PAUSE_FOND = 60                    # secondes entre deux passages
+PAUSE_ATTENTE = 120                # le serveur n'a pas encore tout lu : il est redemandé dans 2 min
+PAUSE_ERREUR = 900                 # MTGPics ou le serveur ne répondent pas : un quart d'heure
+reveil = threading.Event()
+_fond = dict(actif=False, fait=0, total=0, erreur="")
+_echecs = {}                       # sans compte : une carte dont la page ne se lit pas, trois fois, attend le prochain démarrage
 
 
 def cartes_a_chercher(deck):
-    """Cartes du deck (hors Maybeboard et terrains de base) : toutes peuvent faire partie d'une combo."""
-    jeu = [e for e in decks.lire(decks.chemin(deck)) if decks.categorie(e) != "Maybeboard"]
-    I = ic.infos([e["nom"] for e in jeu])
-    return [e["nom"] for e in jeu if not ((I.get(e["nom"]) or {}).get("type") or "").startswith("Basic")]
+    """Cartes du deck (hors Maybeboard et terrains de base) : toutes peuvent faire partie d'une combo. Même règle sur
+    le serveur (combos_mtgpics.noms_du_deck) et dans l'appli en ligne (telephone.js › aChercher)."""
+    noms = {}
+    for e in decks.lire(decks.chemin(deck)):
+        n = e["nom"]
+        if decks.categorie(e) != "Maybeboard" and n not in decks.BASES and not n.startswith("Snow-Covered "):
+            noms[n] = True
+    return list(noms)
+
+
+def toutes_les_cartes():
+    noms = {}
+    for deck in decks.dossiers():
+        try:
+            noms.update(dict.fromkeys(cartes_a_chercher(deck)))
+        except (OSError, KeyError):                        # un deck sans liste, ou parti entre-temps
+            pass
+    return list(noms)
+
+
+def tour():
+    """Un passage : les cartes des decks pas encore lues (ou il y a plus de 30 jours). Renvoie la pause d'après."""
+    reste = [n for n in toutes_les_cartes() if not connue(n) and _echecs.get(n, 0) < 3]
+    _fond.update(total=len(reste), fait=0)
+    if not reste:
+        _fond.update(actif=False, erreur="")
+        return PAUSE_FOND
+    c = _compte()
+    _fond["actif"] = True
+    try:
+        if c:
+            for i in range(0, len(reste), LOT_SERVEUR):
+                lot = reste[i:i + LOT_SERVEUR]
+                ranger_serveur(c._appel("POST", "/mtgpics", {"cartes": lot}))
+                _fond["fait"] += sum(1 for n in lot if connue(n))
+            _fond["erreur"] = ""
+            return PAUSE_ATTENTE if _fond["fait"] < len(reste) else PAUSE_FOND
+        for n in reste:
+            if _compte():                                  # connecté entre-temps : la base partagée, au passage suivant
+                return 1
+            try:
+                combos_carte(n, direct=True)
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+            except (urllib.error.URLError, OSError):
+                raise
+            except Exception as e:                         # noqa: BLE001 - une page illisible : cette carte seulement
+                _echecs[n] = _echecs.get(n, 0) + 1
+                print(f"MTGPics : {n} : {e}", file=sys.stderr, flush=True)
+            _fond["fait"] += 1
+        _fond["erreur"] = ""
+        return PAUSE_FOND
+    except Exception as e:                                 # noqa: BLE001 - MTGPics ou le serveur ne répondent pas
+        _fond["erreur"] = "MTGPics ne répond pas" if not c else str(e)
+        print(f"MTGPics : {e}", file=sys.stderr, flush=True)
+        return PAUSE_ERREUR
+    finally:
+        _fond["actif"] = False
+
+
+def boucle():
+    """En fond (app.py) : les combos de toutes les cartes des decks, sans rien demander. Un deck créé ou complété sur
+    le téléphone est lu dès que ce PC le reçoit ; réveillée (reveil.set()) après une modification."""
+    time.sleep(10)                                         # l'Atelier démarre, la synchronisation reçoit les decks
+    while True:
+        pause = tour()
+        reveil.wait(pause)
+        reveil.clear()
 
 
 def etat_deck(deck):
+    """{cartes, connues, actif (il en reste, elles se lisent toutes seules), fait, total, erreur}."""
     cartes = cartes_a_chercher(deck)
-    with _verrou:
-        j = dict(_jobs.get(deck) or {})
-    return dict(cartes=len(cartes), connues=sum(1 for n in cartes if connue(n)), actif=j.get("actif", False),
-                fait=j.get("fait", 0), total=j.get("total", 0), erreur=j.get("erreur", ""))
+    connues = sum(1 for n in cartes if connue(n))
+    return dict(cartes=len(cartes), connues=connues, actif=connues < len(cartes) and not _fond["erreur"],
+                fait=_fond["fait"], total=_fond["total"], erreur=_fond["erreur"])
 
 
 def lancer_deck(deck):
-    reste = [n for n in cartes_a_chercher(deck) if not connue(n)]
-    with _verrou:
-        if (_jobs.get(deck) or {}).get("actif"):
-            return etat_deck(deck)
-        j = _jobs[deck] = dict(actif=True, fait=0, total=len(reste), erreur="")
-
-    def travail():
-        try:
-            for n in reste:
-                try:
-                    combos_carte(n)
-                except Exception as e:                 # une carte en erreur n'arrête pas les autres
-                    j["erreur"] = f"{n} : {e}"
-                j["fait"] += 1
-        finally:
-            j["actif"] = False
-    threading.Thread(target=travail, daemon=True).start()
+    """Les appareils d'avant (bouton « Lire ») : la lecture en fond, tout de suite."""
+    reveil.set()
     return etat_deck(deck)

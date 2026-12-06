@@ -30,14 +30,13 @@ const SUR_PC = {
   simulation: "Les simulations tournent sur le PC : lance-les depuis l'Atelier de ton PC. Leurs résultats arrivent ensuite ici.",
   claude: "La discussion avec Claude se fait sur le PC : elle passe par Claude Code, installé sur ton PC.",
   synergies: "La recherche des synergies par Claude se lance sur le PC.",
-  mtgpics: "La lecture des combos MTGPics se lance sur le PC.",
   jouer: "La table de jeu s'ouvre sur le PC : elle se joue à la souris.",
 };
-// l'appli en ligne : Claude, les synergies et MTGPics passent par le module Claude, l'Atelier d'un PC Windows associé
+// l'appli en ligne : Claude et les synergies passent par le module Claude, l'Atelier d'un PC Windows associé
 // au compte (vueModule). Cette fenêtre est le seul endroit où l'on propose de le télécharger.
 const MODULE_CLAUDE = "https://github.com/PierreRibeaucourt/atelier-mtg/releases/latest/download/Atelier-MTG-Windows.exe";
 const CLAUDE_CODE = "https://code.claude.com/docs/fr/setup";
-// « Masquer » Claude (Options) : sur cet appareil, aucun bouton Claude ni MTGPics ; sur téléphone, jamais (le module est
+// « Masquer » Claude (Options) : sur cet appareil, aucun bouton Claude ; sur téléphone, jamais (le module est
 // sur un PC). Classe sans-claude, posée avant l'affichage par telephone_site.py › habillage.
 const claudeMasque = () => { if (ECRAN_TELEPHONE) return true; try { return localStorage.getItem("atelier-claude") === "non"; } catch (_) { return false; } };
 function masquerClaude(oui) {
@@ -4696,12 +4695,13 @@ function ligneCombo(c, carte = null) {
   </article>`;
 }
 
-// ---- vue « le deck » : les combos présentes
-async function vueCombosDeck(zone, d) {
-  zone.innerHTML = `<p class="chargement">Combos du deck…</p>`;
-  let r;
-  try { r = await api(`/api/decks/${enc(d.id)}/combos`); }
-  catch (e) { zone.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
+// ---- vue « le deck » : les combos présentes (r : une réponse déjà là, la vue se refait sans repasser par « Combos du deck… »)
+async function vueCombosDeck(zone, d, r = null) {
+  if (!r) {
+    zone.innerHTML = `<p class="chargement">Combos du deck…</p>`;
+    try { r = await api(`/api/decks/${enc(d.id)}/combos`); }
+    catch (e) { zone.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
+  }
   if (TELEPHONE && TELEPHONE.pc && !r.mtgpics) {     // un PC d'avant 2.5.1 : la vue d'ici, avec où en sont MTGPics et Claude
     const [m, s] = await Promise.all([api(`/api/decks/${enc(d.id)}/mtgpics`).catch(() => null),
       api(`/api/decks/${enc(d.id)}/synergies`).catch(() => null)]);
@@ -4716,7 +4716,7 @@ async function vueCombosDeck(zone, d) {
       <div id="cb-mtgpics" class="petit ligne-outil"></div>
       <div id="cb-claude" class="petit ligne-outil"></div>
     </div>`;
-  rendreMtgpics($("#cb-mtgpics", zone), d, r.mtgpics, () => vueCombosDeck(zone, d));
+  rendreMtgpics($("#cb-mtgpics", zone), d, r.mtgpics, (x) => vueCombosDeck(zone, d, x));
   rendreClaude($("#cb-claude", zone), d, r.synergies, () => vueCombosDeck(zone, d));
 }
 
@@ -4726,36 +4726,28 @@ const ligneSource = (nom, etat, bouton = "") => `<div class="source-texte"><stro
 // l'appli sans l'Atelier d'un PC : MTGPics et les synergies se lancent sur le PC (data-pc). Avec lui, comme sur le PC.
 const sansPc = () => !!TELEPHONE && !TELEPHONE.pc;
 
-// Combos MTGPics : lues carte par carte (une requête toutes les 1,5 s), gardées 30 jours
+// Combos MTGPics : lues toutes seules, carte par carte, dès qu'une carte entre dans un deck (par le serveur, pour tous
+// les joueurs ; sans compte, par l'Atelier du PC), et gardées 30 jours. Tant qu'il en reste, la vue se complète seule.
 function rendreMtgpics(zone, d, st, apres) {
-  if (!st) {                                         // téléphone sans PC : rien de lu ici
-    if (TELEPHONE) zone.innerHTML = ligneSource("MTGPics", "Pas encore lues", `<button class="btn btn-petit" data-pc="mtgpics">Lire</button>`);
-    return;
-  }
-  if (st.actif && sansPc()) { zone.innerHTML = ligneSource("MTGPics", `<span class="pulse">●</span> lecture en cours sur le PC…`); return; }
-  if (st.actif) {
-    zone.innerHTML = ligneSource("MTGPics", `<span class="pulse">●</span> ${st.fait} / ${st.total}…`);
-    setTimeout(async () => {
-      if (!zone.isConnected) return;
-      const s = await api(`/api/decks/${enc(d.id)}/mtgpics`).catch(() => null);
-      if (!zone.isConnected || !s) return;
-      if (s.actif) rendreMtgpics(zone, d, s, apres);
-      else apres();
-    }, 3000);
-    return;
-  }
+  if (!st) { zone.innerHTML = ""; return; }
   const reste = st.cartes - st.connues;
-  const minutes = Math.max(1, Math.round((reste * 4 * 1.5) / 60));
   const err = st.erreur ? ` · <span class="erreur">${esc(st.erreur)}</span>` : "";
-  zone.innerHTML = reste
-    ? ligneSource("MTGPics", `${st.connues} / ${st.cartes} cartes lues · ≈ ${minutes} min pour ${reste === st.cartes ? "tout lire" : "le reste"}${err}`,
-      `<button class="btn btn-petit" id="btn-mtgpics" ${TELEPHONE ? 'data-pc="mtgpics"' : ""}>Lire ${reste === st.cartes ? "tout" : `les ${reste} autres`}</button>`)
-    : ligneSource("MTGPics", `${st.cartes} cartes lues${err}`);
-  const b = $("#btn-mtgpics", zone);
-  if (b) b.onclick = async () => {
-    try { rendreMtgpics(zone, d, await api(`/api/decks/${enc(d.id)}/mtgpics`, { method: "POST", body: {} }), apres); }
+  // « Lire » : un PC d'avant la 2.6.0 (il ne lit pas tout seul), ou après une erreur (tout de suite, sans attendre)
+  const lire = reste && !st.actif && (!TELEPHONE || TELEPHONE.pc);
+  zone.innerHTML = ligneSource("MTGPics", reste ? `${st.actif ? `<span class="pulse">●</span> ` : ""}${st.connues} / ${st.cartes} cartes lues${err}`
+    : `${st.cartes} cartes lues${err}`, lire ? `<button class="btn btn-petit" id="btn-mtgpics">Lire</button>` : "");
+  if (lire) $("#btn-mtgpics", zone).onclick = async () => {
+    try { rendreMtgpics(zone, d, { ...(await api(`/api/decks/${enc(d.id)}/mtgpics`, { method: "POST", body: {} })), actif: true, erreur: "" }, apres); }
     catch (e) { erreur(e); }
   };
+  if (!reste || !st.actif) return;
+  setTimeout(async () => {
+    if (!zone.isConnected) return;
+    const r = await api(`/api/decks/${enc(d.id)}/combos`).catch(() => null);
+    if (!zone.isConnected || !r || !r.mtgpics) return;
+    if (r.mtgpics.connues !== st.connues) apres(r);
+    else rendreMtgpics(zone, d, r.mtgpics, apres);
+  }, sansPc() ? 60000 : 15000);
 }
 
 function rendreClaude(zone, d, st, apres) {
@@ -4810,19 +4802,23 @@ async function vueCombosCarte(zone, d, carte = null) {
   const champ = $("#cb-carte", zone), coul = $("#cb-couleurs", zone), liste = $("#cb-liste", zone), src = $("#cb-src", zone);
   let courante = carte;
 
-  const afficher = async (force = false) => {
+  const afficher = async (force = false, discret = false) => {
     if (!courante) return;
     const nom = courante;
-    src.innerHTML = "";
-    liste.innerHTML = `<p class="chargement">Combos de ${esc(affiche(nom))}…</p>`;
+    if (!discret) {
+      src.innerHTML = "";
+      liste.innerHTML = `<p class="chargement">Combos de ${esc(affiche(nom))}…</p>`;
+    }
     let r;
     try { r = await api(`/api/decks/${enc(d.id)}/combos/carte?nom=${enc(nom)}&couleurs=${coul.checked ? 1 : 0}${force ? "&force=1" : ""}`); }
-    catch (e) { liste.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
-    if (nom !== courante) return;
+    catch (e) { if (!discret) liste.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
+    if (nom !== courante || !zone.isConnected) return;
     const m = r.mtgpics;
-    src.innerHTML = m ? `<span class="muet">MTGPics${m.ref === null ? " : carte introuvable"
-        : `${m.lues < m.pages ? ` · les ${m.lues * 20} plus fortes` : ""} · ${new Date(m.date * 1000).toLocaleDateString("fr-FR")}`}</span>
+    src.innerHTML = m && m.attente ? `<span class="muet"><span class="pulse">●</span> MTGPics : lecture en cours</span>`
+      : m ? `<span class="muet">MTGPics${m.ref === null ? " : carte introuvable"
+        : `${m.lues < m.pages ? ` · les ${m.lues * 20} plus fortes` : ""} · ${new Date((m.lu || m.date) * 1000).toLocaleDateString("fr-FR")}`}</span>
       <button class="btn btn-petit btn-discret" data-actualiser>Actualiser</button>` : "";
+    if (m && m.attente) setTimeout(() => { if (courante === nom && zone.isConnected) afficher(true, true); }, 30000);
     const faisables = r.combos.filter((c) => !c.manque.length).length;
     liste.innerHTML = (r.erreur ? `<p class="erreur petit">${esc(r.erreur)}</p>` : "") + (r.combos.length ? `
       <p class="petit"><strong>${r.combos.length} combo${r.combos.length > 1 ? "s" : ""} avec ${esc(affiche(nom))}</strong>${faisables ? ` · ${faisables} déjà faisable${faisables > 1 ? "s" : ""} avec le deck` : ""}</p>
@@ -6913,7 +6909,7 @@ if (TELEPHONE) document.addEventListener("click", (ev) => {
   if (j) { ev.preventDefault(); ouvrirJeu(j.dataset.jouer); return; }
   const el = ev.target.closest("[data-pc]");
   if (!el) return;
-  if (TELEPHONE.pc && ["claude", "synergies", "mtgpics"].includes(el.dataset.pc)) return;     // l'Atelier de ce PC le fait
+  if (TELEPHONE.pc && ["claude", "synergies"].includes(el.dataset.pc)) return;     // l'Atelier de ce PC le fait
   ev.preventDefault();
   ev.stopImmediatePropagation();
   surPC(el.dataset.pc);

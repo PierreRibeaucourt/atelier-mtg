@@ -152,10 +152,11 @@ def _contexte(deck):
 
 
 def _harmoniser(liste, noms):
-    """MTGPics écrit parfois seulement la première face (« Delver of Secrets ») : on reprend le nom complet du deck."""
-    par_face = {ic._simple(n.split(" // ")[0]): n for n in noms if " // " in n}
+    """MTGPics écrit parfois un nom autrement (la première face seulement, « Delver of Secrets », ou sans accent) : on
+    reprend celui du deck (le nom complet d'abord). Même chose dans l'appli en ligne (pages.js › harmoniser)."""
+    par = {ic._simple(n.split(" // ")[0]): n for n in sorted(noms, key=lambda n: " // " in n)}
     for c in liste:
-        c["cartes"] = [par_face.get(ic._simple(n), n) for n in c["cartes"]]
+        c["cartes"] = [par.get(ic._simple(n.split(" // ")[0]), n) for n in c["cartes"]]
     return liste
 
 

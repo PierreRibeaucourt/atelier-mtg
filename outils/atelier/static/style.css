@@ -87,8 +87,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
    rond du pseudo ; sinon « Se connecter » et « Créer un compte ». Le rond : 36 px visibles, 44 px à toucher */
 html:not(.connecte) .en-compte, html.connecte .hors-compte { display: none !important; }
 /* « Masquer les fonctions Claude » (Options de l'appli) : ni Claude ni MTGPics, qui passent par le module Claude */
-.sans-claude #btn-chat, .sans-claude [data-pc="claude"], .sans-claude [data-pc="synergies"], .sans-claude [data-pc="mtgpics"],
-.sans-claude #cb-claude, .sans-claude #cb-mtgpics { display: none !important; }
+.sans-claude #btn-chat, .sans-claude [data-pc="claude"], .sans-claude [data-pc="synergies"],
+.sans-claude #cb-claude { display: none !important; }
 .page-module { max-width: 560px; margin: 24px auto; }
 .page-module h1 { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; margin: 0 0 12px; }
 .btn.btn-compte { width: 44px; height: 44px; padding: 0; flex: none; justify-content: center; border: 4px solid transparent; border-radius: 50%;
