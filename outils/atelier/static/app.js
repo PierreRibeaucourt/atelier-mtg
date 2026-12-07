@@ -6948,18 +6948,20 @@ function bandeauModule() {
 
 route();
 if (PC) suivreMaj();
-// les préférences, demandées une fois : fermeture de la page, visuel par défaut des cartes, Universes Beyond
-if (PC) setTimeout(() => api("/api/options").then((o) => { if (!o.preferences && $("#modale").hidden) modalePreferences(o); })
-  .catch(() => {}), 800);
+// les préférences, demandées une fois : fermeture de la page, visuel par défaut des cartes, Universes Beyond ; pas
+// par-dessus le bandeau d'une nouvelle version (la page s'ouvre souvent pour elle, depuis le site), mais après la mise à jour
+const demanderPreferences = () => api("/api/options")
+  .then((o) => { if (!o.preferences && $("#modale").hidden) modalePreferences(o); }).catch(() => {});
 
-// nouvelle version de l'Atelier (mise_a_jour.py) : un bandeau propose de l'installer ; l'Atelier redémarre et la page se recharge
+// nouvelle version de l'Atelier (mise_a_jour.py) : un bandeau propose de l'installer ; l'Atelier redémarre et la page se
+// recharge. true : le bandeau est là
 async function verifierVersion() {
   let v;
-  try { v = await api("/api/version"); } catch (_) { return; }
+  try { v = await api("/api/version"); } catch (_) { return false; }
   versionAtelier = v.version;
   const d = v.disponible;
-  if (!d || $("#bandeau-maj")) return;
-  try { if (sessionStorage.getItem("maj-plus-tard") === d.version) return; } catch (_) {}
+  if (!d || $("#bandeau-maj")) return !!d;
+  try { if (sessionStorage.getItem("maj-plus-tard") === d.version) return false; } catch (_) {}
   // une ligne sous l'en-tête : la version, ses nouveautés (en entier au survol), les deux boutons ; pendant la mise à
   // jour, la barre garde sa hauteur (une roue à la place des boutons, un trait qui défile dessous)
   $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-maj" id="bandeau-maj" role="status">
@@ -6988,9 +6990,10 @@ async function verifierVersion() {
       echec(e.message || e);
     }
   };
+  return true;
 }
 if (PC) {
-  verifierVersion();
+  verifierVersion().then((maj) => { if (!maj) setTimeout(demanderPreferences, 800); });
   setTimeout(verifierVersion, 30000);                // l'Atelier lit le dépôt quelques secondes après son lancement
   setInterval(verifierVersion, 3 * 3600 * 1000);
 }
