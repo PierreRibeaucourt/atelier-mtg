@@ -8,7 +8,8 @@ connaissances/reperes-commander.md (la consigne ci-dessous le lui dit).
 
 Une discussion par deck (<dossier du deck>/discussion.json : son historique et sa session Claude, donc son propre contexte),
 plus une discussion générale (outils/atelier/discussion.json), au choix depuis n'importe quelle page. La conversation reprend d'un
-message à l'autre (--resume). Chaque réponse tourne en tâche de fond sur le serveur, pas dans la page : fermer ou recharger
+message à l'autre (--resume) ; si Claude Code l'a effacée (30 jours sans message), une nouvelle session reçoit
+la discussion gardée ici. Chaque réponse tourne en tâche de fond sur le serveur, pas dans la page : fermer ou recharger
 la page ne la perd pas, et plusieurs decks peuvent avoir une réponse en cours en même temps.
 
 Une réponse est une suite d'étapes dans l'ordre où Claude les fait : ses messages et les outils qu'il utilise
@@ -237,6 +238,26 @@ def _taille(usage):
     return sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
 
 
+# Claude Code efface les conversations restées 30 jours sans message (cleanupPeriodDays) : --resume ne la trouve plus.
+SESSION_PERDUE = re.compile(r"No conversation found with session ID", re.I)
+HISTORIQUE_MAX = 60000                                       # caractères de la discussion redonnés à une nouvelle session
+
+
+def _historique(messages):
+    """La discussion gardée par l'Atelier, en texte : ce qu'une nouvelle session reçoit quand Claude Code a perdu l'ancienne
+    (les réponses vides, celles qui ont échoué, ne comptent pas). Les derniers échanges seulement, si elle est longue."""
+    morceaux = []
+    for m in messages:
+        if m.get("role") == "moi" and m.get("texte", "").strip():
+            morceaux.append("Moi : " + m["texte"].strip())
+        elif m.get("role") == "claude":
+            t = "\n\n".join(x["texte"] for x in m.get("etapes", []) if x.get("type") == "texte" and x.get("texte", "").strip())
+            if t:
+                morceaux.append("Toi : " + t)
+    texte = "\n\n".join(morceaux)
+    return texte if len(texte) <= HISTORIQUE_MAX else "[…]\n" + texte[-HISTORIQUE_MAX:]
+
+
 def _envoyer(j, exe, message, page, modele, cle):
     """Générateur d'événements : dict(type=texte|outil|fin|erreur, ...). Les étapes s'accumulent dans j["etapes"]."""
     e = lire_etat(cle)
@@ -246,21 +267,63 @@ def _envoyer(j, exe, message, page, modele, cle):
            "--append-system-prompt", consigne(cle)]
     if modele:
         cmd += ["--model", modele]
-    if e.get("session"):
-        cmd += ["--resume", e["session"]]
+    avant = list(e["messages"])                              # la discussion jusqu'ici, sans ce message
     if compact:
         texte_envoye = message
     else:
         texte_envoye = (f"[Page : {page}]\n" if page else "") + message
         e["messages"].append(dict(role="moi", texte=message))
         ecrire_etat(e, cle)
+
+    def nouvelle_session():
+        """Sans session (la sienne effacée par Claude Code), Claude reçoit d'abord la discussion gardée ici."""
+        h = _historique(avant)
+        return (f"[Notre discussion jusqu'ici, gardée par l'Atelier :]\n\n{h}\n\n[Mon nouveau message :]\n"
+                if h else "") + texte_envoye
+
+    if e.get("session"):
+        session, fin, taille, resume, err = yield from _lancer_claude(j, cmd + ["--resume", e["session"]], texte_envoye,
+                                                                      e["session"], e.get("contexte"))
+        perdue = not j["arret"] and (fin is None or fin.get("is_error")) and SESSION_PERDUE.search(((fin or {}).get("result") or "") + err)
+        if perdue and not compact:
+            session, fin, taille, resume, err = yield from _lancer_claude(j, cmd, nouvelle_session(), None, None)
+        elif perdue:                                         # rien à compacter : le prochain message repartira de la discussion
+            session, fin, err = None, dict(is_error=True, result="Rien à compacter : Claude Code a effacé cette conversation "
+                                           "(30 jours sans message). Ton prochain message lui redonnera la discussion."), ""
+    else:
+        session, fin, taille, resume, err = yield from _lancer_claude(j, cmd, texte_envoye if compact else nouvelle_session(), None, None)
+    with _verrou:
+        etapes = [dict(x) for x in j["etapes"]]
+    if j["arret"]:
+        _ajouter(etapes, "texte", "\n\n(réponse arrêtée)")
+        yield dict(type="erreur", texte="Réponse arrêtée.")
+    elif fin is None or fin.get("is_error"):
+        msg = (fin or {}).get("result") or err or f"Claude Code s'est arrêté (code {j.get('code')})."
+        yield dict(type="erreur", texte=msg[:2000])
+    etapes = [{**{k: v for k, v in x.items() if k != "id"}, "texte": x["texte"].strip()}
+              for x in etapes if x["type"] == "outil" or x["texte"].strip()]
+    e = lire_etat(cle)
+    e["session"] = session
+    e["contexte"] = taille
+    if compact:
+        if resume is not None:
+            e["messages"].append(dict(role="compact", avant=resume.get("pre_tokens"), apres=resume.get("post_tokens")))
+    else:
+        e["messages"].append(dict(role="claude", etapes=etapes))
+    ecrire_etat(e, cle)
+    yield dict(type="fin", session=session, cout=(fin or {}).get("total_cost_usd"))
+
+
+def _lancer_claude(j, cmd, texte_envoye, session, taille):
+    """Un appel de Claude Code : ses événements au fil de l'eau (yield), puis (session, résultat, taille, résumé de /compact,
+    sortie d'erreur). Le code de sortie va dans j["code"]."""
     # « python » = le Python de l'Atelier (le .venv de l'installeur), et ATELIER_PORT (posé par app.py) : demander.py trouve l'Atelier
     env = dict(os.environ, PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
     proc = j["proc"] = subprocess.Popen(cmd, cwd=decks.RACINE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                         env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     proc.stdin.write(texte_envoye.encode("utf-8"))
     proc.stdin.close()
-    delta_vu, session, fin, taille, resume = False, e.get("session"), None, e.get("contexte"), None
+    delta_vu, fin, resume = False, None, None
     for brut in proc.stdout:
         try:
             ev = json.loads(brut.decode("utf-8", "replace"))
@@ -299,24 +362,6 @@ def _envoyer(j, exe, message, page, modele, cle):
         elif t == "result":
             fin = ev
     proc.wait()
-    with _verrou:
-        etapes = [dict(x) for x in j["etapes"]]
-    if j["arret"]:
-        _ajouter(etapes, "texte", "\n\n(réponse arrêtée)")
-        yield dict(type="erreur", texte="Réponse arrêtée.")
-    elif fin is None or fin.get("is_error"):
-        err = proc.stderr.read().decode("utf-8", "replace").strip()
-        msg = (fin or {}).get("result") or err or f"Claude Code s'est arrêté (code {proc.returncode})."
-        yield dict(type="erreur", texte=msg[:2000])
-    etapes = [{**{k: v for k, v in x.items() if k != "id"}, "texte": x["texte"].strip()}
-              for x in etapes if x["type"] == "outil" or x["texte"].strip()]
-    e = lire_etat(cle)
-    e["session"] = session
-    e["contexte"] = taille
-    if compact:
-        if resume is not None:
-            e["messages"].append(dict(role="compact", avant=resume.get("pre_tokens"), apres=resume.get("post_tokens")))
-    else:
-        e["messages"].append(dict(role="claude", etapes=etapes))
-    ecrire_etat(e, cle)
-    yield dict(type="fin", session=session, cout=(fin or {}).get("total_cost_usd"))
+    j["code"] = proc.returncode
+    err = proc.stderr.read().decode("utf-8", "replace").strip() if fin is None or fin.get("is_error") else ""
+    return session, fin, taille, resume, err
