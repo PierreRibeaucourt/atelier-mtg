@@ -1102,7 +1102,8 @@ async function listeDecks() {
 
 // ------------------------------------------------------------------ champ du haut (Ctrl+K) : une carte, comme sur Magic-Ville, ou un deck
 // Le deck de la page (ou celui lié à la recherche) sert à marquer les cartes qu'il contient et à y ajouter la carte choisie.
-function deckDeLaPage() {
+// (deckDeLaPage, plus bas, est celui de la discussion : un nom de deck, pas le deck.)
+function deckOuvert() {
   if (routeHash().startsWith("#/recherche")) return rch.deck || null;
   if (routeHash().startsWith("#/deck/") && etat.deck) return etat.deck;
   return null;
@@ -1114,13 +1115,13 @@ function deckDeLaPage() {
   const fermer = () => { liste.hidden = true; champ.value = ""; liste.innerHTML = ""; items = []; numero++; };
   const marque = () => $$(".aller-item", liste).forEach((el, i) => el.classList.toggle("choisi", i === actif));
   const tous = (q) => {
-    const d = deckDeLaPage();
+    const d = deckOuvert();
     return ((PARTAGE && PARTAGE.recherche) || "") + "#/recherche?" + new URLSearchParams({ nom: q, r: "1", ...(d ? { deck: d.id } : {}) });
   };
   const rendre = async () => {
     const k = ++numero;
     const brut = champ.value.trim(), q = sansAccent(brut);
-    const deck = deckDeLaPage();
+    const deck = deckOuvert();
     const [ds, cartes] = await Promise.all([listeDecks(),
       q.length >= 2 ? api("/api/recherche/noms?q=" + enc(brut) + (deck ? "&deck=" + enc(deck.id) : "")).catch(() => []) : Promise.resolve([])]);
     // rien trouvé : la base de cartes est peut-être encore en construction (premier lancement), ou en route (site de l'Atelier)
@@ -1170,7 +1171,7 @@ function deckDeLaPage() {
     if (it.deck) { location.hash = `#/deck/${enc(it.deck.id)}`; fermer(); champ.blur(); return; }
     fermer();
     champ.blur();
-    const d = deckDeLaPage();
+    const d = deckOuvert();
     ficheRecherche(it.i, { liste: it.cartes, deck: d });
   };
   champ.addEventListener("focus", rendre);
