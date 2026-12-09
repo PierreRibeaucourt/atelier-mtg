@@ -137,6 +137,17 @@ function typeFr(t, sous) {
   }).join(" // ");
 }
 
+// ------------------------------------------------------------------ arriver sur le champ de bataille (recherche.py › _texte_cherche)
+// « arrive en jeu » (avant 2010), « arrive » (depuis 2024), « enters » : pour la recherche, le texte a aussi sa version
+// 2010-2024 (« arrive sur le champ de bataille »), sauf le rappel de la célérité et l'Undercity
+const EN_JEU = /\ben jeu\b/g;
+const ARRIVE = /(?<!ou elle )(?<!ou il )\b(arrivent|arrive)\b(?! sur le champ de bataille)/g;
+const ENTERS = /\b(enters|enter)\b(?! the battlefield)(?! the )(?! undercity)/g;
+function texteCherche(s) {
+  const c = s.replace(EN_JEU, "sur le champ de bataille").replace(ARRIVE, "$1 sur le champ de bataille").replace(ENTERS, "$1 the battlefield");
+  return c === s ? s : s + " | " + c;
+}
+
 // ------------------------------------------------------------------ la base
 async function charger(donnees) {
   const gz = new Uint8Array(donnees, 0, 2);              // déjà décompressée par le navigateur si le serveur l'a voulu
@@ -159,7 +170,7 @@ function preparer(b) {
       pt: x.pt || "", lay: x.lay || "", lg: x.lg || VIDE, gc: !!x.gc, rk: x.rk ?? null, spe: x.spe || "", fr: x.fr || "", tf: x.tf || "",
       of: x.of || "", eur: x.eur ?? null, foil: !!x.foil, s0: x.s0 || "", d0: x.d0 || "", dig: !!x.dig, fun: !!x.fun, ts: !!x.ts,
       im: pr.length ? x.im || 0 : null, imd: x.imd || "", tg: x.tg || VIDE, cm: !!x.cm, pa: !!x.pa, cl: x.cl || "", pm: x.pm || VIDE, pr,
-      _n: norm(x.n), _nf: norm(x.fr), _t: norm(t), _tf: norm([x.tf, typeFr(t, sous)].filter(Boolean).join(" | ")), _o: norm(x.o), _of: norm(x.of), _x: symboles(c).includes("X"), _ty: ty };
+      _n: norm(x.n), _nf: norm(x.fr), _t: norm(t), _tf: norm([x.tf, typeFr(t, sous)].filter(Boolean).join(" | ")), _o: texteCherche(norm(x.o)), _of: texteCherche(norm(x.of)), _x: symboles(c).includes("X"), _ty: ty };
   });
   b.cartes = null;
   const slugs = {};

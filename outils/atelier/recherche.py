@@ -570,6 +570,23 @@ def _type_fr(t, sous):
     return " // ".join(faces)
 
 
+# ---------------------------------------------------------------- arriver sur le champ de bataille, en trois formulations
+# Le texte français d'une carte est celui de sa dernière impression en français : « arrive en jeu » (avant 2010),
+# « arrive sur le champ de bataille » (2010-2024), « arrive » tout court (depuis) ; l'anglais (Oracle) dit « enters ».
+# Pour la recherche (rien d'affiché), le texte a aussi sa version 2010-2024 : « arrive sur le champ de bataille » trouve
+# les trois. Sauf le rappel de la célérité (« dès le tour où elle arrive sous votre contrôle ») et l'Undercity.
+# Même calcul dans l'appli (cartes.js › texteCherche).
+_EN_JEU = re.compile(r"\ben jeu\b")
+_ARRIVE = re.compile(r"(?<!ou elle )(?<!ou il )\b(arrivent|arrive)\b(?! sur le champ de bataille)")
+_ENTERS = re.compile(r"\b(enters|enter)\b(?! the battlefield)(?! the )(?! undercity)")
+
+
+def _texte_cherche(s):
+    """Un texte normalisé, suivi de sa version 2010-2024 s'il est écrit autrement."""
+    c = _ENTERS.sub(r"\1 the battlefield", _ARRIVE.sub(r"\1 sur le champ de bataille", _EN_JEU.sub("sur le champ de bataille", s)))
+    return s if c == s else s + " | " + c
+
+
 # ---------------------------------------------------------------- base en mémoire
 def _preparer(b):
     global _base
@@ -578,7 +595,7 @@ def _preparer(b):
     for x in cartes:
         x["_n"], x["_nf"] = _norm(x["n"]), _norm(x.get("fr"))
         x["_t"], x["_tf"] = _norm(x["t"]), _norm(" | ".join(filter(None, (x.get("tf"), _type_fr(x["t"], sous)))))
-        x["_o"], x["_of"] = _norm(x["o"]), _norm(x.get("of"))
+        x["_o"], x["_of"] = _texte_cherche(_norm(x["o"])), _texte_cherche(_norm(x.get("of")))
         moities = [_symboles(m) for m in (x["c"] or "").split(" // ")]
         x["_moities"] = moities
         x["_sym"] = [s for m in moities for s in m]
