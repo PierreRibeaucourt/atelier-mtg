@@ -526,13 +526,58 @@ def demarrer():
             etat["erreur"] = str(e)
 
 
+# ---------------------------------------------------------------- type en français, pour chercher
+# Une carte jamais imprimée en français (un tiers de la base, jetons compris) n'a pas de type français : « elemental
+# légendaire » ne la trouvait pas. On lui en fait un, pour la recherche seulement (rien d'affiché) : les types d'une
+# table, les sous-types appris des cartes qui ont les deux langues. Les autres l'ont aussi, à côté du leur : une vieille
+# impression dit « élémental et légende » (Silvos). Même calcul dans l'appli (cartes.js › typeFr).
+TYPES_FR = {"Creature": "créature", "Artifact": "artefact", "Enchantment": "enchantement", "Instant": "éphémère",
+            "Sorcery": "rituel", "Land": "terrain", "Planeswalker": "planeswalker", "Battle": "bataille", "Tribal": "tribal",
+            "Kindred": "parenté", "Token": "jeton", "Emblem": "emblème", "Dungeon": "donjon", "Plane": "plan",
+            "Phenomenon": "phénomène", "Scheme": "machination", "Vanguard": "avant-garde", "Conspiracy": "conspiration"}
+SURTYPES_FR = {"Legendary": "légendaire", "Basic": "de base", "Snow": "neigeux", "World": "de monde", "Ongoing": "permanent"}
+
+
+def _sous_types_fr(cartes):
+    """{sous-type anglais: le plus souvent imprimé en français} : « Creature — Elemental Mutant » et « Créature :
+    élémental et mutant » votent Elemental -> élémental, Mutant -> mutant."""
+    votes = {}
+    for x in cartes:
+        if not x.get("tf"):
+            continue
+        en, fr = x["t"].split(" // "), x["tf"].split(" // ")
+        if len(en) != len(fr):
+            continue
+        for a, b in zip(en, fr):
+            sa = a.partition("—")[2].split()
+            m = re.split(r"\s[:—]\s", b, maxsplit=1)
+            sb = [s.strip() for s in m[1].split(" et ")] if len(m) > 1 else []
+            if sa and len(sa) == len(sb):
+                for u, v in zip(sa, sb):
+                    votes.setdefault(u, Counter())[v] += 1
+    return {u: c.most_common(1)[0][0] for u, c in votes.items()}
+
+
+def _type_fr(t, sous):
+    """« Legendary Creature — Elemental » -> « créature légendaire : élémental »."""
+    faces = []
+    for f in t.split(" // "):
+        gauche, _, droite = f.partition("—")
+        mots = gauche.split()
+        types = sorted((TYPES_FR.get(m, m) for m in mots if m not in SURTYPES_FR), key=lambda m: m != "créature")
+        subs = [sous.get(m, m) for m in droite.split()]
+        faces.append(" ".join(types + [SURTYPES_FR[m] for m in mots if m in SURTYPES_FR]) + (" : " + " et ".join(subs) if subs else ""))
+    return " // ".join(faces)
+
+
 # ---------------------------------------------------------------- base en mémoire
 def _preparer(b):
     global _base
     cartes = b["cartes"]
+    sous = _sous_types_fr(cartes)
     for x in cartes:
         x["_n"], x["_nf"] = _norm(x["n"]), _norm(x.get("fr"))
-        x["_t"], x["_tf"] = _norm(x["t"]), _norm(x.get("tf"))
+        x["_t"], x["_tf"] = _norm(x["t"]), _norm(" | ".join(filter(None, (x.get("tf"), _type_fr(x["t"], sous)))))
         x["_o"], x["_of"] = _norm(x["o"]), _norm(x.get("of"))
         moities = [_symboles(m) for m in (x["c"] or "").split(" // ")]
         x["_moities"] = moities

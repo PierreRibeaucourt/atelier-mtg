@@ -90,6 +90,53 @@ function compare(a, b) {
 }
 const trier = (l, cleDe, desc) => { const k = l.map((x) => [cleDe(x), x]); k.sort((p, q) => (desc ? -1 : 1) * compare(p[0], q[0])); return k.map((p) => p[1]); };
 
+// ------------------------------------------------------------------ type en français, pour chercher (recherche.py › _type_fr)
+// Une carte jamais imprimée en français n'a pas de type français : on lui en fait un, pour la recherche seulement. Les
+// autres l'ont aussi, à côté du leur (une vieille impression dit « élémental et légende »).
+const TYPES_FR = { Creature: "créature", Artifact: "artefact", Enchantment: "enchantement", Instant: "éphémère", Sorcery: "rituel",
+  Land: "terrain", Planeswalker: "planeswalker", Battle: "bataille", Tribal: "tribal", Kindred: "parenté", Token: "jeton",
+  Emblem: "emblème", Dungeon: "donjon", Plane: "plan", Phenomenon: "phénomène", Scheme: "machination", Vanguard: "avant-garde",
+  Conspiracy: "conspiration" };
+const SURTYPES_FR = { Legendary: "légendaire", Basic: "de base", Snow: "neigeux", World: "de monde", Ongoing: "permanent" };
+const mots = (s) => s.trim().split(/\s+/).filter(Boolean);
+const apresTiret = (f) => { const k = f.indexOf("—"); return k < 0 ? "" : f.slice(k + 1); };
+// {sous-type anglais: le plus souvent imprimé en français}, appris des cartes qui ont les deux langues
+function sousTypesFr(cartes) {
+  const votes = new Map();
+  for (const x of cartes) {
+    if (!x.tf) continue;
+    const en = (x.t || "").split(" // "), fr = x.tf.split(" // ");
+    if (en.length !== fr.length) continue;
+    en.forEach((a, i) => {
+      const sa = mots(apresTiret(a)), m = /\s[:—]\s/.exec(fr[i]);
+      const sb = m ? fr[i].slice(m.index + m[0].length).split(" et ").map((s) => s.trim()) : [];
+      if (!sa.length || sa.length !== sb.length) return;
+      sa.forEach((u, k) => {
+        if (!votes.has(u)) votes.set(u, new Map());
+        const v = votes.get(u);
+        v.set(sb[k], (v.get(sb[k]) || 0) + 1);
+      });
+    });
+  }
+  const dico = {};
+  for (const [u, v] of votes) {
+    let mieux = null, n = 0;
+    for (const [f, k] of v) if (k > n) { mieux = f; n = k; }
+    dico[u] = mieux;
+  }
+  return dico;
+}
+// « Legendary Creature — Elemental » -> « créature légendaire : élémental »
+function typeFr(t, sous) {
+  return t.split(" // ").map((f) => {
+    const k = f.indexOf("—"), m = mots(k < 0 ? f : f.slice(0, k));
+    const types = m.filter((x) => !Object.hasOwn(SURTYPES_FR, x)).map((x) => (Object.hasOwn(TYPES_FR, x) ? TYPES_FR[x] : x));
+    const subs = mots(apresTiret(f)).map((x) => (Object.hasOwn(sous, x) ? sous[x] : x));
+    return [...types.filter((x) => x === "créature"), ...types.filter((x) => x !== "créature"), ...m.filter((x) => Object.hasOwn(SURTYPES_FR, x)).map((x) => SURTYPES_FR[x])].join(" ")
+      + (subs.length ? " : " + subs.join(" et ") : "");
+  }).join(" // ");
+}
+
 // ------------------------------------------------------------------ la base
 async function charger(donnees) {
   const gz = new Uint8Array(donnees, 0, 2);              // déjà décompressée par le navigateur si le serveur l'a voulu
@@ -103,6 +150,7 @@ async function charger(donnees) {
 // chaque carte refaite avec les mêmes champs dans le même ordre (le navigateur la range alors au plus serré) ; les
 // symboles du coût, les éditions et la version de base de chaque édition se calculent pendant la recherche
 function preparer(b) {
+  const sous = sousTypesFr(b.cartes);
   const cartes = b.cartes.map((x) => {
     const c = x.c || "", t = x.t || "", pr = x.pr || VIDE;
     let ty = 0;
@@ -111,7 +159,7 @@ function preparer(b) {
       pt: x.pt || "", lay: x.lay || "", lg: x.lg || VIDE, gc: !!x.gc, rk: x.rk ?? null, spe: x.spe || "", fr: x.fr || "", tf: x.tf || "",
       of: x.of || "", eur: x.eur ?? null, foil: !!x.foil, s0: x.s0 || "", d0: x.d0 || "", dig: !!x.dig, fun: !!x.fun, ts: !!x.ts,
       im: pr.length ? x.im || 0 : null, imd: x.imd || "", tg: x.tg || VIDE, cm: !!x.cm, pa: !!x.pa, cl: x.cl || "", pm: x.pm || VIDE, pr,
-      _n: norm(x.n), _nf: norm(x.fr), _t: norm(t), _tf: norm(x.tf), _o: norm(x.o), _of: norm(x.of), _x: symboles(c).includes("X"), _ty: ty };
+      _n: norm(x.n), _nf: norm(x.fr), _t: norm(t), _tf: norm([x.tf, typeFr(t, sous)].filter(Boolean).join(" | ")), _o: norm(x.o), _of: norm(x.of), _x: symboles(c).includes("X"), _ty: ty };
   });
   b.cartes = null;
   const slugs = {};
