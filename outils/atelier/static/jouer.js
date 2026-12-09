@@ -1193,6 +1193,7 @@ function montageTactile() {
     <div id="tourner">
       <svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="20" y="10" width="24" height="44" rx="4"/><path d="M29 47h6"/><path d="M50 22a20 20 0 0 1 4 12"/><path d="m54 34 3-5M54 34l-5-2"/></svg>
       <h1>Tourne ton téléphone</h1>
+      ${document.fullscreenEnabled ? `<button type="button" class="btn-t accent" id="b-paysage">Plein écran</button>` : ""}
       <a href="${RETOUR}">${ICO.retour}Retour à ${titre}</a>
     </div>`);
   $$("[data-vie]").forEach((b) => {
@@ -1218,14 +1219,23 @@ function montageTactile() {
   $("#b-retablir").onclick = retablir;
   $("#b-journal").onclick = puis(() => basculeJournal(true));
   if ($("#b-plein")) $("#b-plein").onclick = pleinEcran;
+  if ($("#b-paysage")) $("#b-paysage").onclick = paysage;
   $("#b-nouvelle").onclick = puis(nouvellePartie);
+  // appli installée (écran d'accueil) : la table se met en paysage d'elle-même, si le navigateur le permet
+  if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock)
+    screen.orientation.lock("landscape").catch(() => {});
+  addEventListener("pagehide", () => { try { screen.orientation.unlock(); } catch (_) {} });
+}
+
+// plein écran, tenu en paysage (même dans une appli bloquée en portrait)
+function paysage() {
+  const plein = document.fullscreenElement ? Promise.resolve() : document.documentElement.requestFullscreen({ navigationUI: "hide" });
+  return plein.then(() => { if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape"); }).catch(() => {});
 }
 
 function pleinEcran() {
   if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
-  document.documentElement.requestFullscreen({ navigationUI: "hide" })
-    .then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); })
-    .catch(() => {});
+  paysage();
 }
 document.addEventListener("fullscreenchange", () => {
   const b = $("#b-plein");

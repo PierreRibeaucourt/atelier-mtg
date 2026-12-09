@@ -326,6 +326,7 @@ kbd { border: 1px solid var(--bord); border-bottom-width: 2px; border-radius: 4p
   #tourner { position: fixed; inset: 0; z-index: 99; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
     padding: 24px; background: var(--fond); color: var(--texte-2); text-align: center; }
   #tourner h1 { margin: 0; font-size: 19px; color: var(--texte); }
+  #tourner .btn-t { flex: none; padding: 0 22px; }
   #tourner a { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 10px; color: inherit;
     text-decoration: none; }
 }

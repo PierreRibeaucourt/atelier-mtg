@@ -108,8 +108,9 @@ def construire(dossier, base="base/"):
     with open(os.path.join(dossier, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(dict(name="Atelier MTG", short_name="Atelier MTG", description="Tes decks Commander, partout.", lang="fr",
                        # tout le site : l'appli affiche l'adresse publique des decks (/decks/<pseudo>/…), et un lien
-                       # vers le site ouvert depuis une autre appli arrive dans l'appli installée (Android)
-                       start_url="./", scope="/", display="standalone", orientation="portrait",
+                       # vers le site ouvert depuis une autre appli arrive dans l'appli installée (Android).
+                       # Pas d'« orientation » : la table de jeu se joue en paysage (une appli bloquée en portrait ne tourne plus)
+                       start_url="./", scope="/", display="standalone",
                        background_color=FOND, theme_color=FOND,
                        # « déjà installée ? » : le navigateur peut le dire au site (telephone.js › dejaInstallee)
                        related_applications=[dict(platform="webapp", url="manifest.webmanifest")],
