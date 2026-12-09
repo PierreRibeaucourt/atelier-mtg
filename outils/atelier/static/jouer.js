@@ -37,7 +37,10 @@ let survol = null;          // carte sous la souris (raccourcis clavier)
 let g = null;               // carte (ou sélection) en train d'être glissée
 let sel = new Set();        // cartes sélectionnées sur le champ de bataille (lasso, Ctrl+clic) : actions groupées
 let L = null;               // lasso en cours
-const T = { c: 96, m: 130, p: 86 };   // largeur des cartes : champ de bataille, main, piles
+const T = { c: 96, m: 130, p: 86 };   // largeur des cartes : champ de bataille, main, piles (+ tactile : main ouverte, rangées)
+let mainOuverte = false;    // tactile : la main dépliée en grand par-dessus la table
+let geste = null;           // tactile : le geste en cours (toucher, appui long, glisser)
+let bloqueClic = 0;         // tactile : le clic qui suit un geste déjà traité ne doit rien déclencher de plus
 
 try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (_) {}
 
@@ -74,8 +77,9 @@ async function demarrer() {
 }
 
 function nouvelEtat() {
+  // depart : la main de départ attend « Garder » (écran tactile ; l'ordinateur n'en tient pas compte)
   const e = { tour: 1, vie: 40, mana: Object.fromEntries(MANA.map(([x]) => [x, 0])), mulligans: 0, revele: false, n: 0, zmax: 0,
-    cartes: {}, zones: Object.fromEntries(ZONES.map((z) => [z, []])), journal: ["Nouvelle partie"] };
+    cartes: {}, zones: Object.fromEntries(ZONES.map((z) => [z, []])), journal: ["Nouvelle partie"], depart: true };
   for (const c of deck.cartes.filter(enJeu))
     for (let k = 0; k < (c.n || 1); k++) {
       const id = "c" + ++e.n;
@@ -220,6 +224,7 @@ function bouger(id, vers, o = {}) {
 
 // une place libre sur le champ de bataille : les terrains en bas, le reste en haut
 function placeLibre(c) {
+  if (TACTILE) return placeTactile(c);
   const ch = $("#champ"), W = ch.clientWidth || 1200, H = ch.clientHeight || 600, l = T.c, h = Math.round(l * RATIO), m = 8;
   const boites = E.zones.champ.map((id) => boite(E.cartes[id]));
   const ys = [];
@@ -445,6 +450,7 @@ function reveler() {
 // ------------------------------------------------------------------ affichage
 function tailles() {
   const w = innerWidth, h = innerHeight;
+  if (TACTILE) return taillesTactiles(w, h);
   T.c = Math.round(Math.max(74, Math.min(140, w * 0.075, h * 0.12)));
   T.m = Math.round(Math.max(84, Math.min(150, w * 0.085, h * 0.16)));
   T.p = Math.round(Math.max(64, Math.min(104, w * 0.06, h * 0.11)));
@@ -455,6 +461,7 @@ function tailles() {
 }
 
 function montageHaut() {
+  if (TACTILE) return montageTactile();
   const pm = (c, lib) => `<div class="compteur" data-c="${c}"><span class="lib">${lib}</span><button type="button" class="btn-pm" data-pm="-1" aria-label="${lib} −1">−</button><b></b><button type="button" class="btn-pm" data-pm="1" aria-label="${lib} +1">+</button></div>`;
   $("#haut").innerHTML = `
     <a class="retour" href="${RETOUR}" title="${esc(deck.titre)}">${ICO.retour}${esc(deck.titre)}</a>
@@ -534,10 +541,11 @@ function dessiner() {
   $("#b-annuler").disabled = !passe.length;
   $("#b-retablir").disabled = !futur.length;
 
-  const ch = $("#champ"), W = ch.clientWidth, H = ch.clientHeight, l = T.c, h = Math.round(l * RATIO);
   for (const id of sel) if (!E.zones.champ.includes(id)) sel.delete(id);
+  // sur écran tactile, le bas du champ de bataille est sous la main rangée
+  const ch = $("#champ"), W = ch.clientWidth, H = ch.clientHeight - (TACTILE ? T.peek : 0), l = T.c, h = Math.round(l * RATIO);
   ch.innerHTML = E.zones.champ.map((id) => E.cartes[id]).sort((a, b) => (a.z || 0) - (b.z || 0)).map((c) => {
-    if (W && H) {                                        // la carte reste entière dans le champ, même engagée ou fenêtre rétrécie
+    if (W && H > 0) {                                      // la carte reste entière dans le champ, même engagée ou fenêtre rétrécie
       const dx = c.engagee ? (h - l) / 2 : 0, dy = c.engagee ? (l - h) / 2 : 0;
       c.x = Math.max(dx, Math.min(W - l - dx, c.x));
       c.y = Math.max(-dy, Math.min(H - h + dy, c.y));
@@ -547,7 +555,8 @@ function dessiner() {
 
   const m = E.zones.main;
   $("#titre-main").textContent = `Main (${m.length})${E.mulligans ? ` · mulligan ${E.mulligans}` : ""}`;
-  $("#main").innerHTML = m.map((id, i) => htmlCarte(E.cartes[id], "main", "data-id", eventail(i, m.length))).join("");
+  if (TACTILE && mainOuverte && !m.length) ouvrirMain(false);
+  else peindreMain();
 
   for (const z of ["bibliotheque", "cimetiere", "exil", "commandement"]) {
     const ids = E.zones[z], n = ids.length;
@@ -559,7 +568,13 @@ function dessiner() {
       ${z === "commandement" ? "" : `<span class="compte ${n ? "" : "zero"}">${n}</span>`}
       <button type="button" class="btn-menu pile-menu" data-menu="${z}" aria-label="Actions : ${NOM_ZONE[z]}">${ICO.points}</button></div>`;
   }
+  if (TACTILE) peindreDepart();
   if (!$("#journal").hidden) peindreJournal();
+}
+
+function peindreMain() {
+  const m = E.zones.main;
+  $("#main").innerHTML = m.map((id, i) => htmlCarte(E.cartes[id], "main", "data-id", TACTILE ? eventailTactile(i, m.length) : eventail(i, m.length))).join("");
 }
 
 // ------------------------------------------------------------------ menus
@@ -645,9 +660,9 @@ function menuChamp(x, y) {
 
 // ------------------------------------------------------------------ fenêtres
 let apresFermeture = null;
-function ouvrirModale(html, large) {
+function ouvrirModale(html, large) {             // large : true, ou la classe d'une fenêtre à part (tactile)
   const m = $("#modale");
-  m.innerHTML = `<div class="modale-boite ${large ? "large" : ""}" role="dialog" aria-modal="true">${html}</div>`;
+  m.innerHTML = `<div class="modale-boite ${large === true ? "large" : large || ""}" role="dialog" aria-modal="true">${html}</div>`;
   m.hidden = false;
   return m.firstElementChild;
 }
@@ -827,7 +842,7 @@ function aide() {
 function basculeJournal(ouvrir) {
   const j = $("#journal");
   j.hidden = !(ouvrir ?? j.hidden);
-  j.style.top = $("#haut").offsetHeight + "px";       // sous la barre du haut, qui reste utilisable
+  j.style.top = TACTILE ? "0" : $("#haut").offsetHeight + "px";   // sous la barre du haut, qui reste utilisable
   if (!j.hidden) peindreJournal();
 }
 function peindreJournal() {
@@ -880,7 +895,10 @@ function clic(s, ev) {
   } else if (z === "main" || z === "commandement") bouger(s.id, "champ");
 }
 
-const zoneSous = (x, y) => (document.elementFromPoint(x, y) || document.body).closest("[data-zone]");
+const zoneSous = (x, y) => {
+  const el = document.elementFromPoint(x, y) || document.body;
+  return el.id === "b-tour-t" ? $("#champ") : el.closest("[data-zone]");    // « Tour suivant » flotte sur le champ de bataille
+};
 
 // rang dans la main où poser une carte lâchée à l'abscisse x
 function rangMain(x, sauf) {
@@ -891,6 +909,7 @@ function rangMain(x, sauf) {
 }
 
 document.addEventListener("pointerdown", (ev) => {
+  if (TACTILE) return tDebut(ev);
   if (ev.button !== 0 || !E || ev.target.closest("#menu, #modale, #haut, #journal, .btn-menu")) return;
   fermerMenu();
   const lb = ev.target.closest("[data-loy]");
@@ -945,6 +964,7 @@ function souleverGroupe() {
 }
 
 document.addEventListener("pointermove", (ev) => {
+  if (TACTILE) return tMouvement(ev);
   if (L) return tirerLasso(ev);
   if (g) {
     if (!g.bouge && g.groupe) {
@@ -987,6 +1007,7 @@ document.addEventListener("pointermove", (ev) => {
 });
 
 document.addEventListener("pointerup", (ev) => {
+  if (TACTILE) return tFin(ev);
   if (L) {
     const l = L;
     L = null;
@@ -1031,6 +1052,7 @@ document.addEventListener("pointerup", (ev) => {
 });
 
 addEventListener("blur", () => {
+  if (geste) tAbandon();
   if (L) { L = null; lasso.hidden = true; }
   if (!g) return;
   $$(".souleve").forEach((x) => x.classList.remove("souleve"));
@@ -1041,6 +1063,10 @@ addEventListener("blur", () => {
 });
 
 document.addEventListener("contextmenu", (ev) => {
+  if (TACTILE) {                                         // l'appui long a ses propres gestes (tAppuiLong)
+    if (!ev.target.closest("input, textarea")) ev.preventDefault();
+    return;
+  }
   if (!E || ev.target.closest("#modale, #haut, #journal, input")) return;
   ev.preventDefault();
   cacherApercu();
@@ -1054,6 +1080,7 @@ document.addEventListener("contextmenu", (ev) => {
 });
 
 document.addEventListener("click", (ev) => {
+  if (TACTILE) return;                                   // menus fermés au toucher suivant (tDebut)
   const b = ev.target.closest("[data-menu]");
   if (b) {
     ev.stopPropagation();
@@ -1065,7 +1092,11 @@ document.addEventListener("click", (ev) => {
   if (!ev.target.closest("#menu")) fermerMenu();
 });
 
-$("#modale").addEventListener("pointerdown", (ev) => { if (ev.target.id === "modale") fermerModale(); });
+$("#modale").addEventListener("pointerdown", (ev) => {
+  if (ev.target.id !== "modale") return;
+  if (TACTILE) bloqueClic = Date.now() + 800;           // toucher à côté ferme, sans toucher ce qu'il y a dessous
+  fermerModale();
+});
 
 // ------------------------------------------------------------------ clavier
 document.addEventListener("keydown", (ev) => {
@@ -1108,21 +1139,359 @@ document.addEventListener("keydown", (ev) => {
 
 addEventListener("resize", () => { if (!E) return; cacherApercu(); apercuEl = null; tailles(); dessiner(); });
 
-// la table se joue à la souris : sur un écran tactile, on prévient avant de la dresser (une fois par onglet)
-function avertirTactile(suite) {
-  const jeu = $("#jeu");
-  jeu.style.display = "none";                             // sa largeur fixe élargirait la page au-delà de l'écran
-  const b = ouvrirModale(`<h2>Pas encore adapté aux téléphones et tablettes</h2>
-    <p>La table de jeu est pensée pour un ordinateur, à la souris. Sur un écran tactile, l'affichage et les gestes risquent de mal suivre.</p>
-    <div class="pied"><button type="button" class="btn" data-retour>Faire demi-tour</button><button type="button" class="btn btn-accent" data-continuer>Continuer</button></div>`);
-  apresFermeture = () => { try { sessionStorage.setItem("jouer-tactile", "1"); } catch (_) {} jeu.style.display = ""; suite(); };
-  $("[data-continuer]", b).onclick = fermerModale;
-  $("[data-retour]", b).onclick = () => {
-    apresFermeture = null;
-    if (history.length > 1) return history.back();
-    window.close();                                       // onglet ouvert par « Jouer » : on retrouve la page du deck
-    setTimeout(() => { location.href = RETOUR; }, 300);   // lien ouvert directement : on va à la page du deck
-  };
+// ------------------------------------------------------------------ écran tactile (téléphone, tablette), en paysage
+// À gauche : retour, vie, tour, annuler, menu. Au milieu : le champ de bataille (chaque carte où on la pose ; sans place
+// choisie, dans sa rangée : en haut le reste, au milieu les créatures, en bas les terrains), « Tour suivant » sous le pouce
+// droit, la main rangée en bas (la toucher la déplie). À droite : les piles.
+// Toucher : engager, piocher, ouvrir. Appui long : la fiche de la carte (le menu d'une pile). Glisser : jouer, déplacer.
+
+function taillesTactiles(w, h) {
+  const peek = Math.round(Math.max(36, Math.min(64, h * 0.11)));       // ce qui dépasse de la main rangée
+  T.p = Math.round(Math.max(30, Math.min(80, h * 0.111)));
+  const railD = Math.max(76, T.p + 36), libre = w - 60 - railD - 16;
+  // hauteur d'une carte du champ de bataille : trois rangées au-dessus de la main, cinq ou six cartes de front
+  const hc = Math.max(40, Math.min(Math.floor((h - peek - 8) / 3) - 8, Math.floor(libre / 5.5) - 6, 150));
+  T.rang = hc + 8;
+  T.c = Math.round(hc / RATIO);
+  T.slot = hc + 6;                                                       // de quoi l'engager sans toucher la voisine
+  T.m = Math.round(Math.max(56, Math.min(120, h * 0.195)));
+  T.mo = Math.round(Math.max(90, Math.min(240, h * 0.333)));
+  T.d = Math.max(48, Math.min(Math.round(h * 0.278), Math.floor((w - 100) / 7)));   // main de départ : 7 cartes de front
+  T.peek = peek;
+  const s = document.documentElement.style;
+  [["--lc", T.c], ["--lm", T.m], ["--lmo", T.mo], ["--lp", T.p], ["--ld", T.d], ["--peek", peek], ["--rail-d", railD],
+    ["--milieu", 4 + 1.5 * T.rang]].forEach(([k, v]) => s.setProperty(k, v + "px"));    // milieu : la rangée des créatures
+}
+
+function montageTactile() {
+  const titre = esc(deck.titre);
+  $("#haut").innerHTML = `
+    <a class="btn-rail" href="${RETOUR}" aria-label="Retour à ${titre}">${ICO.retour}</a>
+    <div class="vie-t" data-c="vie"><button type="button" data-vie="1" aria-label="Vie +1">+</button><button type="button" data-vie="-1" aria-label="Vie −1">−</button><b></b></div>
+    <div class="tour-t" data-c="tour"><span>Tour</span><b></b></div>
+    <div class="espace"></div>
+    <button type="button" class="btn-rail" id="b-annuler" aria-label="Annuler">${ICO.annuler}</button>
+    <button type="button" class="btn-rail" id="b-feuille" aria-label="Menu">${ICO.points}</button>`;
+  document.body.insertAdjacentHTML("beforeend", `
+    <button type="button" id="b-tour-t">Tour suivant</button>
+    <div id="voile"></div>
+    <nav id="feuille" aria-label="Menu">
+      <div class="feuille-tete"><h2>${titre}</h2><button type="button" class="btn-rail" data-fermer aria-label="Fermer">${ICO.fermer}</button></div>
+      <div class="feuille-titre"><span class="muet">Mana</span><button type="button" id="b-vider">Vider</button></div>
+      <div class="feuille-mana">${MANA.map(([x, lib]) => `<button type="button" data-mana="${x}" aria-label="${lib}"><img src="https://svgs.scryfall.io/card-symbols/${x}.svg" alt=""><b></b></button>`).join("")}</div>
+      <hr class="menu-sep">
+      <div class="grille-t">
+        <button type="button" class="btn-t" id="b-mulligan">Mulligan</button>
+        <button type="button" class="btn-t" id="b-jetons">Jetons</button>
+        <button type="button" class="btn-t" id="b-retablir">Rétablir</button>
+        <button type="button" class="btn-t" id="b-journal">Journal</button>
+        ${document.fullscreenEnabled ? `<button type="button" class="btn-t" id="b-plein" aria-pressed="false">Plein écran</button>` : ""}
+        <button type="button" class="btn-t" id="b-nouvelle">Nouvelle partie</button>
+      </div>
+    </nav>
+    <div id="depart" hidden></div>
+    <div id="tourner">
+      <svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="20" y="10" width="24" height="44" rx="4"/><path d="M29 47h6"/><path d="M50 22a20 20 0 0 1 4 12"/><path d="m54 34 3-5M54 34l-5-2"/></svg>
+      <h1>Tourne ton téléphone</h1>
+      <a href="${RETOUR}">${ICO.retour}Retour à ${titre}</a>
+    </div>`);
+  $$("[data-vie]").forEach((b) => {
+    b.onclick = () => { const d = +b.dataset.vie; faire(`Vie ${E.vie + d}`, () => { E.vie += d; }, "Vie "); };
+  });
+  $("#b-annuler").onclick = annuler;
+  $("#b-feuille").onclick = () => ouvrirFeuille(true);
+  $("#b-tour-t").onclick = tourSuivant;
+  const puis = (fn) => () => { ouvrirFeuille(false); fn(); };
+  $("#feuille [data-fermer]").onclick = () => ouvrirFeuille(false);
+  $("#b-vider").onclick = () => faire(null, () => { MANA.forEach(([x]) => { E.mana[x] = 0; }); });
+  $$("#feuille [data-mana]").forEach((b) => {
+    const x = b.dataset.mana;
+    b.onclick = () => faire(null, () => { E.mana[x]++; });
+    b.oncontextmenu = (ev) => {                          // appui long : −1 (Android)
+      ev.preventDefault();
+      bloqueClic = Date.now() + 1500;
+      if (E.mana[x]) faire(null, () => { E.mana[x]--; });
+    };
+  });
+  $("#b-mulligan").onclick = puis(() => { mulligan(); E.depart = true; sauver(); dessiner(); });
+  $("#b-jetons").onclick = puis(fenetreJetons);
+  $("#b-retablir").onclick = retablir;
+  $("#b-journal").onclick = puis(() => basculeJournal(true));
+  if ($("#b-plein")) $("#b-plein").onclick = pleinEcran;
+  $("#b-nouvelle").onclick = puis(nouvellePartie);
+}
+
+function pleinEcran() {
+  if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+  document.documentElement.requestFullscreen({ navigationUI: "hide" })
+    .then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); })
+    .catch(() => {});
+}
+document.addEventListener("fullscreenchange", () => {
+  const b = $("#b-plein");
+  if (!b) return;
+  b.setAttribute("aria-pressed", String(!!document.fullscreenElement));
+  b.classList.toggle("accent", !!document.fullscreenElement);
+});
+
+function ouvrirMain(oui) {
+  mainOuverte = !!oui && E.zones.main.length > 0;
+  document.body.classList.toggle("main-ouverte", mainOuverte);
+  peindreMain();
+}
+
+function ouvrirFeuille(oui) {
+  if (oui && mainOuverte) ouvrirMain(false);
+  document.body.classList.toggle("feuille-ouverte", !!oui);
+}
+
+// la main en éventail : rangée (seul le haut des cartes dépasse) ou dépliée en grand
+function eventailTactile(i, n) {
+  const o = mainOuverte, l = o ? T.mo : T.m, d = i - (n - 1) / 2;
+  const place = ($("#champ").clientWidth || 600) - 24;
+  const large = o ? place : Math.min(place * 0.6, l * 4.86);
+  const pas = n > 1 ? Math.min(l * (o ? 0.87 : 0.74), (large - l) / (n - 1)) : 0;
+  const a = d * Math.min(o ? 4 : 6, (o ? 24 : 30) / n), y = Math.abs(d) * l * (o ? 0.083 : 0.071);
+  return `${i ? `margin-left:${(pas - l).toFixed(1)}px;` : ""}transform:translateY(${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg);`;
+}
+
+// une carte mise en jeu sans place choisie (fiche, commandant, jeton) : la première place libre de sa rangée,
+// en haut le reste, au milieu les créatures, en bas les terrains, avec de quoi l'engager sans toucher la voisine
+const rangeeDe = (c) => (c.cachee || /Creature|Créature/i.test(typeDe(c)) ? 1 : /\bLand\b|Terrain/i.test(typeDe(c)) ? 2 : 0);
+function placeTactile(c) {
+  const ch = $("#champ"), W = ch.clientWidth || 600, l = T.c, h = Math.round(l * RATIO), bord = 8, marge = (T.slot - l) / 2;
+  const prises = E.zones.champ.map((id) => boite(E.cartes[id]));
+  const b = $("#b-tour-t");
+  if (b && b.offsetWidth) {
+    const r = b.getBoundingClientRect(), rc = ch.getBoundingClientRect();
+    prises.push({ x: r.left - rc.left, y: r.top - rc.top, w: r.width, h: r.height });
+  }
+  const r0 = rangeeDe(c), haut = (r) => 4 + r * T.rang + (T.rang - h) / 2;
+  for (const r of [r0, ...[1, 0, 2].filter((r) => r !== r0)])
+    for (let x = bord + marge; x + l + marge <= W - bord; x += T.slot)
+      if (!prises.some((o) => chevauche({ x: x - marge, y: haut(r), w: T.slot, h }, o))) return { x, y: haut(r) };
+  const k = E.zones.champ.length % 10;                  // plus de place : par-dessus, en léger décalage
+  return { x: bord + marge + k * 14, y: haut(r0) };
+}
+
+// la main de départ : la garder, ou mulligan
+function peindreDepart() {
+  const d = $("#depart");
+  if (!E.depart) { d.hidden = true; d.innerHTML = ""; return; }
+  const cartes = E.zones.main.map((id) => E.cartes[id]);
+  const n = cartes.filter((c) => /\bLand\b|Terrain/.test(typeDe(c))).length;
+  d.innerHTML = `<div class="depart-haut"><a class="btn-rail" href="${RETOUR}" aria-label="Retour à ${esc(deck.titre)}">${ICO.retour}</a>
+      <h1>Main de départ</h1><span class="muet">· ${n} terrain${n > 1 ? "s" : ""}${E.mulligans ? ` · mulligan ${E.mulligans}` : ""}</span></div>
+    <div class="depart-cartes">${cartes.map((c) => htmlCarte(c, "depart", "data-zoom")).join("")}</div>
+    <div class="depart-pied"><button type="button" class="btn-t" id="b-mull-t">Mulligan</button><button type="button" class="btn-t accent" id="b-garder">Garder</button></div>`;
+  d.hidden = false;
+  $("#b-mull-t").onclick = mulligan;
+  $("#b-garder").onclick = () => faire(null, () => { E.depart = false; });
+  $$("[data-zoom]", d).forEach((el) => { el.onclick = () => zoomCarte(el.dataset.zoom); });
+}
+
+function zoomCarte(id) {
+  const c = E.cartes[id], img = c && !c.cachee ? imageDe(c) : "";
+  if (img) ouvrirModale(`<img src="${esc(img)}" alt="${esc(nomDe(c))}">`, "zoom-t").onclick = fermerModale;
+}
+
+// la fiche d'une carte (appui long, ou toucher dans la main dépliée) : la carte en grand et ce qu'on peut en faire
+function ficheCarte(id) {
+  const c = E.cartes[id], z = c && zoneDe(id);
+  if (!c || !["champ", "main", "commandement"].includes(z)) return fermerModale();
+  const f = fiche(c), A = [];
+  const btn = (lib, fn, cls = "") => `<button type="button" class="btn-t ${cls}" data-a="${A.push(fn) - 1}">${esc(lib)}</button>`;
+  const icone = (ico, lib, fn) => `<button type="button" class="btn-rail" data-a="${A.push(fn) - 1}" aria-label="${lib}">${ico}</button>`;
+  const ligne = (...b) => `<div class="ligne-t">${b.filter(Boolean).join("")}</div>`;
+  const pas = (lib, v, moins, plus) => `<div class="pas-t"><span>${esc(lib)}</span>${btn("−", moins, "carre")}<b>${String(v).replace("-", "−")}</b>${btn("+", plus, "carre")}</div>`;
+  const puis = (fn) => () => { fermerModale(); fn(); };          // l'action, fiche fermée
+  const reste = (fn) => () => { fn(); ficheCarte(id); };          // l'action, fiche tenue à jour (marqueurs)
+  const vers = (zones) => `<div class="ligne-t"><span class="petit-t muet">Déplacer vers</span>${zones.map((v) => (v === "bibliotheque"
+    ? btn("Bibliothèque…", (ev) => menuBibliotheque(id, ev.currentTarget)) : btn(NOM_ZONE[v], puis(() => bouger(id, v))))).join("")}</div>`;
+  let corps;
+  if (z === "champ") {
+    const cpt = c.cpt || {};
+    corps = ligne(btn(c.engagee ? "Dégager" : "Engager", puis(() => engager(id)), "accent"),
+      btn(c.cachee ? "Face visible" : "Face cachée", puis(() => faceCachee(id))),
+      verso(c) ? btn(c.retournee ? "Remettre au recto" : "Retourner", puis(() => retourner(id))) : "",
+      btn("Copie en jeton", puis(() => copieJeton(id))))
+      + ligne(estPW(c) ? pas("Loyauté", loyaute(c), reste(() => changerLoyaute(id, -1)), reste(() => changerLoyaute(id, 1)))
+        : pas("+1/+1", (cpt["+1/+1"] || 0) - (cpt["-1/-1"] || 0), reste(() => moinsUn(id)), reste(() => marqueur(id, "+1/+1", 1))),
+        ...Object.entries(cpt).filter(([k]) => k !== "+1/+1" && k !== "-1/-1")
+          .map(([k, v]) => pas(k, v, reste(() => marqueur(id, k, -1)), reste(() => marqueur(id, k, 1)))),
+        btn("Autre marqueur…", async () => { fermerModale(); await autreMarqueur(id); if (E.cartes[id]) ficheCarte(id); }))
+      + vers(["main", "cimetiere", "exil", "bibliotheque"]);
+  } else if (z === "main") {
+    corps = ligne(btn("Jouer", puis(() => bouger(id, "champ")), "accent"), btn("Jouer face cachée", puis(() => bouger(id, "champ", { cachee: true }))))
+      + vers(["cimetiere", "exil", "bibliotheque"]);
+  } else {
+    corps = ligne(btn("Lancer", puis(() => bouger(id, "champ")), "accent")) + vers(["main", "cimetiere", "exil", "bibliotheque"]);
+  }
+  const lg = Math.round(Math.min(innerHeight - 66, 420) / RATIO), img = imageDe(c);
+  const type = c.jeton ? c.jeton.type : f.fr_type || f.type || "";
+  const b = ouvrirModale(`${img ? `<img class="grande-t" src="${esc(img)}" alt="" style="width:${lg}px">`
+      : `<div class="grande-t carte sans-image" style="--l:${lg}px"><div class="txt"><b>${esc(nomDe(c))}</b><span>${esc(typeDe(c))}</span></div></div>`}
+    <div class="cote-t"><div class="tete-t"><div><h2>${esc(nomDe(c))}</h2><p class="muet">${esc(type)}</p></div>
+      ${icone(ICO.points, "Autres actions", (ev) => { const r = ev.currentTarget.getBoundingClientRect(); fermerModale(); menuCarte(id, r.left, r.bottom); })}
+      ${icone(ICO.fermer, "Fermer", fermerModale)}</div>${corps}</div>`, "fiche-t");
+  $$("[data-a]", b).forEach((x) => { x.onclick = (ev) => A[+x.dataset.a](ev); });
+}
+
+function menuBibliotheque(id, el) {
+  const r = el.getBoundingClientRect();
+  ouvrirMenu(r.left, r.bottom + 4, [["Dessus de la bibliothèque", "", () => { fermerModale(); bouger(id, "bibliotheque"); }],
+    ["Dessous de la bibliothèque", "", () => { fermerModale(); bouger(id, "bibliotheque", { dessous: true }); }]]);
+}
+
+// ------------------------------------------------------------------ tactile : toucher, appui long, glisser
+const APPUI_LONG = 450, SEUIL = 8;
+const TOUCHABLE = "button, a[href], [data-zoom], [data-mid], [data-jeton]";   // ce qui répond au toucher par un clic
+let appui = null, clicMaison = false;                     // le bouton touché ; le clic que l'on envoie soi-même
+
+function tDebut(ev) {
+  if (!ev.target.closest("#menu") && !$("#menu").hidden) {     // un menu ouvert : ce toucher le ferme, rien de plus
+    fermerMenu();
+    appui = null;
+    bloqueClic = Date.now() + 800;
+    return;
+  }
+  if (geste || !E || !ev.isPrimary) return;
+  const s = { p: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, bouge: false, long: false, glisse: false };
+  if (ev.target.closest("#voile")) { geste = Object.assign(s, { voile: true }); return; }
+  if (ev.target.closest("#menu, #modale, #haut, #journal, #feuille, #depart, #b-tour-t, #tourner")) return;
+  const el = ev.target.closest("[data-id]") || ev.target.closest(".pile[data-zone]");
+  if (el && el.dataset.id) Object.assign(s, { el, id: el.dataset.id });
+  else if (el) {
+    const pile = el.dataset.zone, ids = E.zones[pile];
+    Object.assign(s, { el, pile, id: pile === "bibliotheque" ? ids[0] : pile === "commandement" ? null : ids[ids.length - 1] });
+  } else if (ev.target.closest("#zone-main")) s.main = true;
+  else if (ev.target.closest("#champ")) s.champ = true;
+  else return;
+  s.minuteur = setTimeout(() => tAppuiLong(s), APPUI_LONG);
+  geste = s;
+}
+
+function tAppuiLong(s) {
+  if (geste !== s || s.bouge) return;
+  s.long = true;
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
+  if (s.el && s.el.dataset.id && E.cartes[s.id]) return ficheCarte(s.id);
+  if (s.pile) return menuPile(s.pile, s.x, s.y);
+  if (s.champ) return menuChamp(s.x, s.y);
+  if (s.main) return menuMain(s.x, s.y);
+}
+
+function tMouvement(ev) {
+  const s = geste;
+  if (!s || ev.pointerId !== s.p) return;
+  s.x = ev.clientX;
+  s.y = ev.clientY;
+  if (!s.bouge) {
+    if (Math.hypot(s.x - s.x0, s.y - s.y0) < SEUIL) return;
+    s.bouge = true;
+    clearTimeout(s.minuteur);
+    if (s.long || s.voile || !s.id || !E.cartes[s.id]) return;      // rien à glisser
+    soulever(s);
+  }
+  if (!s.glisse) return;
+  const f = $("#fantome"), k = f.firstElementChild;
+  f.style.left = s.x - k.offsetWidth / 2 + "px";
+  f.style.top = s.y - k.offsetHeight * 0.8 + "px";                // au-dessus du doigt, qui ne la cache pas
+  const cible = zoneSous(s.x, s.y);
+  $$(".cible").forEach((x) => { if (x !== cible) x.classList.remove("cible"); });
+  if (cible) cible.classList.add("cible");
+}
+
+function soulever(s) {
+  s.glisse = true;
+  const f = $("#fantome");
+  f.innerHTML = s.pile === "bibliotheque" && !E.revele ? `<div class="carte dos-carte"></div>` : htmlCarte(E.cartes[s.id], "fantome", "data-fantome");
+  $(".carte", f).style.setProperty("--l", Math.round(T.c * 1.15) + "px");
+  f.hidden = false;
+  if (!s.pile) s.el.classList.add("souleve");
+  if (mainOuverte) document.body.classList.add("glisse-main");   // la main dépliée s'efface : le champ de bataille se voit
+}
+
+function tFin(ev) {
+  const s = geste;
+  if (!s || ev.pointerId !== s.p) return;
+  const cible = s.glisse ? zoneSous(s.x, s.y) : null;     // avant tAbandon, qui ramène le voile de la main dépliée
+  tAbandon();
+  if (s.long) { bloqueClic = Date.now() + 800; return; }
+  if (s.voile) {
+    if (s.bouge) return;
+    bloqueClic = Date.now() + 800;
+    ouvrirMain(false);
+    return ouvrirFeuille(false);
+  }
+  if (!s.bouge) { bloqueClic = Date.now() + 800; return toucher(s); }
+  if (!s.glisse) return;
+  const id = s.id, vers = cible && E.cartes[id] ? cible.dataset.zone : null, de = vers && zoneDe(id);
+  if (mainOuverte) { mainOuverte = false; document.body.classList.remove("main-ouverte"); }
+  if (vers === "champ") {                                // posée là où on la voyait, au-dessus du doigt (tMouvement)
+    const r = $("#champ").getBoundingClientRect(), l = T.c, h = Math.round(l * RATIO), hf = Math.round(l * 1.15) * RATIO;
+    const x = Math.max(0, Math.min(r.width - l, s.x - r.left - l / 2));
+    const y = Math.max(0, Math.min(r.height - T.peek - h, s.y - hf * 0.3 - r.top - h / 2));
+    const c = E.cartes[id];
+    if (de === "champ") return faire(null, () => { Object.assign(c, { x, y, z: ++E.zmax }); });
+    return bouger(id, "champ", { pos: { x, y } });
+  }
+  if (!vers || (vers === de && vers !== "main")) return dessiner();
+  if (vers === "main") {
+    const index = rangMain(s.x, id);
+    if (de === "main") return faire(null, () => { const m = E.zones.main; m.splice(m.indexOf(id), 1); m.splice(index, 0, id); });
+    return bouger(id, "main", { index });
+  }
+  bouger(id, vers, {});
+}
+
+function tAbandon() {
+  const s = geste;
+  geste = null;
+  if (!s) return;
+  clearTimeout(s.minuteur);
+  document.body.classList.remove("glisse-main");
+  $$(".cible").forEach((x) => x.classList.remove("cible"));
+  $("#fantome").hidden = true;
+  $$(".souleve").forEach((x) => x.classList.remove("souleve"));
+}
+
+function toucher(s) {
+  if (s.main) return ouvrirMain(!mainOuverte);
+  if (s.champ) return;
+  if (s.pile === "bibliotheque") return piocher(1);
+  if (s.pile === "cimetiere" || s.pile === "exil") return voirZone(s.pile);
+  if (!s.id || !E.cartes[s.id]) return;
+  const z = zoneDe(s.id);
+  if (z === "champ") return engager(s.id);
+  if (z === "main") return mainOuverte ? ficheCarte(s.id) : ouvrirMain(true);
+  if (z === "commandement") return bouger(s.id, "champ");
+}
+
+if (TACTILE) {
+  document.addEventListener("pointercancel", (ev) => { if (geste && ev.pointerId === geste.p) tAbandon(); });
+  // le clic que le navigateur envoie après un geste déjà traité (ou après un toucher qui ferme) ne touche rien d'autre ;
+  // il arrive avant le toucher suivant, qui lève donc le blocage (un toucher rapide juste après reste un vrai toucher)
+  addEventListener("pointerdown", (ev) => {
+    bloqueClic = 0;
+    const b = ev.target.closest(TOUCHABLE);
+    appui = b && !b.disabled ? { b, p: ev.pointerId, x: ev.clientX, y: ev.clientY, t: Date.now() } : null;
+  }, true);
+  // un toucher bref sur un bouton l'active tout de suite : le clic du navigateur se perd parfois après un glisser
+  addEventListener("pointerup", (ev) => {
+    const a = appui;
+    appui = null;
+    if (!a || ev.pointerId !== a.p || Date.now() - a.t > 500 || Math.hypot(ev.clientX - a.x, ev.clientY - a.y) > 12) return;
+    const sous = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (!sous || sous.closest(TOUCHABLE) !== a.b || !a.b.isConnected) return;
+    clicMaison = true;
+    try {
+      if (a.b.matches("a[href]")) a.b.click();
+      else a.b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: ev.clientX, clientY: ev.clientY }));
+    } finally { clicMaison = false; }
+    bloqueClic = Date.now() + 800;                         // le clic du navigateur, s'il vient : déjà fait
+  }, true);
+  addEventListener("click", (ev) => { if (!clicMaison && Date.now() < bloqueClic) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 }
 
 function lancer() {
@@ -1130,9 +1499,7 @@ function lancer() {
     document.body.innerHTML = `<p class="erreur">Impossible de lancer la partie : ${esc(e.message || e)}</p>`;
   });
 }
-let prevenu = !TACTILE;
-try { prevenu = prevenu || !!sessionStorage.getItem("jouer-tactile"); } catch (_) {}
-if (prevenu) lancer(); else avertirTactile(lancer);
+lancer();
 
 // cette page est ouverte : l'Atelier ne s'arrête pas tant qu'elle l'est (Options › Page fermée › Arrêter l'Atelier)
 if (!PARTAGE) {
