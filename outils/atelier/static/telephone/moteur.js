@@ -123,10 +123,15 @@ window.MOTEUR = (() => {
     delete langues[k];
     return true;
   }
+  // « A, B, C, D et 3 autres » : les cartes d'une modification, pour l'historique (decks._quelques)
+  function quelques(noms, n = 4) {
+    const reste = noms.length - n;
+    return noms.slice(0, n).join(", ") + (reste > 0 ? ` et ${reste} autre${reste > 1 ? "s" : ""}` : "");
+  }
   // langues : le contenu de visuels.json du deck, modifié sur place (null : on ne le suit pas)
   function modifier(entrees, op, d, langues = null) {
     let e = null, i = null, raison = "";
-    if (op !== "ajouter") { i = trouver(entrees, d); e = entrees[i]; }
+    if (op !== "ajouter" && op !== "plusieurs") { i = trouver(entrees, d); e = entrees[i]; }
     const lang = (d.edition || {}).lang;
     if (op === "ajouter") {
       const nouvelle = { n: parseInt(d.n || 1, 10), nom: d.nom, tags: (d.tags || []).filter(Boolean), etiquette: null, edition: versEdition(d.edition) };
@@ -178,6 +183,23 @@ window.MOTEUR = (() => {
     } else if (op === "quantite") {
       e.n = Math.max(1, parseInt(d.n, 10) || 1);
       raison = `${e.nom} × ${e.n}`;
+    } else if (op === "plusieurs") {          // des cartes choisies dans la liste : les retirer, ou changer leurs tags
+      const visees = [...new Set((d.cartes || []).map((x) => trouver(entrees, x)))];
+      if (!visees.length) throw new Error("Aucune carte choisie.");
+      const noms = visees.map((k) => entrees[k].nom);
+      if (d.faire === "retirer") {
+        for (const k of [...visees].sort((a, b) => b - a)) entrees.splice(k, 1);
+        raison = "− " + quelques(noms);
+      } else if (d.faire === "tags") {
+        const ajout = (d.ajout || []).filter((t) => t && !["commander", "maybeboard"].includes(t.toLowerCase()));
+        const retrait = new Set((d.retrait || []).filter((t) => t !== "Commander" && t !== "Maybeboard"));
+        for (const k of visees) {
+          const x = entrees[k];
+          x.tags = x.tags.filter((t) => t === "Commander" || t === "Maybeboard" || !retrait.has(t));
+          for (const t of ajout) if (!x.tags.includes(t)) x.tags.push(t);
+        }
+        raison = quelques(noms) + " : " + [...ajout.map((t) => `+ ${t}`), ...[...retrait].sort().map((t) => `− ${t}`)].join(", ");
+      } else throw new Error(`opération inconnue : ${d.faire}`);
     } else {
       throw new Error("Sur le PC seulement, pour l'instant.");
     }

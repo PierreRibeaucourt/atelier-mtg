@@ -617,7 +617,8 @@ addEventListener("touchstart", () => { toucheA = Date.now(); }, { passive: true,
 const auDoigt = () => Date.now() - toucheA < 1500;
 
 document.addEventListener("mouseover", (ev) => {
-  const el = ev.target.closest("[data-survol], [data-survol-r]");
+  const el0 = ev.target.closest("[data-survol], [data-survol-r]");
+  const el = el0 && (ev.target.closest(".coche-carte") || el0.closest(".en-choix")) ? null : el0;
   const fs = $("#fiche-survol");
   if (auDoigt()) { fs.hidden = true; survolCarte = null; return; }
   const c = !el ? null : el.dataset.survolR != null ? (rch.res && rch.res.cartes[+el.dataset.survolR] ? survolRecherche(rch.res.cartes[+el.dataset.survolR]) : null)
@@ -3343,12 +3344,14 @@ function ongletListe(el, d) {
     </div>
     <div id="groupes"></div>
     <h2>Statistiques</h2>
-    <div id="resume-stats">${resumeStats(d)}</div>`}`;
+    <div id="resume-stats">${resumeStats(d)}</div>${barreChoix()}`}`;
   if (!d.cartes.length) { $("#vide-ajouter", el).onclick = () => modaleAjout(); return; }
 
   const zone = $("#groupes", el);
   const rendre = () => rendreGroupes(zone, d);
+  choix.clear();
   rendre();
+  brancherChoix(el, zone, d);
   $$(".segments button", el).forEach((b) => b.addEventListener("click", () => {
     PREF.set(b.dataset.pref, b.dataset.val);
     $$(`.segments button[data-pref="${b.dataset.pref}"]`, el).forEach((x) => {
@@ -3447,7 +3450,7 @@ function ligneCarte(c, rangement) {
   const f = c.info || {};
   const tags = c.tags.filter((t) => t !== "Maybeboard" && t !== "Commander" && !(rangement === "tags" && t === c.cat));
   const cher = (f.prix || 0) > BUDGET;
-  return `<div class="ligne ligne-carte" data-carte="${c.index}">
+  return `<div class="ligne ligne-carte ${choix.has(c.index) ? "choisie" : ""}" data-carte="${c.index}">${caseChoix()}
     <span class="qte">${c.n > 1 ? c.n + "×" : ""}</span>
     <span class="nom"><span class="en" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</span>${f.fr && f.fr !== c.nom ? `<span class="fr" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(f.fr)}</span>` : ""}
       ${tags.map((t) => `<button type="button" class="tag" data-tag="#${esc(t)}" title="Voir toutes les cartes « ${esc(t)} »">${esc(t)}</button>`).join("")}</span>
@@ -3482,8 +3485,8 @@ function carteVisuelle(c, tete = "", fin = false, taille = 170) {
     f.gc ? `<span class="marque marque-gc" title="Game Changer">GC</span>` : "",
     ...(c.alertes || []).map((a) => `<span class="marque marque-alerte" title="${esc(TITRE_ALERTE[a] || "")}">${esc(a)}</span>`),
   ].join("");
-  return `<div class="carte-v ${tete ? "debut" : ""} ${fin ? "fin" : ""} ${nb > 1 ? "empile" : ""}">${tete}
-    <button type="button" class="pile" data-carte="${c.index}" data-survol="${c.index}" aria-label="${esc(c.nom)} : fiche et actions">${couches.join("")}${imageCarte(f, "recto", "", t)}${marques ? `<span class="marques">${marques}</span>` : ""}</button>
+  return `<div class="carte-v ${tete ? "debut" : ""} ${fin ? "fin" : ""} ${nb > 1 ? "empile" : ""} ${choix.has(c.index) ? "choisie" : ""}">${tete}
+    <button type="button" class="pile" data-carte="${c.index}" data-survol="${c.index}" aria-label="${esc(c.nom)} : fiche et actions">${couches.join("")}${imageCarte(f, "recto", "", t)}${marques ? `<span class="marques">${marques}</span>` : ""}${caseChoix()}</button>
     <div class="legende-v" title="${esc(c.nom + (f.fr && f.fr !== c.nom ? " — " + f.fr : ""))}">
       ${c.n > 1 ? `<span class="qte-v">${c.n}</span>` : ""}<span class="nom-v">${esc(nomAffiche(c))}</span>
       <span class="prix-v ${cher ? "cher" : ""}">${euros(f.prix)}</span>
@@ -3666,34 +3669,45 @@ document.addEventListener("keydown", (ev) => {     // ← → : carte précéden
   if (b && !b.disabled) { ev.preventDefault(); b.click(); }
 });
 
-// retirer une carte du deck : les exemplaires que j'y avais retournent au classeur (lequel, si j'en ai plusieurs : le
-// dernier choisi est proposé, et sert aussi quand on baisse le nombre d'exemplaires)
-async function retirerCarte(d, c) {
+// retirer des cartes du deck (une, depuis sa fiche, ou plusieurs choisies dans la liste) : les exemplaires que j'y avais
+// retournent au classeur (lequel, si j'en ai plusieurs : le dernier choisi est proposé, et sert aussi quand on baisse le
+// nombre d'exemplaires). annuler : où revenir si on ne retire rien.
+const retirerCarte = (d, c) => retirerCartes(d, [c], () => ouvrirCarte(c));
+const cibleCarte = (c) => ({ index: c.index, nom_actuel: c.nom });
+async function retirerCartes(d, cartes, annuler) {
   let rendus = 0, cls = [];
   try {
     const [poss, r] = await Promise.all([possedeesDeck(d), api("/api/classeurs")]);
-    const n = besoinCarte(d, c);
-    rendus = estBase(c) ? 0 : Math.max(0, jAi(c, poss, n) - (n - c.n));
+    const memes = (c) => cartes.filter((x) => x.nom === c.nom && (x.cat === "Maybeboard") === (c.cat === "Maybeboard"));
+    for (const c of cartes) {
+      if (estBase(c) || memes(c)[0] !== c) continue;          // une carte sur deux lignes : comptée une fois
+      const n = besoinCarte(d, c);
+      rendus += Math.max(0, jAi(c, poss, n) - (n - memes(c).reduce((s, x) => s + x.n, 0)));
+    }
     cls = r.classeurs.map((x) => x.nom);
   } catch (_) {}
-  const nom = nomAffiche(c), choisi = cls.includes(PREF.get("ranger-classeur", "")) ? PREF.get("ranger-classeur", "") : cls[0] || "";
+  const un = cartes.length === 1 ? cartes[0] : null;
+  const nom = un ? nomAffiche(un) : `${cartes.length} cartes`, choisi = cls.includes(PREF.get("ranger-classeur", "")) ? PREF.get("ranger-classeur", "") : cls[0] || "";
+  const retournent = rendus > 1 ? `Tes ${rendus} exemplaires retournent` : un ? "Elle retourne" : "Ton exemplaire retourne";
   const retirer = async (ranger) => {
     fermerModale();
-    const res = await modifier("retirer", c, ranger ? { ranger } : {}, ranger ? `↩ ${nom} → ${ranger}` : "Enregistré.");
+    const extra = ranger ? { ranger } : {}, message = ranger ? `↩ ${nom} → ${ranger}` : "Enregistré.";
+    const res = un ? await modifier("retirer", un, extra, message)
+      : await modifier("plusieurs", null, { faire: "retirer", cartes: cartes.map(cibleCarte), ...extra }, message);
     if (res && rendus) collectionChangee();
     return res;
   };
   if (!rendus || cls.length < 2) {
-    if (!confirm(`Retirer ${c.nom} du deck ?${rendus ? ` ${rendus > 1 ? "Tes " + rendus + " exemplaires retournent" : "Elle retourne"} au classeur.` : ""}`)) return;
+    if (!confirm(`Retirer ${un ? un.nom : nom} du deck ?${rendus ? ` ${retournent} au classeur.` : ""}`)) return;
     return retirer(rendus ? choisi : "");
   }
   ouvrirModale(`<h2>Retirer ${esc(nom)} du deck ?</h2>
-    <div class="form-ligne"><label for="rc-cl">${rendus > 1 ? `Tes ${rendus} exemplaires retournent dans` : "Elle retourne dans"}</label>
+    <div class="form-ligne"><label for="rc-cl">${retournent} dans</label>
       <select class="champ" id="rc-cl">${cls.map((x) => `<option ${x === choisi ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
     <div class="boutons"><button class="btn" data-act="non">Annuler</button><button class="btn btn-danger" data-act="oui">${ico("corbeille")}Retirer</button></div>`, (b) => {
-    $('[data-act="non"]', b).onclick = () => ouvrirCarte(c);
+    $('[data-act="non"]', b).onclick = annuler;
     $('[data-act="oui"]', b).onclick = () => { PREF.set("ranger-classeur", $("#rc-cl", b).value); retirer($("#rc-cl", b).value); };
-  }, { fermer: () => ouvrirCarte(c) });
+  }, { fermer: annuler });
 }
 
 // une carte ajoutée à un deck, et il en reste dans mes classeurs : « Prendre » d'un toucher, dans le toast
@@ -3779,6 +3793,144 @@ function modaleTags(c, retourFiche = false) {
     };
   }, { fermer: retourFiche ? () => ouvrirCarte(c) : null });
 }
+
+// les tags de plusieurs cartes choisies : un tag ajouté va à la fin (chacune reste rangée où elle était), un tag ôté
+// l'est de toutes ; « 2/3 » : un tag que seules certaines ont
+function modaleTagsPlusieurs(cartes) {
+  const n = cartes.length, tous = (etat.deck && etat.deck.categories) || [];
+  const ont = new Map(), ajout = new Set(), retrait = new Set();
+  for (const c of cartes) for (const t of c.tags) if (t !== "Maybeboard" && t !== "Commander") ont.set(t, (ont.get(t) || 0) + 1);
+  const combien = (t) => (ajout.has(t) ? n : retrait.has(t) ? 0 : ont.get(t) || 0);
+  ouvrirModale(`
+    <h2>Tags de ${n} cartes</h2>
+    <div id="tags-carte" class="puces"></div>
+    <div class="form-ligne">
+      <input class="champ" id="tag-nouveau" list="liste-cat" placeholder="Nouveau tag" style="flex:1;min-width:200px">
+      ${optionsCategories()}
+      <button class="btn" id="tag-ajout">Ajouter</button>
+    </div>
+    <div class="petit muet" style="margin-top:.9rem">Déjà utilisés</div>
+    <div id="tags-dispo" class="puces"></div>
+    <div class="boutons"><button class="btn btn-accent" id="ok">Enregistrer</button></div>`, (b) => {
+    const rendre = () => {
+      const l = [...new Set([...ont.keys(), ...ajout])].filter((t) => combien(t));
+      $("#tags-carte", b).innerHTML = l.length ? l.map((t) => `<span class="puce"><span class="puce-nom">${esc(t)}${combien(t) < n ? ` <span class="muet">${combien(t)}/${n}</span>` : ""}</span>
+          <button type="button" data-ote="${esc(t)}" aria-label="Retirer ${esc(t)}">✕</button></span>`).join("")
+        : `<span class="muet petit">Aucun tag.</span>`;
+      $("#tags-dispo", b).innerHTML = tous.filter((t) => combien(t) < n).map((t) => `<button type="button" class="puce puce-dispo" data-ajout="${esc(t)}">+ ${esc(t)}</button>`).join("");
+    };
+    const ajoute = (t) => {
+      t = t.trim();
+      if (t && !["commander", "maybeboard"].includes(t.toLowerCase())) { retrait.delete(t); ajout.add(t); }
+      rendre();
+    };
+    rendre();
+    b.addEventListener("click", (ev) => {
+      const x = ev.target.closest("[data-ote], [data-ajout]");
+      if (!x) return;
+      if (x.dataset.ajout) return ajoute(x.dataset.ajout);
+      ajout.delete(x.dataset.ote);
+      if (ont.has(x.dataset.ote)) retrait.add(x.dataset.ote);
+      rendre();
+    });
+    const champ = $("#tag-nouveau", b);
+    champ.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); champ.value.split(",").forEach(ajoute); champ.value = ""; }
+    });
+    $("#tag-ajout", b).onclick = () => { champ.value.split(",").forEach(ajoute); champ.value = ""; champ.focus(); };
+    $("#ok", b).onclick = () => {
+      champ.value.split(",").forEach(ajoute);
+      fermerModale();
+      if (ajout.size || retrait.size) modifier("plusieurs", null, { faire: "tags", cartes: cartes.map(cibleCarte), ajout: [...ajout], retrait: [...retrait] });
+    };
+  });
+}
+
+// ------------------------------------------------------------------ plusieurs cartes à la fois
+// À la souris, une case au survol de chaque carte ; au doigt, un appui long. Une fois une carte choisie, toucher une
+// carte la choisit ou l'enlève (Maj+clic : toutes celles entre les deux) ; la barre du bas agit sur toutes.
+const CHOIX_CARTES = !PARTAGE && !window.ATELIER_VOIR;
+const choix = new Set();                         // les c.index des cartes choisies, dans l'onglet Liste du deck ouvert
+const caseChoix = () => (CHOIX_CARTES ? `<span class="coche-carte" aria-hidden="true">${ico("coche")}</span>` : "");
+const barreChoix = () => (CHOIX_CARTES ? `<div class="barre-choix" id="barre-choix" role="toolbar" aria-label="Cartes choisies" hidden>
+    <button type="button" class="btn btn-discret btn-icone" data-choix="annuler" aria-label="Annuler" title="Annuler">${ico("fermer")}</button>
+    <span class="nb-choix"></span>
+    <button type="button" class="btn" data-choix="tout">Tout</button>
+    <button type="button" class="btn" data-choix="tags">${ico("tag")}Tags</button>
+    <button type="button" class="btn btn-danger" data-choix="retirer">${ico("corbeille")}Retirer</button>
+  </div>` : "");
+
+function brancherChoix(el, zone, d) {
+  const barre = $("#barre-choix", el);
+  if (!barre) return;
+  zone.classList.add("choisissable");
+  let dernier = null, sauter = false, appui = null;
+  const montrer = () => {
+    zone.classList.toggle("en-choix", choix.size > 0);
+    barre.hidden = !choix.size;
+    $(".nb-choix", barre).innerHTML = `${choix.size}<span class="mot"> carte${choix.size > 1 ? "s" : ""}</span>`;
+    $$("[data-carte]", zone).forEach((x) => x.closest(".carte-v, .ligne-carte").classList.toggle("choisie", choix.has(+x.dataset.carte)));
+  };
+  const basculer = (i, plage = false) => {
+    const vues = plage && dernier != null ? $$("[data-carte]", zone).map((x) => +x.dataset.carte) : [];
+    const a = vues.indexOf(dernier), b = vues.indexOf(i);
+    if (a >= 0 && b >= 0) vues.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((k) => choix.add(k));
+    else if (choix.has(i)) choix.delete(i);
+    else choix.add(i);
+    dernier = i;
+    montrer();
+  };
+  // au doigt : un appui long choisit la carte (le navigateur n'ouvre ni son menu ni la sélection du texte)
+  const finAppui = () => { if (appui) clearTimeout(appui.t); appui = null; };
+  const appuiLong = (m) => {
+    finAppui();
+    sauter = true;                               // le relâcher n'ouvre pas la fiche
+    const i = +m.dataset.carte;
+    if (choix.has(i)) dernier = i;
+    else basculer(i);
+    if (navigator.vibrate) navigator.vibrate(10);
+  };
+  zone.addEventListener("pointerdown", (ev) => {
+    sauter = false;
+    finAppui();
+    const m = ev.pointerType === "touch" && ev.target.closest("[data-carte]");
+    if (m) appui = { x: ev.clientX, y: ev.clientY, t: setTimeout(() => appuiLong(m), 450) };
+  });
+  zone.addEventListener("pointermove", (ev) => { if (appui && Math.hypot(ev.clientX - appui.x, ev.clientY - appui.y) > 8) finAppui(); });
+  for (const t of ["pointerup", "pointercancel"]) zone.addEventListener(t, finAppui);
+  zone.addEventListener("contextmenu", (ev) => {
+    const m = ev.target.closest("[data-carte]");
+    if (!m) return;
+    if (appui) { ev.preventDefault(); appuiLong(m); }
+    else if (sauter) ev.preventDefault();
+  });
+  // avant le clic qui ouvre la fiche : la case, ou n'importe quelle carte une fois qu'on choisit
+  zone.addEventListener("click", (ev) => {
+    const m = ev.target.closest("[data-carte]");
+    if (!m) return;
+    if (sauter || choix.size || ev.target.closest(".coche-carte")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (sauter) sauter = false;
+      else basculer(+m.dataset.carte, ev.shiftKey);
+    }
+  }, true);
+  barre.addEventListener("click", (ev) => {
+    const x = ev.target.closest("[data-choix]");
+    if (!x) return;
+    const cartes = [...choix].map((i) => d.cartes[i]).filter(Boolean);
+    if (x.dataset.choix === "annuler") { choix.clear(); montrer(); }
+    else if (x.dataset.choix === "tout") {
+      $$("[data-carte]", zone).forEach((y) => { const c = d.cartes[+y.dataset.carte]; if (c && c.cat !== "Commander") choix.add(c.index); });
+      montrer();
+    } else if (x.dataset.choix === "tags") modaleTagsPlusieurs(cartes);
+    else retirerCartes(d, cartes, () => fermerModale());
+  });
+}
+document.addEventListener("keydown", (ev) => {     // Échap : on ne choisit plus (une fenêtre ouverte se ferme d'abord)
+  const b = $('#barre-choix:not([hidden]) [data-choix="annuler"]');
+  if (ev.key === "Escape" && b && $("#modale").hidden && ($("#menu") || {}).hidden !== false) b.click();
+}, true);
 
 // ------------------------------------------------------------------ choisir la version (le visuel) d'une carte
 // Impressions anglaises et françaises ; le choix s'écrit « (ima) 205 » dans la liste, comme dans les exports Archidekt.

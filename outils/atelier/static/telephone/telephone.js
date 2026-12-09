@@ -973,6 +973,7 @@
     const d = { ...b };
     delete d.op;
     if (d.nom_actuel != null && prec.cartes[d.index]) d.etait_maybe = prec.cartes[d.index].cat === "Maybeboard";
+    if (Array.isArray(d.cartes)) d.cartes = d.cartes.map((x) => ({ ...x, etait_maybe: !!prec.cartes[x.index] && prec.cartes[x.index].cat === "Maybeboard" }));
     const tags = d.tags || [], maybe = !tags.includes("Commander") && tags.includes("Maybeboard");
     const nouvelle = b.op === "ajouter" && !entrees.some((x) => x.nom === d.nom && (MOTEUR.categorie(x) === "Maybeboard") === maybe);
     const raison = MOTEUR.modifier(entrees, b.op, d);

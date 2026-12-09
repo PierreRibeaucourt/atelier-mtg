@@ -328,8 +328,15 @@ def categories(entrees):
 
 
 # ---------------------------------------------------------------- modifications
+def _quelques(noms, n=4):
+    """« A, B, C, D et 3 autres » : les cartes d'une modification, pour l'historique."""
+    reste = len(noms) - n
+    return ", ".join(noms[:n]) + (f" et {reste} autre{'s' if reste > 1 else ''}" if reste > 0 else "")
+
+
 def modifier(deck, op, d):
-    """op : ajouter, retirer, maybeboard, categorie, remplacer, edition, quantite. Renvoie la nouvelle liste."""
+    """op : ajouter, retirer, maybeboard, categorie, remplacer, edition, quantite, plusieurs (d["faire"] : retirer ou
+    tags, sur d["cartes"]). Renvoie la nouvelle liste."""
     entrees = lire(chemin(deck))
     i = d.get("index")
     if i is not None:
@@ -396,6 +403,31 @@ def modifier(deck, op, d):
     elif op == "quantite":
         e["n"] = max(1, int(d["n"]))
         raison = f"{e['nom']} × {e['n']}"
+    elif op == "plusieurs":          # des cartes choisies dans la liste : les retirer, ou changer leurs tags
+        visees = []
+        for x in d.get("cartes") or []:
+            k = x.get("index")
+            if not isinstance(k, int) or not 0 <= k < len(entrees) or entrees[k]["nom"] != x.get("nom_actuel", entrees[k]["nom"]):
+                raise ValueError("la liste a changé entre-temps : recharge la page")
+            if k not in visees:
+                visees.append(k)
+        if not visees:
+            raise ValueError("aucune carte choisie")
+        noms_v = [entrees[k]["nom"] for k in visees]
+        if d.get("faire") == "retirer":
+            for k in sorted(visees, reverse=True):
+                entrees.pop(k)
+            raison = "− " + _quelques(noms_v)
+        elif d.get("faire") == "tags":
+            ajout = [t for t in d.get("ajout") or [] if t and t.lower() not in ("commander", "maybeboard")]
+            retrait = {t for t in d.get("retrait") or [] if t not in ("Commander", "Maybeboard")}
+            for k in visees:
+                x = entrees[k]
+                x["tags"] = [t for t in x["tags"] if t in ("Commander", "Maybeboard") or t not in retrait]
+                x["tags"] += [t for t in ajout if t not in x["tags"]]
+            raison = _quelques(noms_v) + " : " + ", ".join([f"+ {t}" for t in ajout] + [f"− {t}" for t in sorted(retrait)])
+        else:
+            raise ValueError(f"opération inconnue : {d.get('faire')}")
     else:
         raise ValueError(f"opération inconnue : {op}")
     enregistrer(deck, entrees, raison)
