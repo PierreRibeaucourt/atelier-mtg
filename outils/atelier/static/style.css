@@ -1591,8 +1591,10 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 .telephone .barre-choix { z-index: 21; left: 0; right: 0; bottom: 0; transform: none; max-width: none; min-height: 56px; gap: .35rem;
   padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
 .telephone .barre-choix .nb-choix { flex: 1; }
-.telephone .barre-choix .btn { min-height: 44px; }
+.telephone .barre-choix .btn { min-height: 44px; min-width: 44px; }
 .telephone body:has(#barre-choix:not([hidden])) #btn-ajouter { display: none; }
+/* écran étroit : Tags, Maybeboard et Retirer en icônes seules */
+@media (max-width: 560px) { .barre-choix .btn .mot { display: none; } }
 @media (max-width: 420px) { .nb-choix .mot { display: none; } }
 /* le « + » de l'écran (Nouveau deck, Ajouter des cartes), flottant */
 .telephone :is(#btn-nouveau, #btn-ajouter) { position: fixed; z-index: 19; right: 16px; bottom: calc(56px + 16px + env(safe-area-inset-bottom));

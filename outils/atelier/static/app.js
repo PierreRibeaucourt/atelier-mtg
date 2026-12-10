@@ -3856,29 +3856,48 @@ const barreChoix = () => (CHOIX_CARTES ? `<div class="barre-choix" id="barre-cho
     <button type="button" class="btn btn-discret btn-icone" data-choix="annuler" aria-label="Annuler" title="Annuler">${ico("fermer")}</button>
     <span class="nb-choix"></span>
     <button type="button" class="btn" data-choix="tout">Tout</button>
-    <button type="button" class="btn" data-choix="tags">${ico("tag")}Tags</button>
-    <button type="button" class="btn btn-danger" data-choix="retirer">${ico("corbeille")}Retirer</button>
+    <button type="button" class="btn" data-choix="tags" aria-label="Tags">${ico("tag")}<span class="mot">Tags</span></button>
+    <button type="button" class="btn" data-choix="maybe" hidden></button>
+    <button type="button" class="btn btn-danger" data-choix="retirer" aria-label="Retirer">${ico("corbeille")}<span class="mot">Retirer</span></button>
   </div>` : "");
+// ni le commandant ni le Maybeboard : ce que « Tout » choisit, et ce que le bouton Maybeboard y envoie (s'il n'y a que
+// des cartes du Maybeboard, il les remet dans le deck)
+const carteDuDeck = (c) => c.cat !== "Commander" && c.cat !== "Maybeboard";
 
 function brancherChoix(el, zone, d) {
   const barre = $("#barre-choix", el);
   if (!barre) return;
   zone.classList.add("choisissable");
   let dernier = null, sauter = false, appui = null;
-  const montrer = () => {
+  // les cases qui apparaissent (au doigt) décalent les lignes : la carte touchée (sinon la première à l'écran) ne bouge pas
+  const montrer = (ancre = null) => {
+    if (zone.classList.contains("en-choix") === choix.size > 0) ancre = null;
+    else ancre ||= $$("[data-carte]", zone).find((x) => x.getBoundingClientRect().bottom > 0);
+    const y = ancre && ancre.getBoundingClientRect().top;
     zone.classList.toggle("en-choix", choix.size > 0);
+    if (ancre) scrollBy(0, ancre.getBoundingClientRect().top - y);
     barre.hidden = !choix.size;
     $(".nb-choix", barre).innerHTML = `${choix.size}<span class="mot"> carte${choix.size > 1 ? "s" : ""}</span>`;
     $$("[data-carte]", zone).forEach((x) => x.closest(".carte-v, .ligne-carte").classList.toggle("choisie", choix.has(+x.dataset.carte)));
+    const cartes = [...choix].map((i) => d.cartes[i]).filter(Boolean), bm = $('[data-choix="maybe"]', barre);
+    const vers = cartes.some(carteDuDeck) ? "maybeboard" : cartes.some((c) => c.cat === "Maybeboard") ? "deck" : "";
+    bm.hidden = !vers;
+    if (vers && bm.dataset.vers !== vers) {
+      const l = vers === "deck" ? "Remettre dans le deck" : "Maybeboard";
+      bm.innerHTML = `${ico(vers === "deck" ? "annuler" : "maybe")}<span class="mot">${l}</span>`;
+      bm.setAttribute("aria-label", l);
+      bm.dataset.vers = vers;
+    }
   };
-  const basculer = (i, plage = false) => {
+  const basculer = (m, plage = false) => {
+    const i = +m.dataset.carte;
     const vues = plage && dernier != null ? $$("[data-carte]", zone).map((x) => +x.dataset.carte) : [];
     const a = vues.indexOf(dernier), b = vues.indexOf(i);
     if (a >= 0 && b >= 0) vues.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((k) => choix.add(k));
     else if (choix.has(i)) choix.delete(i);
     else choix.add(i);
     dernier = i;
-    montrer();
+    montrer(m);
   };
   // au doigt : un appui long choisit la carte (le navigateur n'ouvre ni son menu ni la sélection du texte)
   const finAppui = () => { if (appui) clearTimeout(appui.t); appui = null; };
@@ -3887,7 +3906,7 @@ function brancherChoix(el, zone, d) {
     sauter = true;                               // le relâcher n'ouvre pas la fiche
     const i = +m.dataset.carte;
     if (choix.has(i)) dernier = i;
-    else basculer(i);
+    else basculer(m);
     if (navigator.vibrate) navigator.vibrate(10);
   };
   zone.addEventListener("pointerdown", (ev) => {
@@ -3912,7 +3931,7 @@ function brancherChoix(el, zone, d) {
       ev.preventDefault();
       ev.stopPropagation();
       if (sauter) sauter = false;
-      else basculer(+m.dataset.carte, ev.shiftKey);
+      else basculer(m, ev.shiftKey);
     }
   }, true);
   barre.addEventListener("click", (ev) => {
@@ -3921,10 +3940,13 @@ function brancherChoix(el, zone, d) {
     const cartes = [...choix].map((i) => d.cartes[i]).filter(Boolean);
     if (x.dataset.choix === "annuler") { choix.clear(); montrer(); }
     else if (x.dataset.choix === "tout") {
-      $$("[data-carte]", zone).forEach((y) => { const c = d.cartes[+y.dataset.carte]; if (c && c.cat !== "Commander") choix.add(c.index); });
+      $$("[data-carte]", zone).forEach((y) => { const c = d.cartes[+y.dataset.carte]; if (c && carteDuDeck(c)) choix.add(c.index); });
       montrer();
     } else if (x.dataset.choix === "tags") modaleTagsPlusieurs(cartes);
-    else retirerCartes(d, cartes, () => fermerModale());
+    else if (x.dataset.choix === "maybe") {
+      const vers = x.dataset.vers, bougees = cartes.filter((c) => vers === "deck" ? c.cat === "Maybeboard" : carteDuDeck(c));
+      if (bougees.length) modifier("plusieurs", null, { faire: vers, cartes: bougees.map(cibleCarte) });
+    } else if (x.dataset.choix === "retirer") retirerCartes(d, cartes, () => fermerModale());
   });
 }
 document.addEventListener("keydown", (ev) => {     // Échap : on ne choisit plus (une fenêtre ouverte se ferme d'abord)

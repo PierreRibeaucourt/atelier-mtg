@@ -199,6 +199,20 @@ window.MOTEUR = (() => {
           for (const t of ajout) if (!x.tags.includes(t)) x.tags.push(t);
         }
         raison = quelques(noms) + " : " + [...ajout.map((t) => `+ ${t}`), ...[...retrait].sort().map((t) => `− ${t}`)].join(", ");
+      } else if (d.faire === "maybeboard" || d.faire === "deck") {   // au Maybeboard (le commandant reste), ou de retour dans le deck
+        const versMaybe = d.faire === "maybeboard";
+        const bougees = [...visees].sort((a, b) => a - b).map((k) => entrees[k])
+          .filter((x) => versMaybe ? !["Commander", "Maybeboard"].includes(categorie(x)) : categorie(x) === "Maybeboard");
+        if (!bougees.length) throw new Error("Aucune carte à déplacer.");
+        for (const x of bougees) {
+          if (versMaybe) x.tags = ["Maybeboard", ...x.tags];
+          else {
+            x.tags = x.tags.filter((t) => t !== "Maybeboard");
+            entrees.splice(entrees.indexOf(x), 1);
+            placer(entrees, x);
+          }
+        }
+        raison = quelques(bougees.map((x) => x.nom)) + (versMaybe ? " : deck → Maybeboard" : " : Maybeboard → deck");
       } else throw new Error(`opération inconnue : ${d.faire}`);
     } else {
       throw new Error("Sur le PC seulement, pour l'instant.");

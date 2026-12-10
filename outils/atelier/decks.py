@@ -334,9 +334,18 @@ def _quelques(noms, n=4):
     return ", ".join(noms[:n]) + (f" et {reste} autre{'s' if reste > 1 else ''}" if reste > 0 else "")
 
 
+def _placer(entrees, e):
+    """Une carte qui revient dans le deck : après la dernière de sa catégorie (aucune : à la fin du deck, avant le Maybeboard)."""
+    cat = categorie(e)
+    pos = max((k for k, x in enumerate(entrees) if categorie(x) == cat), default=None)
+    if pos is None:
+        pos = max((k for k, x in enumerate(entrees) if categorie(x) != "Maybeboard"), default=len(entrees) - 1)
+    entrees.insert(pos + 1, e)
+
+
 def modifier(deck, op, d):
-    """op : ajouter, retirer, maybeboard, categorie, remplacer, edition, quantite, plusieurs (d["faire"] : retirer ou
-    tags, sur d["cartes"]). Renvoie la nouvelle liste."""
+    """op : ajouter, retirer, maybeboard, categorie, remplacer, edition, quantite, plusieurs (d["faire"] : retirer, tags,
+    maybeboard ou deck, sur d["cartes"]). Renvoie la nouvelle liste."""
     entrees = lire(chemin(deck))
     i = d.get("index")
     if i is not None:
@@ -353,10 +362,7 @@ def modifier(deck, op, d):
             raison = f"+ {d['nom']} (×{meme['n']})"
         else:
             _noter_langue(deck, nouvelle["edition"], (d.get("edition") or {}).get("lang"))
-            pos = max((k for k, x in enumerate(entrees) if categorie(x) == cat), default=None)
-            if pos is None:
-                pos = max((k for k, x in enumerate(entrees) if categorie(x) != "Maybeboard"), default=len(entrees) - 1)
-            entrees.insert(pos + 1, nouvelle)
+            _placer(entrees, nouvelle)
             raison = f"+ {d['nom']}" + (" (Maybeboard)" if cat == "Maybeboard" else "")
     elif op == "retirer":
         entrees.pop(i)
@@ -373,11 +379,7 @@ def modifier(deck, op, d):
         if "Maybeboard" in e["tags"]:
             e["tags"] = [t for t in e["tags"] if t != "Maybeboard"]
             entrees.pop(i)
-            cat = categorie(e)
-            pos = max((k for k, x in enumerate(entrees) if categorie(x) == cat), default=None)
-            if pos is None:
-                pos = max((k for k, x in enumerate(entrees) if categorie(x) != "Maybeboard"), default=len(entrees) - 1)
-            entrees.insert(pos + 1, e)
+            _placer(entrees, e)
             raison = f"{e['nom']} : Maybeboard → deck"
         else:
             e["tags"] = ["Maybeboard"] + [t for t in e["tags"] if t != "Commander"]
@@ -426,6 +428,20 @@ def modifier(deck, op, d):
                 x["tags"] = [t for t in x["tags"] if t in ("Commander", "Maybeboard") or t not in retrait]
                 x["tags"] += [t for t in ajout if t not in x["tags"]]
             raison = _quelques(noms_v) + " : " + ", ".join([f"+ {t}" for t in ajout] + [f"− {t}" for t in sorted(retrait)])
+        elif d.get("faire") in ("maybeboard", "deck"):     # au Maybeboard (le commandant reste), ou de retour dans le deck
+            vers_maybe = d["faire"] == "maybeboard"
+            bougees = [entrees[k] for k in sorted(visees)
+                       if (categorie(entrees[k]) not in ("Commander", "Maybeboard") if vers_maybe else categorie(entrees[k]) == "Maybeboard")]
+            if not bougees:
+                raise ValueError("aucune carte à déplacer")
+            for x in bougees:
+                if vers_maybe:
+                    x["tags"] = ["Maybeboard"] + x["tags"]
+                else:
+                    x["tags"] = [t for t in x["tags"] if t != "Maybeboard"]
+                    entrees.pop(next(k for k, y in enumerate(entrees) if y is x))
+                    _placer(entrees, x)
+            raison = _quelques([x["nom"] for x in bougees]) + (" : deck → Maybeboard" if vers_maybe else " : Maybeboard → deck")
         else:
             raise ValueError(f"opération inconnue : {d.get('faire')}")
     else:
