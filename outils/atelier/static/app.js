@@ -6853,7 +6853,8 @@ async function afficheHistorique() {
   const fil = $("#chat-fil");
   fil.innerHTML = "";
   chat.reponse = null;
-  if (!h.disponible) ajouteMessage("outil", "Claude Code est introuvable sur ce PC : installe-le (code.claude.com/docs/fr/setup), puis connecte-toi avec ton abonnement Claude.");
+  if (h.hors_ligne) ajouteMessage("outil", "Ton PC ne répond pas : allume-le ou lance « Atelier MTG ».");
+  else if (!h.disponible) ajouteMessage("outil", "Claude Code est introuvable sur ce PC : installe-le (code.claude.com/docs/fr/setup), puis connecte-toi avec ton abonnement Claude.");
   for (const m of h.messages) {
     if (m.role === "moi") ajouteMessage("moi", m.texte);
     else if (m.role === "compact") ajouteMessage("compact", `Discussion compactée · ${kTokens(m.avant)} → ${kTokens(m.apres)} tokens`);
@@ -7102,7 +7103,14 @@ function demarrerChat() {
   api("/api/discussion/en-cours").then((s) => { if (s.actives.length) suivreChat(); }).catch(() => {});   // une réponse tournait déjà
 }
 if (PC) demarrerChat();
-window.quandPc = () => { demarrerChat(); document.documentElement.classList.add("avec-pc"); if (TELEPHONE.pret) route(); bandeauModule(); };
+window.quandPc = () => {
+  const retour = chat.demarre;                    // le PC revient (veille…) : la discussion affichée sans lui se recharge
+  demarrerChat();
+  document.documentElement.classList.add("avec-pc");
+  if (TELEPHONE.pret) route();
+  bandeauModule();
+  if (retour && chat.charge) afficheHistorique().catch(() => {});
+};
 // sur le site, le module Claude de ce PC en retard d'une version (telephone.js › majModule) : la page du module, qui
 // l'installe (son bandeau « Mettre à jour », verifierVersion), s'ouvre dans un onglet
 function bandeauModule() {

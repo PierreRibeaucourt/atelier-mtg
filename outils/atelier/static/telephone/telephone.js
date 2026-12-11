@@ -301,6 +301,11 @@
 
   async function api(chemin, opts = {}) {
     const u = new URL(chemin, "http://atelier"), k = cleDe(u), p = u.pathname;
+    // le PC perdu (veille, réseau coupé au moment de se rebrancher) : on le recherche avant de répondre sans lui
+    if (!pc && ROUTES_PONT.test(p) && ORDI && lireLocal(MODULE_VU) === "1" && Date.now() - essaiPc > 15000) {
+      essaiPc = Date.now();
+      await chercherPc().catch(() => {});
+    }
     if (pc && (ROUTES_PONT.test(p) || (ROUTES_PONT_251.test(p) && pcAuMoins("2.5.1")))) return pontAppel(chemin, opts);
     if ((opts.method || "GET") !== "GET") return ecrire(u, opts.body || {});
     // l'onglet Combos, vue « le deck » : la page du deck, avec les combos MTGPics de la base partagée du serveur
@@ -313,7 +318,8 @@
     // ce qui n'a pas de sens ici : rien ne tourne en fond, pas de discussion avec Claude, pas de mise à jour à installer
     if (p === "/api/etat") return { maj: {} };
     if (p === "/api/corbeille") return corbeilleLocale();
-    if (p.startsWith("/api/discussion")) return { actif: false, actives: [], erreur: "", etapes: [], mode: "", outils: [], messages: [] };
+    if (p.startsWith("/api/discussion")) return { actif: false, actives: [], erreur: "", etapes: [], mode: "", outils: [], messages: [],
+      en_cours: { actif: false }, hors_ligne: ORDI && lireLocal(MODULE_VU) === "1" };
     // les cartes : sur Scryfall
     if (p === "/api/chercher") return chercher(u.searchParams.get("q") || "");
     if (p === "/api/carte") return carte(u);
@@ -1707,7 +1713,8 @@
   const pcAuMoins = (v) => { const n = (x) => String(x || "").split(".").map((k) => parseInt(k, 10) || 0), a = n(pc && pc.version), b = n(v);
     for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
     return true; };
-  let pc = null, claudeActif = false;
+  let pc = null, claudeActif = false, essaiPc = 0;
+  addEventListener("online", () => setTimeout(() => chercherPc().catch(() => {}), 2000));   // le réseau revient
   // le module Claude de ce PC, en retard sur la dernière version (version.py quand le site a été construit) : sa page
   // propose « Mettre à jour ». Seulement une fois qu'il a pu la voir : il regarde au lancement, puis toutes les 20 heures
   // (mise_a_jour.INTERVALLE) ; avant, sa page n'aurait pas encore le bouton. {version, adresse} ou null
