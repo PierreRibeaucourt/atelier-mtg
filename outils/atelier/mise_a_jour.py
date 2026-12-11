@@ -1,4 +1,5 @@
-"""Nouvelle version de l'Atelier : repérée une fois par jour, installée en un clic.
+"""Nouvelle version de l'Atelier : repérée une fois par jour, installée toute seule dès que rien ne tourne (depuis 2.6.5 ;
+le bouton « Mettre à jour » reste pour un échec ou une version plus ancienne).
 
 Une version publiée, c'est une étiquette git « vX.Y.Z » sur le dépôt de l'Atelier (remote origin), annotée avec ses
 nouveautés, et le même numéro dans version.py (outils/publier_version.py fait les deux). L'Atelier lit les étiquettes
@@ -133,17 +134,26 @@ def disponible():
     return None
 
 
-def surveiller():
-    """En fond tant que l'Atelier est ouvert : une lecture peu après chaque lancement, puis toutes les INTERVALLE secondes."""
+def surveiller(auto=None):
+    """En fond tant que l'Atelier est ouvert : une lecture peu après chaque lancement, puis toutes les INTERVALLE secondes.
+    auto(version) : installe une nouvelle version sans rien demander ; False quand l'Atelier est occupé (nouvel essai
+    10 min plus tard). Un échec n'est pas retenté avant la lecture suivante (le bouton « Mettre à jour » reste)."""
     time.sleep(5)
     force = True
     while True:
+        d = None
         try:
             verifier(force=force)
+            d = disponible()
+            if auto and d and lire().get("echec") != d["version"]:
+                auto(d["version"])
+        except Echec:
+            _ecrire(dict(lire(), echec=d["version"]))
         except Exception:
             pass
         force = False
-        time.sleep(3600)
+        d = disponible()
+        time.sleep(600 if auto and d and lire().get("echec") != d["version"] else 3600)
 
 
 class Echec(Exception):

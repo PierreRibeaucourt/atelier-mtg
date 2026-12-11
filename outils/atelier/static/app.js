@@ -6697,6 +6697,7 @@ if (PC) addEventListener("pagehide", () => navigator.sendBeacon("/api/presence/f
 async function suivreMaj() {
   try {
     const e = await api("/api/etat?page=" + ID_PAGE);
+    if (e.version && (suivreMaj.version ||= e.version) !== e.version) return location.reload();   // mis à jour tout seul
     const m = e.maj;
     $("#etat-maj").textContent = m.tache
       ? `Mise à jour ${m.tache}${m.total > 1 ? ` ${m.fait}/${m.total}` : ""}…`

@@ -1215,7 +1215,8 @@ def api_etat():
     if request.args.get("page"):
         page_ouverte(request.args["page"])
     gc = ic._charge()["gc"]
-    return jsonify(dict(maj=dict(ic.etat), gc_nb=len(gc.get("noms") or []), gc_maj=gc.get("maj")))
+    from version import __version__
+    return jsonify(dict(maj=dict(ic.etat), gc_nb=len(gc.get("noms") or []), gc_maj=gc.get("maj"), version=__version__))
 
 
 # ---------------------------------------------------------------- arrêt : bouton des Options, ou dernière page fermée
@@ -1383,6 +1384,29 @@ def api_mise_a_jour():
         return jsonify(erreur=str(e)), 409
     mise_a_jour.redemarrer(PORT, os.path.abspath(__file__), installeur)
     return jsonify(version=d["version"])
+
+
+def mise_a_jour_auto(version):
+    """Une nouvelle version repérée en fond (mise_a_jour.surveiller) : installée sans rien demander, quand ni Claude, ni
+    une simulation, ni une synchronisation avec le compte ne tournent ; False : occupé, nouvel essai plus tard."""
+    import compte
+    import mise_a_jour
+    if occupe() or not compte._verrou.acquire(blocking=False):
+        return False
+    try:
+        installeur = mise_a_jour.installer(version)          # l'installeur Windows : téléchargé, pas encore lancé
+        for _ in range(20):                                  # une réponse de Claude partie pendant le téléchargement
+            if not occupe():
+                break
+            time.sleep(30)
+        else:
+            compte._verrou.release()
+            return False
+    except BaseException:
+        compte._verrou.release()
+        raise
+    mise_a_jour.redemarrer(PORT, os.path.abspath(__file__), installeur)   # le verrou part avec cet Atelier
+    return True
 
 
 # ---------------------------------------------------------------- lancement
@@ -1588,7 +1612,7 @@ if __name__ == "__main__":
         import mise_a_jour
         import partage
         en_fond(partage.surveiller, app.test_client().get)     # pages partagées remises à jour quand un deck change
-        en_fond(mise_a_jour.surveiller)                        # nouvelle version de l'Atelier : lue une fois par jour
+        en_fond(mise_a_jour.surveiller, mise_a_jour_auto)      # nouvelle version : lue une fois par jour, installée seule
         enregistrer_lien()
     en_fond(surveiller_fermeture)                  # réglage « Arrêter l'Atelier » quand on ferme la page
     if "--sans-navigateur" not in sys.argv:
