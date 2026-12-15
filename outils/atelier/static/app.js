@@ -4751,21 +4751,22 @@ function pagesGlissees(cadre, onglets, depart = 0) {
 }
 
 // ------------------------------------------------------------------ onglet Bracket
-// Règles du 14 décembre 2026 (bracket.py, pages.js) : le plus grand nombre permis par bracket, de 1 à 5
+// Règles du 14 décembre 2026 (bracket.py, pages.js) : le plus grand nombre permis par bracket, de 1 à 5. L'onglet : un
+// tableau (une ligne par critère, une colonne par bracket, celle du deck en orange, en rouge ce que le deck dépasse), puis
+// les cartes et les combos comptées, les combos comme dans l'onglet Combos
 const NOMS_BRACKETS = ["Exhibition", "Battlecruiser", "Clash", "High-Power", "Unlimited"];
-const PARTIES_BRACKETS = ["~9 tours de mise en place", "~8 tours de mise en place", "~7 tours de mise en place", "~5 tours de mise en place", "sans limite"];
+const TOURS_BRACKETS = ["~9", "~8", "~7", "~5", "—"];               // tours de mise en place
 const MANA_RAPIDE = ["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault",
   "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"];
 const LIBRE = Infinity;
-const CRITERES_BRACKET = [   // [clé, libellé selon le nombre, limites des brackets 1 à 5]
-  ["gc", (n) => (n > 1 ? "Game Changers" : "Game Changer"), [0, 0, 3, 6, LIBRE]],
-  ["rapides", () => "mana rapide", [0, 0, 0, 3, LIBRE]],
-  ["combos", (n) => (n > 1 ? "combos à 2 cartes" : "combo à 2 cartes"), [0, 0, 0, LIBRE, LIBRE]],
-  ["tours", (n) => (n > 1 ? "tours supplémentaires" : "tour supplémentaire"), [1, 1, 1, LIBRE, LIBRE]],
-  ["mld", (n) => (n > 1 ? "destructions de terrains" : "destruction de terrains"), [0, 0, 0, 0, LIBRE]],
+const CRITERES_BRACKET = [   // [clé, libellé, limites des brackets 1 à 5]
+  ["gc", "Game Changers", [0, 0, 3, 6, LIBRE]],
+  ["rapides", "Mana rapide", [0, 0, 0, 3, LIBRE]],
+  ["combos", "Combos à 2 cartes", [0, 0, 0, LIBRE, LIBRE]],
+  ["tours", "Tours supplémentaires", [1, 1, 1, LIBRE, LIBRE]],
+  ["mld", "Destruction de terrains", [0, 0, 0, 0, LIBRE]],
 ];
-// la combo à montrer en arrivant sur l'onglet Combos (un lien de l'onglet Bracket) : ses cartes, triées, jointes par « | »
-let comboVisee = null;
+// une combo, la même dans les deux onglets : ses cartes, triées, jointes par « | »
 const cleCombo = (noms) => [...noms].sort().join("|");
 
 // prérequis, mana et étapes d'une combo de Commander Spellbook (en anglais, comme sur le site)
@@ -4776,57 +4777,63 @@ const detailsCombo = (c) => `
   <p class="petit" style="white-space:pre-wrap">${esc(c.description)}</p>
   ${c.lien ? `<a class="petit" href="${esc(c.lien)}" target="_blank" rel="noopener">Voir sur Commander Spellbook ↗</a>` : ""}`;
 
-// une petite échelle de 1 à 5 : en rouge les brackets que ce nombre dépasse, en orange celui du deck
-function echelleBracket(n, limites, estime) {
-  const non = [1, 2, 3, 4, 5].filter((k) => n > limites[k - 1]);
-  return `<span class="br-mini" role="img" aria-label="${non.length ? `Interdit en bracket ${non.join(", ")}` : "Permis partout"}">${[1, 2, 3, 4, 5].map((k) =>
-    `<span class="${k === estime ? "br-ici" : non.includes(k) ? "br-non" : ""}">${k}</span>`).join("")}</span>`;
+// les n premiers éléments, puis « Afficher les N autres » (déjà là, cachés) ; un seul de plus s'affiche directement
+function premiers(elements, n, cls) {
+  if (elements.length <= n + 1) return `<div class="${cls}">${elements.join("")}</div>`;
+  return `<div class="${cls}">${elements.slice(0, n).join("")}</div><div class="${cls}" hidden>${elements.slice(n).join("")}</div>
+    <button type="button" class="btn br-autres">Afficher les ${elements.length - n} autres</button>`;
 }
 
 async function ongletBracket(el, d, force = false) {
   el.innerHTML = `<p class="chargement">Analyse du bracket…</p>`;
-  const b = await api(`/api/decks/${enc(d.id)}/bracket${force ? "?force=1" : ""}`);
+  const [b, cb] = await Promise.all([api(`/api/decks/${enc(d.id)}/bracket${force ? "?force=1" : ""}`),
+    api(`/api/decks/${enc(d.id)}/combos${force ? "?force=1" : ""}`).catch(() => null)]);
   const sb = b.spellbook, e = b.estime;
-  const combos = sb ? sb.combos.filter((c) => c.cartes.length <= 2) : null;
-  const cartes = { gc: b.gc, rapides: b.gc.filter((n) => MANA_RAPIDE.includes(n)), tours: b.tours, mld: b.mld };
+  const deck = new Map((d.cartes || []).map((c) => [c.nom, c]));
+  // les combos à 2 cartes comptées : celles de l'onglet Combos (noms, classe, résumé en français), sinon ce qu'en dit le bracket
+  const completes = new Map(((cb && cb.combos) || []).filter((c) => c.source === "spellbook" && !(c.autres || []).length)
+    .map((c) => [cleCombo(c.fiches.map((f) => f.nom)), c]));
+  const combos = sb && sb.combos.filter((c) => c.cartes.length <= 2).map((c) => completes.get(cleCombo(c.cartes)) || {
+    source: "spellbook", resultats: c.produit, lien: c.lien, fiches: c.cartes.map((n) => {
+      const f = (deck.get(n) || {}).info || {};
+      return { nom: n, fr: f.fr, image: f.image, prix: f.prix, dans: true };
+    }),
+  }).sort((x, y) => (y.popularite || 0) - (x.popularite || 0));
+  const listes = { gc: b.gc, rapides: b.gc.filter((n) => MANA_RAPIDE.includes(n)), combos: combos || [], tours: b.tours, mld: b.mld };
   const chevron = ico("suivant");
-  const fr = new Map((d.cartes || []).map((c) => [c.nom, nomAffiche(c)])), nom = (n) => fr.get(n) || n;   // les noms comme ailleurs
-  const lienCombo = (c) => `<a class="br-combo" href="#/deck/${enc(d.id)}/combos" data-combo="${esc(cleCombo(c.cartes))}">
-    <span>${c.cartes.map((n) => esc(nom(n))).join(" + ")}<span class="muet">${esc(c.produit[0] || "")}</span></span>${chevron}</a>`;
-  const ligne = ([cle, libelle, limites]) => {
-    if (cle === "combos" && !combos) return `<div class="br-ligne br-vide"><span class="br-lib">Combos à 2 cartes : Commander Spellbook ne répond pas</span></div>`;
-    const liste = cle === "combos" ? combos : cartes[cle], n = liste.length;
-    const lib = `<span class="br-lib"><strong>${n}</strong> ${libelle(n)}</span>${echelleBracket(n, limites, e)}`;
-    if (!n) return `<div class="br-ligne br-vide">${lib}</div>`;
-    const ouverte = e > 1 && n > limites[e - 2];             // ce qui empêche le deck de descendre d'un bracket
-    const contenu = cle === "combos" ? combos.map(lienCombo).join("")
-      : `<div class="br-puces">${liste.map((x) => `<span>${nc(x, nom(x))}</span>`).join("")}</div>`;
-    return `<details class="br-ligne"${ouverte ? " open" : ""}><summary>${chevron}${lib}</summary><div class="br-contenu">${contenu}</div></details>`;
+  const ici = (k) => (k + 1 === e ? "br-ici" : "");
+  const lignes = CRITERES_BRACKET.map(([cle, libelle, limites]) => {
+    const n = cle === "combos" && !combos ? null : listes[cle].length;        // Spellbook ne répond pas : on ne sait pas
+    return `<tr><th>${libelle}</th><td class="br-deck${n ? "" : " muet"}">${n ?? "?"}</td>${limites.map((x, k) =>
+      `<td class="${n > x ? "br-non" : ici(k)}">${x === LIBRE ? "libre" : x}</td>`).join("")}</tr>`;
+  });
+  // les cartes comptées, ce qui empêche le deck de descendre d'un bracket d'abord
+  const bloque = ([cle, , limites]) => (e > 1 && listes[cle].length > limites[e - 2] ? 1 : 0);
+  const image = (n) => {
+    const c = deck.get(n);
+    return `<button type="button" class="br-carte" data-nom="${esc(n)}" aria-label="${esc(c ? nomAffiche(c) : n)}">${imageCarte((c && c.info) || { nom: n }, "", "", 120)}</button>`;
   };
+  const sections = CRITERES_BRACKET.filter(([cle]) => listes[cle].length).sort((x, y) => bloque(y) - bloque(x)).map(([cle, libelle]) =>
+    `<h3 class="br-sous">${libelle}</h3>${cle === "combos" ? premiers(combos.map((c) => ligneCombo(c)), 3, "combos") : premiers(listes[cle].map(image), 6, "br-cartes")}`);
   const dansDeck = new Set(b.gc);
-  const limite = (x) => (x === LIBRE ? "libre" : x);
-  const col = (k) => (k + 1 === e ? ` class="br-col"` : "");     // la colonne du bracket du deck
   el.innerHTML = `<div class="br">
     <div class="br-titre"><span class="gros-chiffre">${e ? `Bracket ${e}` : "Deck illégal"}</span>${e ? `<span class="muet">${NOMS_BRACKETS[e - 1]}</span>` : ""}</div>
     ${e ? "" : `<p class="erreur">${b.raisons.map(esc).join(" · ")}</p>`}
-    <div class="br-echelle" role="img" aria-label="${e ? `Bracket ${e} sur 5` : "Hors brackets"}">${NOMS_BRACKETS.map((nom, k) =>
-      `<span class="${k + 1 === e ? "br-ici" : ""}">${k + 1}<span class="br-nom">${nom}</span></span>`).join("")}</div>
-    ${e ? `<div class="petit muet br-partie">${PARTIES_BRACKETS[e - 1]}</div>` : ""}
-    <div class="br-lignes">${CRITERES_BRACKET.map(ligne).join("")}</div>
+    <div class="br-cadre"><table class="br-table">
+      <colgroup><col class="br-c-lib"><col class="br-c-deck"><col><col><col><col><col></colgroup>
+      <thead><tr><th></th><th class="br-deck">Deck</th>${NOMS_BRACKETS.map((nom, k) => `<th class="${ici(k)}">${k + 1}<span class="br-nom">${nom}</span></th>`).join("")}</tr></thead>
+      <tbody><tr class="br-muet"><th>Tours de mise en place</th><td class="br-deck"></td>${TOURS_BRACKETS.map((x, k) => `<td class="${ici(k)}">${x}</td>`).join("")}</tr>${lignes.join("")}</tbody>
+    </table></div>
+    ${sections.join("")}
     <div class="br-sb"><span class="muet">${sb ? `Commander Spellbook : ${sb.bracket ? `bracket ${sb.bracket}` : esc(sb.libelle)}` : "Commander Spellbook ne répond pas"}</span>
       <button class="btn btn-petit ecrit" id="btn-recalc">Recalculer</button></div>
-    <details class="br-plus"><summary>${chevron}Règles des brackets</summary>
-      <table class="tableau petit br-regles">
-        <thead><tr><th></th>${NOMS_BRACKETS.map((nom, k) => `<th${col(k)}>${k + 1}<span class="br-nom">${nom}</span></th>`).join("")}</tr></thead>
-        <tbody><tr><th>Tours de mise en place</th>${["~9", "~8", "~7", "~5", "—"].map((x, k) => `<td${col(k)}>${x}</td>`).join("")}</tr>${CRITERES_BRACKET.map(([, libelle, limites]) => `<tr><th>${esc(libelle(2).replace(/^./, (x) => x.toUpperCase()))}</th>${limites.map((x, k) => `<td${col(k)}>${limite(x)}</td>`).join("")}</tr>`).join("")}</tbody>
-      </table>
-      <p class="petit muet">Mana rapide : ${MANA_RAPIDE.map((n) => nc(n)).join(", ")}. Sol Ring est permis partout.</p>
-    </details>
     <details class="br-plus"><summary>${chevron}Liste des Game Changers (${b.gc_liste.length})</summary>
       <p>${b.gc_liste.map((n) => `<span class="badge ${dansDeck.has(n) ? "badge-gc" : ""}">${esc(n)}</span>`).join(" ")}</p>
+      <p class="petit muet">Mana rapide : ${MANA_RAPIDE.map((n) => nc(n)).join(", ")}. Sol Ring est permis partout.</p>
     </details></div>`;
   $("#btn-recalc").onclick = () => ongletBracket(el, d, true);
-  $$(".br-combo", el).forEach((a) => (a.onclick = () => { comboVisee = a.dataset.combo; }));
+  $$(".br-autres", el).forEach((x) => (x.onclick = () => { x.previousElementSibling.hidden = false; x.remove(); }));
+  $$(".br-carte, .br .cc[data-nom]", el).forEach((x) => (x.onclick = () => { cacherApercu(); ouvrirCarte(deck.get(x.dataset.nom)); }));
 }
 
 // ------------------------------------------------------------------ onglet Combos : le deck, ou une carte
@@ -4862,7 +4869,7 @@ function ligneCombo(c, carte = null) {
   return `<article class="combo" data-combo="${esc(cleCombo(c.fiches.map((f) => f.nom)))}">
     <div class="combo-images" aria-hidden="true">${images.map((f) => `<img src="${esc(f.image)}" alt="" loading="lazy">`).join("")}</div>
     <div class="combo-corps">
-    <div class="combo-haut"><span class="classe classe-${esc(c.classe)}">${esc(c.classe_lib)}</span>
+    <div class="combo-haut">${c.classe_lib ? `<span class="classe classe-${esc(c.classe)}">${esc(c.classe_lib)}</span>` : ""}
       <span class="combo-source">${SOURCES[c.source]}${info ? ` · ${info}` : ""}</span></div>
     <div class="combo-cartes">${fiches.map(nomCombo).join(`<span class="plus">+</span>`)}${(c.autres || []).map((t) =>
       `<span class="plus">+</span><span class="cc-autre" title="N'importe quelle carte de ce genre">${esc(t)}</span>`).join("")}</div>
@@ -4897,11 +4904,6 @@ async function vueCombosDeck(zone, d, r = null) {
       <div id="cb-mtgpics" class="petit ligne-outil"></div>
       <div id="cb-claude" class="petit ligne-outil"></div>
     </div>`;
-  if (comboVisee) {                                   // arrivé d'un lien de l'onglet Bracket : la combo, en vue
-    const v = comboVisee, art = $$(".combo[data-combo]", zone).find((x) => x.dataset.combo === v);
-    comboVisee = null;
-    if (art) { art.classList.add("combo-vise"); requestAnimationFrame(() => art.scrollIntoView({ block: "center" })); }
-  }
   rendreMtgpics($("#cb-mtgpics", zone), d, r.mtgpics, (x) => vueCombosDeck(zone, d, x));
   rendreClaude($("#cb-claude", zone), d, r.synergies, () => vueCombosDeck(zone, d));
 }

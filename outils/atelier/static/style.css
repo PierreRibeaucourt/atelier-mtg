@@ -1701,45 +1701,36 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 .cmp-communes { margin: .7rem 0; }
 .ligne.cmp-carte { grid-template-columns: minmax(0, 1fr) auto auto; }
 
-/* ------------------------------------------------------------------ onglet Bracket : l'échelle de 1 à 5 et une ligne par critère */
+/* ------------------------------------------------------------------ onglet Bracket : le tableau des règles avec le deck, puis ses cartes */
 .br { max-width: 40rem; }
 .br-titre { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem .65rem; }
 .br-titre .muet { font-size: 1.1rem; }
-.br-echelle { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: .9rem; }
-.br-echelle > span { border-radius: 8px; background: var(--surface-2); color: var(--texte-2); font-weight: 700; text-align: center; padding: .45rem 0; line-height: 1.25; }
-.br-nom { display: none; font-size: .72rem; font-weight: 600; }
-@media (min-width: 700px) { .br-echelle .br-nom { display: block; } .br-regles .br-nom { display: block; font-weight: 400; } }
-.br-partie { margin-top: .3rem; }
-.br-lignes { margin-top: 1rem; background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); overflow: hidden; }
-.br-ligne + .br-ligne { border-top: 1px solid var(--bord); }
-.br-ligne > summary, .br-vide { display: flex; align-items: center; gap: .5rem; min-height: 52px; padding: 0 .75rem; margin: 0; color: var(--texte); }
-.br-ligne > summary { list-style: none; }
-.br-ligne > summary::-webkit-details-marker { display: none; }
-.br-ligne > summary .ico { flex: none; width: 14px; height: 14px; color: var(--texte-2); transition: transform .15s; }
-.br-ligne[open] > summary .ico { transform: rotate(90deg); }
-.br-vide { min-height: 48px; padding-left: calc(.75rem + 14px + .5rem); color: var(--texte-2); font-size: .93rem; }
-.br-lib { flex: 1; min-width: 0; }
-.br-mini { flex: none; display: grid; grid-template-columns: repeat(5, 18px); gap: 2px; font-size: .7rem; font-weight: 700; line-height: 18px; text-align: center; }
-.br-mini > span { border-radius: 4px; background: var(--surface-2); color: var(--texte-2); }
-.br-mini > .br-non { background: var(--alerte-doux); color: var(--alerte); }
-.br-echelle > .br-ici, .br-mini > .br-ici { background: var(--accent); color: var(--accent-texte); }
-.br-contenu { padding: 0 .75rem .6rem calc(.75rem + 14px + .5rem); }
-.br-combo { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 44px; padding: .2rem 0; color: inherit; text-decoration: none; }
-.br-combo + .br-combo { border-top: 1px solid var(--bord); }
-.br-combo .muet { display: block; font-size: .85rem; }
-.br-combo .ico { flex: none; width: 14px; height: 14px; color: var(--texte-2); }
-.br-puces { display: flex; flex-wrap: wrap; gap: 6px; padding-top: .15rem; }
-.br-puces > span { padding: .2rem .6rem; border-radius: 6px; background: var(--surface-2); font-size: .85rem; }
-.br-sb { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; }
+.br-cadre { margin-top: 1rem; background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); overflow: hidden; }
+.br-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .85rem; line-height: 1.3; text-align: center; }
+.br-c-lib { width: 6.9rem; }
+.br-c-deck { width: 2.6rem; }
+.br-table th, .br-table td { padding: .55rem 0; border-top: 1px solid var(--bord); }
+.br-table thead th { border-top: 0; padding: .6rem 0; color: var(--texte-2); font-size: .9rem; font-weight: 700; }
+.br-table tbody th { padding: .55rem .25rem .55rem .65rem; text-align: left; font-weight: 500; color: var(--texte); }
+.br-table .br-deck { border-right: 1px solid var(--bord); font-size: .9rem; font-weight: 700; color: var(--texte); }
+.br-table thead .br-deck { font-size: .75rem; font-weight: 600; }
+.br-table .br-deck.muet { font-weight: 400; color: var(--texte-2); }
+.br-table .br-muet th, .br-table .br-muet td { color: var(--texte-2); }
+.br-table .br-non { background: var(--alerte-doux); color: var(--alerte); font-weight: 700; }
+.br-table .br-ici { background: var(--accent-doux); color: var(--texte); font-weight: 700; }
+.br-table thead .br-ici { background: var(--accent); color: var(--accent-texte); }
+.br-nom { display: none; font-size: .7rem; font-weight: 600; }
+@media (min-width: 700px) { .br-nom { display: block; } .br-c-lib { width: 11rem; } }
+.br-sous { margin: 1.25rem 0 .5rem; font-size: .85rem; font-weight: 600; color: var(--texte-2); }
+.br-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.br-cartes + .br-cartes { margin-top: 8px; }
+.br-carte { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.br-carte img, .br-carte .sans-image { display: block; width: 100%; aspect-ratio: 488 / 680; border-radius: 4.8% / 3.5%; background: var(--surface-2); }
+.br-autres { display: block; width: 100%; min-height: 44px; margin-top: .6rem; font-weight: 600; }
+.br-sb { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1.25rem; }
 .br-sb .btn { min-height: 44px; }
 .br-plus { border-top: 1px solid var(--bord); margin-top: .75rem; }
-.br-plus > summary { min-height: 44px; display: flex; align-items: center; margin: 0; }
-.br-plus > summary { list-style: none; gap: .5rem; }
+.br-plus > summary { min-height: 44px; display: flex; align-items: center; gap: .5rem; margin: 0; list-style: none; }
 .br-plus > summary::-webkit-details-marker { display: none; }
 .br-plus > summary .ico { flex: none; width: 14px; height: 14px; transition: transform .15s; }
 .br-plus[open] > summary .ico { transform: rotate(90deg); }
-.br-regles th, .br-regles td { padding: .45rem .3rem; text-align: center; vertical-align: middle; }
-.br-regles tbody th { text-align: left; font-weight: 500; color: var(--texte); background: none; }
-.br-regles td.br-col { background: var(--accent-doux); color: var(--texte); font-weight: 650; }
-.br-regles thead .br-col { background: var(--accent); color: var(--accent-texte); }
-.combo.combo-vise { outline: 2px solid var(--accent); outline-offset: 3px; }
