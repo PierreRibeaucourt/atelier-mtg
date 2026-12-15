@@ -4805,7 +4805,7 @@ async function ongletBracket(el, d, force = false) {
   const lignes = CRITERES_BRACKET.map(([cle, libelle, limites]) => {
     const n = cle === "combos" && !combos ? null : listes[cle].length;        // Spellbook ne répond pas : on ne sait pas
     return `<tr><th>${libelle}</th><td class="br-deck${n ? "" : " muet"}">${n ?? "?"}</td>${limites.map((x, k) =>
-      `<td class="${n > x ? "br-non" : ici(k)}">${x === LIBRE ? "libre" : x}</td>`).join("")}</tr>`;
+      `<td class="${ici(k)}">${x === LIBRE ? "libre" : x}</td>`).join("")}</tr>`;
   });
   // les cartes comptées, ce qui empêche le deck de descendre d'un bracket d'abord
   const bloque = ([cle, , limites]) => (e > 1 && listes[cle].length > limites[e - 2] ? 1 : 0);
@@ -4828,7 +4828,7 @@ async function ongletBracket(el, d, force = false) {
     <div class="br-sb"><span class="muet">${sb ? `Commander Spellbook : ${sb.bracket ? `bracket ${sb.bracket}` : esc(sb.libelle)}` : "Commander Spellbook ne répond pas"}</span>
       <button class="btn btn-petit ecrit" id="btn-recalc">Recalculer</button></div>
     <details class="br-plus"><summary>${chevron}Liste des Game Changers (${b.gc_liste.length})</summary>
-      <p>${b.gc_liste.map((n) => `<span class="badge ${dansDeck.has(n) ? "badge-gc" : ""}">${esc(n)}</span>`).join(" ")}</p>
+      <p>${b.gc_liste.map((n) => `<span class="badge nc ${dansDeck.has(n) ? "badge-gc" : ""}" data-apercu="${esc(n)}">${esc(n)}</span>`).join(" ")}</p>
       <p class="petit muet">Mana rapide : ${MANA_RAPIDE.map((n) => nc(n)).join(", ")}. Sol Ring est permis partout.</p>
     </details></div>`;
   $("#btn-recalc").onclick = () => ongletBracket(el, d, true);

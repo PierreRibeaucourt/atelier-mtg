@@ -1716,7 +1716,6 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 .br-table thead .br-deck { font-size: .75rem; font-weight: 600; }
 .br-table .br-deck.muet { font-weight: 400; color: var(--texte-2); }
 .br-table .br-muet th, .br-table .br-muet td { color: var(--texte-2); }
-.br-table .br-non { background: var(--alerte-doux); color: var(--alerte); font-weight: 700; }
 .br-table .br-ici { background: var(--accent-doux); color: var(--texte); font-weight: 700; }
 .br-table thead .br-ici { background: var(--accent); color: var(--accent-texte); }
 .br-nom { display: none; font-size: .7rem; font-weight: 600; }
