@@ -27,6 +27,7 @@
   function marquerCompte() {
     const h = document.documentElement;
     h.classList.toggle("connecte", !!compte);
+    h.classList.toggle("redacteur", !!(compte && compte.redacteur));       // les articles du site (BO : articles.js)
     if (compte && compte.pseudo) h.style.setProperty("--initiale", JSON.stringify(compte.pseudo[0].toUpperCase()));
     else h.style.removeProperty("--initiale");
   }
@@ -2321,7 +2322,7 @@
   const demanderCode = (email) => serveur("/connexion/code", "POST", { email });
   async function seConnecter(email, code, progres = null, demanderPseudo = null) {
     const r = await serveur("/connexion/verifier", "POST", { email, code, appareil: nomAppareil() });
-    compte = { email: r.email, jeton: r.jeton, pseudo: r.pseudo || null };
+    compte = { email: r.email, jeton: r.jeton, pseudo: r.pseudo || null, redacteur: !!r.redacteur };
     if (!compte.pseudo && demanderPseudo) await demanderPseudo();
     if (progres) progres(0, 0);
     const avant = (await BD.lire(ETAT).catch(() => null)) || {};
@@ -2897,6 +2898,11 @@
 
   async function demarrer() {
     if (!local) return window.route && route();         // pas connecté : l'écran de connexion
+    if (compte.redacteur === undefined) serveur("/compte").then((c) => {      // connecté avant les articles : rédacteur ?
+      compte.redacteur = !!c.redacteur;
+      if (lireCompte()) ecrireLocal(COMPTE, JSON.stringify(compte));
+      marquerCompte();
+    }).catch(() => {});
     if (!compte.pseudo) {                               // compte d'avant le pseudo à l'inscription (hors ligne : plus tard)
       const c = await serveur("/compte").catch(() => null);
       if (c && c.pseudo) {
@@ -3069,6 +3075,9 @@
     preparerJeu,
     appairerModule, chercherPc: () => chercherPc().catch(() => {}), moduleVu: () => lireLocal(MODULE_VU) === "1", majModule, installerModule,   // le module Claude
     ordi: ORDI,                                                       // (app.js › vueModule, surPC)
+    // le BO des articles du site (articles.js) : le serveur des comptes, le code du BO, rédacteur ou non
+    serveur, articlesJs: new URL("__ARTICLES__", ICI).href, redacteur: () => !!(compte && compte.redacteur),
+    basePrete: () => etatBase.prete,                                  // sans elle, l'aperçu d'une carte vient de Scryfall
   };
 
   demarrer();

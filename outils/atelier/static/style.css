@@ -1802,3 +1802,86 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-tous { text-align: right; margin: 0 !important; }
 .a-propos .art-tous a { color: var(--accent); }
 @media (max-width: 560px) { .art h1 { font-size: 1.65rem; } .art-corps { font-size: 1rem; } .art-corps h2 { font-size: 1.28rem; } }
+
+/* ------------------------------------------------------------------ le BO des articles (static/telephone/articles.js) */
+.bo { max-width: 1240px; margin: 0 auto; }
+.bo-tete { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.bo-tete h1 { margin: 0 auto 0 0; font-size: 1.5rem; }
+.bo-liste { list-style: none; margin: 0; padding: 0; border: 1px solid var(--bord); border-radius: var(--rayon); background: var(--surface); }
+.bo-liste li + li { border-top: 1px solid var(--bord); }
+.bo-liste a { display: flex; flex-direction: column; gap: .25rem; padding: .75rem .9rem; color: inherit; text-decoration: none; min-height: 44px; }
+.bo-liste a:hover { background: var(--surface-2); }
+.bo-liste-titre { font-weight: 600; }
+.bo-liste-info { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; font-size: .82rem; color: var(--texte-2); }
+.bo-etat { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .2rem .45rem; border-radius: 4px;
+  background: var(--surface-2); color: var(--texte-2); white-space: nowrap; }
+.bo-etat.publie { background: var(--bon-doux); color: var(--bon); }
+.bo-etat.sale { background: var(--juste-doux); color: var(--juste); }
+.bo-barre { position: sticky; top: var(--haut-barre, 0); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem;
+  margin: -1.25rem -1rem 0; padding: .6rem 1rem; background: var(--fond); border-bottom: 1px solid var(--bord); }
+.bo-barre .fil { margin: 0; min-width: 0; flex: 1 1 12rem; }
+.bo-barre .fil [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-actions { display: flex; gap: .4rem; margin-left: auto; }
+.bo-actions .btn { min-height: 40px; }
+.bo-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-top: .9rem; }
+@media (min-width: 1000px) { .bo-grille { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+  .bo-reglages { position: sticky; top: calc(var(--haut-barre, 0px) + var(--haut-bo, 3.6rem) + .9rem); } }
+/* sous la barre du BO (sa hauteur : --haut-bo, mesurée par articles.js), la barre d'outils reste visible */
+.bo-outils { position: sticky; top: calc(var(--haut-barre, 0px) + var(--haut-bo, 3.6rem)); z-index: 14; display: flex; align-items: center; gap: .15rem;
+  overflow-x: auto; scrollbar-width: none; padding: .3rem; background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); }
+.bo-outils::-webkit-scrollbar { display: none; }
+.bo-outils button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-width: 40px; height: 40px;
+  padding: 0 .55rem; border: 0; border-radius: 7px; background: none; color: var(--texte); font: inherit; cursor: pointer; }
+.bo-outils button:hover { background: var(--surface-2); }
+.bo-outils button.actif { background: var(--accent-doux); color: var(--accent); }
+.bo-outils .bo-txt { font-weight: 700; font-size: .9rem; }
+.bo-outils .ico { width: 1.2em; height: 1.2em; }
+.bo-sep { flex: none; width: 1px; height: 22px; margin: 0 .2rem; background: var(--bord); }
+.bo-outils-tableau { top: calc(var(--haut-barre, 0px) + var(--haut-bo, 3.6rem) + var(--haut-outils, 3.2rem)); margin-top: .4rem; }
+.bo-outils-tableau[hidden] { display: none; }
+.bo-outils-tableau button { font-size: .85rem; }
+.bo-page { max-width: 760px; padding: 1.4rem 0 3rem; }
+.bo-titre { display: block; width: 100%; resize: none; overflow: hidden; border: 0; padding: 0; margin: 0 0 1rem; background: none; color: var(--texte);
+  font: 800 2.1rem/1.18 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: -.015em; }
+.bo-titre:focus { outline: none; }
+.bo-titre::placeholder { color: var(--texte-2); opacity: .6; }
+.bo-corps { position: relative; min-height: 45vh; outline: none; caret-color: var(--accent); }
+.bo-corps:has(> p:only-child > br:only-child)::before { content: attr(data-placeholder); position: absolute; top: 0; left: 0;
+  color: var(--texte-2); opacity: .6; pointer-events: none; }
+.bo-corps img { cursor: pointer; }
+.bo-corps figcaption:has(> br:only-child)::before { content: "Légende"; color: var(--texte-2); opacity: .55; }
+.bo-corps figcaption:has(> br:only-child) { position: relative; }
+.bo-corps figcaption:has(> br:only-child)::before { position: absolute; left: 0; right: 0; }
+.bo-corps .nc { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; }
+.bo-reglages { display: flex; flex-direction: column; gap: 1rem; padding: 1rem; background: var(--surface); border: 1px solid var(--bord);
+  border-radius: var(--rayon); }
+.bo-champ { display: flex; flex-direction: column; gap: .35rem; }
+.bo-champ > span:first-child { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; font-weight: 600; }
+.bo-champ small { font-weight: 400; }
+.bo-champ small.cher { color: var(--alerte); }
+.bo-champ textarea { resize: vertical; font: inherit; }
+.bo-adresse { display: flex; align-items: center; border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); overflow: hidden; }
+.bo-adresse > span { padding-left: .7rem; color: var(--texte-2); font-size: .85rem; white-space: nowrap; }
+.bo-adresse .champ { border: 0; padding-left: .1rem; min-width: 0; }
+.bo-adresse .champ:disabled { color: var(--texte-2); }
+.bo-une img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 1px solid var(--bord); margin-bottom: .5rem; }
+.bo-une-actions { display: flex; gap: .4rem; }
+.bo-mode { margin: 0 0 .6rem; }
+.bo-mode button { min-height: 36px; }
+.bo-cartes { list-style: none; margin: .6rem 0 0; padding: 0; max-height: min(55vh, 420px); overflow-y: auto; }
+.bo-cartes li.muet { padding: .6rem .2rem; }
+.bo-cartes button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 48px; padding: .35rem .4rem; border: 0; border-radius: 8px;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bo-cartes button:hover, .bo-cartes button:focus-visible { background: var(--surface-2); }
+.bo-cartes img { width: 34px; border-radius: 3px; flex: none; }
+.bo-cartes span { display: flex; flex-direction: column; min-width: 0; }
+.bo-cartes small { font-size: .8rem; }
+@media (max-width: 560px) {
+  .bo-titre { font-size: 1.65rem; }
+  .bo-barre .fil { display: none; }
+  .bo-barre { gap: .5rem; }
+  .bo-outils:not(.bo-outils-tableau) { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+}
+.telephone .bo-tete h1 { display: none; }                                   /* le titre est déjà dans la barre de l'appli */
+/* l'appli au téléphone : sa barre du haut porte déjà le titre et le retour */
+.telephone .bo-barre { top: var(--haut-barre, 0px); }

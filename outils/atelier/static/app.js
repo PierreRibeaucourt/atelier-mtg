@@ -322,7 +322,7 @@ const DEUX_CHOIX = (petit = "") => `<span class="deux-choix"><a class="btn btn-a
 // route écrite dans l'adresse (lien « #/… », location.hash = …) est traduite (hashchange, plus bas).
 const SITE_APPLI = !!TELEPHONE && !PARTAGE && !window.ATELIER_VOIR;
 const CHEMIN_APPLI = SITE_APPLI ? new URL(".", document.currentScript.src).pathname : "";
-const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module"]);
+const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module", "articles"]);
 const pseudoLocal = () => { try { return (JSON.parse(localStorage.getItem("atelier-compte") || "null") || {}).pseudo || ""; } catch (_) { return ""; } };
 function adresseDeRoute(h) {
   const p = pseudoLocal(), r = String(h || "").replace(/^#\/?/, "");
@@ -371,6 +371,7 @@ function menuCompte() {
     try { c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); } catch (_) { /* stockage refusé */ }
     const ici = !!window.TELEPHONE && !PARTAGE, aller = (h) => () => { if (ici) location.hash = h; else location.href = MES_DECKS_URL + h; };
     ouvrirMenu(b, [(c && (c.pseudo || c.email)) || "", ["Mes decks", aller("#/"), "", "cartes"], ["Mon compte", aller("#/compte"), "", "compte"],
+      ...(c && c.redacteur ? [["Articles", aller("#/articles"), "", "journal"]] : []),      // le BO des articles du site
       null, ["Se déconnecter", aller("#/deconnexion"), "", "sortir"]].filter((x) => x !== ""));
   });
 }
@@ -496,6 +497,7 @@ function barreAppli(parts, qs) {
     if (rd) retour = `#/deck/${enc(rd)}`;
   } else if (parts[0] === "options") titre = "Options";
   else if (parts[0] === "compte") { titre = "Mon compte"; retour = "#/"; }
+  else if (parts[0] === "articles") { titre = "Articles"; retour = parts[1] ? "#/articles" : "#/"; }
   else if (parts[0] === "collection") { titre = "Collection"; etat.menuEcran = () => (col.menu ? col.menu() : []); }
   else if (parts[0]) retour = "#/";
   else etat.menuEcran = () => [["Importer des decks…", modaleImportDecks, "", "dossier"], ...(claudeMasque() ? [] : [["Demander à Claude", () => (TELEPHONE && TELEPHONE.pc ? ouvrirChat() : surPC("claude")), "", "discussion"]])];
@@ -714,6 +716,7 @@ const LETTRE = /[\p{L}\p{N}]/u;
 const SANS_CITE = "script, style, textarea, input, select, option, code, pre, svg, h1, h2, summary, .fil, .nc, [data-apercu], [data-image], "
   + "[data-survol], [data-survol-r], .fs-texte, .texte, .fc-tete, .fiche, .moteur, #apercu, #bulle, #fiche-survol, #toast, #menu, [contenteditable], "
   + ".px-carte, "                                    // les proxies s'impriment : pas de liens soulignés
+  + ".bo-cartes, "                                   // la fenêtre « Carte » du BO des articles : déjà des cartes
   + ".ou-est, .col-ou, .col-ou-v, .ou-hint";       // des classeurs et des decks (« Boue contre l'humanité » est aussi une carte)
 
 function apercuCite(el) {
@@ -1009,8 +1012,8 @@ function majTitre() {
   } else if (parts[0] === "recherche") {
     const p = new URLSearchParams(qs || "");
     t = ["Recherche avancée", p.get("nom") && `« ${p.get("nom")} »`, (p.get("deck") || "").replace(/^Deck /, "")].filter(Boolean).join(" · ");
-  } else if (parts[0] === "options" || parts[0] === "collection") {
-    t = parts[0] === "options" ? "Options" : "Collection";
+  } else if (parts[0] === "options" || parts[0] === "collection" || parts[0] === "articles") {
+    t = { options: "Options", collection: "Collection", articles: "Articles" }[parts[0]];
   } else if (parts[0] === "proxies") {
     t = "Proxies · " + (new URLSearchParams(qs || "").get("deck") || "").replace(/^Deck /, "");
   }
@@ -1052,7 +1055,7 @@ async function route() {
   $("#lien-recherche").classList.toggle("actif", parts[0] === "recherche" && !new URLSearchParams(qs || "").get("deck"));   // pour un deck : son bandeau
   $("#lien-options").classList.toggle("actif", parts[0] === "options");
   $("#lien-classeur").classList.toggle("actif", parts[0] === "collection");
-  vue.classList.toggle("vue-large", ["recherche", "options", "collection", "proxies"].includes(parts[0]));
+  vue.classList.toggle("vue-large", ["recherche", "options", "collection", "proxies", "articles"].includes(parts[0]));
   vue.classList.remove("vue-pleine");                       // la page « C'est quoi » la remet : son en-tête prend toute la largeur
   document.body.classList.toggle("impression", parts[0] === "proxies");   // à l'impression, rien d'autre que les feuilles
   try {
@@ -1069,6 +1072,7 @@ async function route() {
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "compte") vueCompte();
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "deconnexion") await deconnexionDemandee();
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "module") await vueModule(parts[1], parts[2]);
+    else if (window.TELEPHONE && !PARTAGE && parts[0] === "articles") await vueArticles(parts[1]);
     else if (!PARTAGE && parts[0] === "options") await vueOptions();
     else if (!PARTAGE && parts[0] === "collection") await vueCollection(new URLSearchParams(qs || ""));
     else if (!PARTAGE && parts[0] === "proxies") await vueProxies(new URLSearchParams(qs || ""));
@@ -2221,6 +2225,15 @@ function modaleCompte(contexte, fin = () => {}) {
     const c = await api("/api/compte").catch(() => ({}));
     if (c.connecte) agir(); else connexionCompte(zone, agir);
   }, { focus: false, fermer: () => { fermerModale(); fin(); } });
+}
+
+// le BO des articles du site, pour un compte rédacteur : son code (telephone/articles.js) ne se charge qu'ici
+async function vueArticles(id) {
+  if (!window.BO_ARTICLES) {
+    await new Promise((ok, ko) => document.head.append(Object.assign(document.createElement("script"), {
+      src: TELEPHONE.articlesJs, onload: ok, onerror: (e) => { e.target.remove(); ko(new Error("Pas de réseau : réessaie dans un moment.")); } })));
+  }
+  await window.BO_ARTICLES.vue(vue, id);
 }
 
 // #/module/<port>/<secret> : l'Atelier d'un PC pas encore connecté ouvre cette adresse (compte.lien_module) ; connecté

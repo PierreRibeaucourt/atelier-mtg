@@ -56,7 +56,7 @@ def construire(dossier, base="base/"):
     os.makedirs(dossier)
     for f in ("app.js", "style.css"):
         shutil.copyfile(os.path.join(STATIQUE, f), os.path.join(dossier, f))
-    for f in ("moteur.js", "pages.js", "cartes.js", "demenagement.html"):
+    for f in ("moteur.js", "pages.js", "cartes.js", "demenagement.html", "articles.js"):
         shutil.copyfile(os.path.join(STATIQUE, "telephone", f), os.path.join(dossier, f))
     # partager un deck sans PC (partage.js) : la version de l'Atelier, et les modèles de la page publiée (partage.py)
     sys.path.insert(0, ICI)
@@ -97,10 +97,11 @@ def construire(dossier, base="base/"):
     with open(os.path.join(STATIQUE, "telephone", "telephone.js"), encoding="utf-8") as f:      # le Worker de la base de cartes
         tel = (f.read().replace("__CARTES__", "cartes.js?v=" + _empreinte(os.path.join(dossier, "cartes.js")))
                .replace("__SIMU__", "simulateur.js?v=" + _empreinte(os.path.join(dossier, "simulateur.js")))
+               .replace("__ARTICLES__", "articles.js?v=" + _empreinte(os.path.join(dossier, "articles.js")))
                .replace("__SIMU_FICHIERS__", json.dumps(simu)).replace("__SIMU_OPTIONS__", json.dumps(options, ensure_ascii=False))
                .replace("__BASE_CARTES__", base)
                .replace("__VERSION_MODULE__", __version__).replace("__MODULE_PUBLIEE__", PUBLIEE))   # majModule
-        if "__SIMU" in tel or "__BASE_CARTES__" in tel or "_MODULE_" in tel:
+        if "__SIMU" in tel or "__BASE_CARTES__" in tel or "_MODULE_" in tel or "__ARTICLES__" in tel:
             raise SystemExit("telephone.js : une marque n'a pas été remplacée")
     with open(os.path.join(dossier, "telephone.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write(tel)
@@ -128,6 +129,7 @@ def construire(dossier, base="base/"):
                  '    try { var t = localStorage.getItem("theme"); if (t) h.dataset.theme = t;\n'
                  '      if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } catch (e) {}\n'
                  '    try { var c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); if (c && c.jeton) { h.classList.add("connecte");\n'
+                 '      if (c.redacteur) h.classList.add("redacteur");\n'
                  '      if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); } } catch (e) {}\n'
                  '  })(document.documentElement);</script>')
     tete = "\n  ".join([habillage, '<meta name="robots" content="noindex">',
