@@ -8,11 +8,11 @@ pas : <dossier du deck>/synergies.json.
 """
 import hashlib
 import json
-import os
 import subprocess
 import threading
 import time
 
+import caches
 import decks
 import discussion
 import infos_cartes as ic
@@ -70,8 +70,7 @@ def _chemin(deck):
 
 
 def lire(deck):
-    p = _chemin(deck)
-    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
+    return caches.lire(_chemin(deck))
 
 
 # ---------------------------------------------------------------- tâches en cours (une par deck)
@@ -152,9 +151,7 @@ def _travail(j, exe, deck, jeu, modele):
                                 titre=s.get("titre", ""), explication=s.get("explication", "")))
         res = dict(cle=_cle(jeu), date=time.time(), modele=modele or "habituel", resume=data.get("resume", ""),
                    synergies=syn, cout=fin.get("total_cost_usd"))
-        p = _chemin(deck)
-        json.dump(res, open(p + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        os.replace(p + ".tmp", p)
+        caches.ecrire(_chemin(deck), res, indent=1)
     except subprocess.TimeoutExpired:
         j["proc"].kill()
         j["erreur"] = "Claude n'a pas répondu en 15 minutes."

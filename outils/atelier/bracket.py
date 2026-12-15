@@ -11,9 +11,11 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 import urllib.request
 
+import caches
 import decks
 import infos_cartes as ic
 
@@ -58,15 +60,24 @@ def _liste(deck):
     return jeu, corps, hashlib.sha1(json.dumps(dict(corps, v=VERSION_CACHE), sort_keys=True).encode()).hexdigest()
 
 
+_verrou = threading.RLock()                            # une analyse en fond et une page ouverte lisent et écrivent ce fichier
+
+
 def _cache():
-    return json.load(open(CACHE, encoding="utf-8")) if os.path.exists(CACHE) else {}
+    with _verrou:
+        return caches.lire(CACHE, {})
 
 
-def _noter_dernier(cache, deck, cle):
-    """« _dernier » : la dernière analyse de chaque deck, pour l'afficher pendant que la nouvelle se fait."""
-    if cache.setdefault("_dernier", {}).get(deck) != cle:
-        cache["_dernier"][deck] = cle
-        json.dump(cache, open(CACHE, "w", encoding="utf-8"), ensure_ascii=False)
+def _noter(deck, cle, res=None):
+    """Garde l'analyse res, et « _dernier » : la dernière de chaque deck, pour l'afficher pendant que la nouvelle se fait."""
+    with _verrou:
+        cache = _cache()                               # relu : une autre analyse a pu l'écrire entre-temps
+        if res is None and cache.get("_dernier", {}).get(deck) == cle:
+            return
+        if res is not None:
+            cache[cle] = res
+        cache.setdefault("_dernier", {})[deck] = cle
+        caches.ecrire(CACHE, cache)
 
 
 def spellbook_connu(deck):
@@ -99,7 +110,8 @@ def spellbook(deck, force=False):
     jeu, corps, cle = _liste(deck)
     cache = _cache()
     if not force and cle in cache:
-        _noter_dernier(cache, deck, cle)
+        if cache.get("_dernier", {}).get(deck) != cle:
+            _noter(deck, cle)
         return cache[cle]
     est = _spellbook("estimate-bracket", corps)
     fmc = _spellbook("find-my-combos", corps)["results"]
@@ -109,10 +121,7 @@ def spellbook(deck, force=False):
     res = dict(date=time.time(), tag=tag, bracket=TAGS.get(tag, (None, tag))[0], libelle=TAGS.get(tag, (None, tag))[1], **drapeaux,
                combos=[_combo(c, dans) for c in fmc.get("included", [])],
                presque=[_combo(c, dans) for c in fmc.get("almostIncluded", [])][:80])
-    cache = _cache()                                   # relu : une autre analyse a pu l'écrire pendant les requêtes
-    cache[cle] = res
-    cache.setdefault("_dernier", {})[deck] = cle
-    json.dump(cache, open(CACHE, "w", encoding="utf-8"), ensure_ascii=False)
+    _noter(deck, cle, res)
     return res
 
 

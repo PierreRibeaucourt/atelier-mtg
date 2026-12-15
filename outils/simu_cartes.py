@@ -180,7 +180,8 @@ def ranger(cache, bloc, cartes):
 
 def fiches(noms):
     """Fiches Scryfall des cartes, gardées dans cache_cartes.json pour ne pas réinterroger Scryfall."""
-    cache = json.load(open(CACHE, encoding="utf-8")) if os.path.exists(CACHE) else {}
+    import caches                                      # ici : pas dans le navigateur (simu_navigateur.py)
+    cache = caches.lire(CACHE, {})
     manquants = sorted({n for n in noms if n not in cache})
     for i in range(0, len(manquants), 75):
         bloc = manquants[i:i + 75]
@@ -199,7 +200,7 @@ def fiches(noms):
                 print("Carte introuvable sur Scryfall :", nf["name"])
         ranger(cache, bloc, cartes)
     if manquants:
-        json.dump(cache, open(CACHE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        caches.ecrire(CACHE, cache, indent=1)
     return cache
 
 

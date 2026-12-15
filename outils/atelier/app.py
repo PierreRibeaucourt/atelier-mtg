@@ -4,12 +4,14 @@ Lancement : double-clic sur « Atelier MTG.bat » (dossier MTG), ou  python outi
 La page s'ouvre sur http://127.0.0.1:5000 (rien n'est accessible depuis l'extérieur de ton PC).
 """
 import hmac
+import json
 import os
 import re
 import socket
 import sys
 import threading
 import time
+import traceback
 import webbrowser
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -281,7 +283,6 @@ def api_jouer_jetons():
 @app.get("/reglages.js")
 def reglages_js():
     """Les réglages de cette installation (reglages.json) pour l'interface : budget par carte."""
-    import json
     import reglages
     return Response("window.REGLAGES = " + json.dumps(reglages.pour_la_page()) + ";\n", mimetype="text/javascript")
 
@@ -501,7 +502,6 @@ def api_compte_oublier():
 @app.get("/api/compte/export")
 def api_compte_export():
     """Tout ce que garde le compte, dans le fichier que l'appli et l'Atelier savent importer (decks.lire_appli)."""
-    import json
     import compte
     from datetime import date
     return Response(json.dumps(compte.exporter(), ensure_ascii=False), mimetype="application/json", headers={
@@ -672,7 +672,11 @@ def api_ou_sont():
 @app.errorhandler(Exception)
 def erreur(e):
     code = getattr(e, "code", 500)
-    return jsonify(erreur=str(e)), code if isinstance(code, int) else 500
+    code = code if isinstance(code, int) else 500
+    if code == 500 and type(e) not in (ValueError, RuntimeError):       # imprévue (les nôtres s'adressent au joueur) : où, dans atelier.log
+        print(f"{request.method} {request.path}", file=sys.stderr)
+        traceback.print_exception(e)
+    return jsonify(erreur="Données illisibles : réessaie." if isinstance(e, json.JSONDecodeError) else str(e)), code
 
 
 # ---------------------------------------------------------------- decks

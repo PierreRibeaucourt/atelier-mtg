@@ -11,7 +11,6 @@ Pour une carte : recherche du nom -> fiche de la carte -> lien « See all combos
 clones), triées comme sur le site (les plus fortes d'abord).
 """
 import html as _html
-import json
 import os
 import re
 import sys
@@ -21,6 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import caches
 import decks
 import infos_cartes as ic
 
@@ -46,22 +46,16 @@ def _lire():
     global _cache
     with _verrou:
         if _cache is None:
-            if os.path.exists(FICHIER):
-                with open(FICHIER, encoding="utf-8") as f:
-                    _cache = json.load(f)
-            else:
-                _cache = {}
-            _cache.setdefault("combos", {})
-            _cache.setdefault("cartes", {})
+            d = caches.lire(FICHIER, {})
+            d.setdefault("combos", {})
+            d.setdefault("cartes", {})
+            _cache = d
         return _cache
 
 
 def _ecrire():
     with _verrou:
-        tmp = FICHIER + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(_cache, f, ensure_ascii=False)
-        os.replace(tmp, FICHIER)
+        caches.ecrire(FICHIER, _cache)
 
 
 # ---------------------------------------------------------------- réseau (poli)

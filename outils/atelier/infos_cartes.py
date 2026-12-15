@@ -18,6 +18,7 @@ from datetime import date
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
+import caches  # noqa: E402
 from prix import ENTETES, get, prix_fiable  # noqa: E402
 import reglages  # noqa: E402
 
@@ -32,18 +33,19 @@ etat = dict(tache="", fait=0, total=0)          # avancement de la mise à jour 
 def _charge():
     global _cache
     if _cache is None:
-        _cache = json.load(open(CACHE, encoding="utf-8")) if os.path.exists(CACHE) else {}
-        _cache.setdefault("cartes", {})
-        _cache.setdefault("gc", {})
-        _cache.setdefault("impressions", {})       # « ima/205/fr » -> image et édition d'une impression précise ({} = introuvable)
+        with _verrou:
+            if _cache is None:
+                d = caches.lire(CACHE, {})
+                d.setdefault("cartes", {})
+                d.setdefault("gc", {})
+                d.setdefault("impressions", {})    # « ima/205/fr » -> image et édition d'une impression précise ({} = introuvable)
+                _cache = d
     return _cache
 
 
 def _sauve():
     with _verrou:
-        tmp = CACHE + ".tmp"
-        json.dump(_cache, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-        os.replace(tmp, CACHE)
+        caches.ecrire(CACHE, _cache)
 
 
 def aujourdhui():
