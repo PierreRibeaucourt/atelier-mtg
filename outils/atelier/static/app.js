@@ -4805,6 +4805,7 @@ async function ongletBracket(el, d, force = false) {
   };
   const dansDeck = new Set(b.gc);
   const limite = (x) => (x === LIBRE ? "libre" : x);
+  const col = (k) => (k + 1 === e ? ` class="br-col"` : "");     // la colonne du bracket du deck
   el.innerHTML = `<div class="br">
     <div class="br-titre"><span class="gros-chiffre">${e ? `Bracket ${e}` : "Deck illégal"}</span>${e ? `<span class="muet">${NOMS_BRACKETS[e - 1]}</span>` : ""}</div>
     ${e ? "" : `<p class="erreur">${b.raisons.map(esc).join(" · ")}</p>`}
@@ -4816,8 +4817,8 @@ async function ongletBracket(el, d, force = false) {
       <button class="btn btn-petit ecrit" id="btn-recalc">Recalculer</button></div>
     <details class="br-plus"><summary>${chevron}Règles des brackets</summary>
       <table class="tableau petit br-regles">
-        <thead><tr><th></th>${NOMS_BRACKETS.map((nom, k) => `<th>${k + 1}<span class="br-nom">${nom}</span></th>`).join("")}</tr></thead>
-        <tbody><tr><th>Tours de mise en place</th>${["~9", "~8", "~7", "~5", "—"].map((x) => `<td>${x}</td>`).join("")}</tr>${CRITERES_BRACKET.map(([, libelle, limites]) => `<tr><th>${esc(libelle(2).replace(/^./, (x) => x.toUpperCase()))}</th>${limites.map((x) => `<td>${limite(x)}</td>`).join("")}</tr>`).join("")}</tbody>
+        <thead><tr><th></th>${NOMS_BRACKETS.map((nom, k) => `<th${col(k)}>${k + 1}<span class="br-nom">${nom}</span></th>`).join("")}</tr></thead>
+        <tbody><tr><th>Tours de mise en place</th>${["~9", "~8", "~7", "~5", "—"].map((x, k) => `<td${col(k)}>${x}</td>`).join("")}</tr>${CRITERES_BRACKET.map(([, libelle, limites]) => `<tr><th>${esc(libelle(2).replace(/^./, (x) => x.toUpperCase()))}</th>${limites.map((x, k) => `<td${col(k)}>${limite(x)}</td>`).join("")}</tr>`).join("")}</tbody>
       </table>
       <p class="petit muet">Mana rapide : ${MANA_RAPIDE.map((n) => nc(n)).join(", ")}. Sol Ring est permis partout.</p>
     </details>

@@ -1738,3 +1738,5 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 .br-regles th, .br-regles td { padding: .45rem .3rem; text-align: center; vertical-align: middle; }
 .br-regles tbody th { text-align: left; font-weight: 500; color: var(--texte); background: none; }
 .combo.combo-vise { outline: 2px solid var(--accent); outline-offset: 3px; }
+.br-regles td.br-col { background: var(--accent-doux); color: var(--texte); font-weight: 650; }
+.br-regles thead .br-col { background: var(--accent); color: var(--accent-texte); }
