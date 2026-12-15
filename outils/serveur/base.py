@@ -31,10 +31,19 @@ TABLES = {
                       "infos {texte}",
     "mtgpics_combos": "id VARCHAR(20) NOT NULL PRIMARY KEY, contenu {texte} NOT NULL, maj BIGINT NOT NULL",
     "mtgpics_liens": "carte VARCHAR(200) NOT NULL, combo VARCHAR(20) NOT NULL, PRIMARY KEY (carte, combo)",
+    # les articles du site (articles.py), écrits par un rédacteur dans le BO de l'appli ; publie : la première
+    # publication (0 : jamais publié, son adresse peut encore changer) ; modifie : la dernière publication
+    "articles": "id {pk}, adresse VARCHAR(80) NOT NULL UNIQUE, titre VARCHAR(200) NOT NULL, "
+                "titre_seo VARCHAR(200) NOT NULL DEFAULT '', description VARCHAR(400) NOT NULL DEFAULT '', "
+                "categorie VARCHAR(40) NOT NULL DEFAULT '', image VARCHAR(400) NOT NULL DEFAULT '', contenu {texte} NOT NULL, "
+                "apercus {texte} NOT NULL, etat VARCHAR(20) NOT NULL DEFAULT 'brouillon', auteur BIGINT NOT NULL, "
+                "cree BIGINT NOT NULL, maj BIGINT NOT NULL, publie BIGINT NOT NULL DEFAULT 0, modifie BIGINT NOT NULL DEFAULT 0",
+    # chaque enregistrement d'un article (JSON de ses champs), les derniers gardés : de quoi revenir en arrière
+    "articles_versions": "article BIGINT NOT NULL, quand BIGINT NOT NULL, contenu {texte} NOT NULL",
 }
 # les colonnes venues après la création des tables : ajoutées à une base qui ne les a pas encore
 AJOUTS = {"partages": {"visibilite": "VARCHAR(20) NOT NULL DEFAULT 'public'"}}
-INDEX = {"envois": "cle, quand", "sessions": "compte", "mtgpics_cartes": "par, cree"}
+INDEX = {"envois": "cle, quand", "sessions": "compte", "mtgpics_cartes": "par, cree", "articles_versions": "article, quand"}
 
 
 class Base:

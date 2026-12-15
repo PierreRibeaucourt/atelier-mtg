@@ -10,7 +10,12 @@ Réglages : un JSON hors du dépôt (variable ATELIER_API_REGLAGES, sinon ~/atel
    "courriel": {"mode": "sendmail", "expediteur": "ne-pas-repondre@atelier-mtg.com"}}
 Facultatifs : "quota" (octets par compte), "taille_max" (octets par fichier), "requete_max" (octets par requête),
 "quota_pages" et "page_max" (octets compressés : les pages toutes prêtes d'un compte, une page),
-"pages" (les pages publiques des decks, voir pages.py : dossier, url, modeles, interface, interface_url).
+"pages" (les pages publiques des decks, voir pages.py : dossier, url, modeles, interface, interface_url),
+"redacteurs" (les numéros des comptes qui écrivent les articles du site) et "articles" (voir articles.py ; par défaut,
+tirés de "pages").
+
+Les articles du site (/articles…) : le BO de l'appli (static/telephone/articles.js), pour les comptes rédacteurs ; le
+serveur écrit leurs pages à chaque publication (articles.py).
 
 Les pages des decks toutes prêtes (GET/PUT /pages) : chaque appareil fait celles de ses decks et les dépose ici, pour
 qu'un autre appareil qui a les mêmes fichiers les reprenne au lieu de les refaire (voir « pages toutes prêtes »).
@@ -35,6 +40,7 @@ from datetime import datetime, timezone
 from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+import articles
 import combos_mtgpics
 import courriel
 import pages
@@ -57,6 +63,13 @@ PAGE_MAX = 4 * 2**20              # une page, compressée
 PAGE_TEXTE_MAX = 40 * 2**20       # une page, décompressée
 INDEX_PAGES = "@index"            # l'accueil : la liste des decks, le classeur, où sont mes cartes
 COMPRESSER = 1400                 # au-delà (octets), une réponse JSON part compressée si le navigateur le veut
+
+# les champs d'un article (table « articles »)
+CHAMPS_ARTICLE = ("id", "adresse", "titre", "titre_seo", "description", "categorie", "image", "contenu", "apercus", "etat",
+                  "auteur", "cree", "maj", "publie", "modifie")
+VERSIONS_ARTICLE = 30             # enregistrements gardés par article
+ARTICLE_MAX = 2 * 2**20           # le HTML d'un article, nettoyé
+CATEGORIES = ("Actu", "Guide")    # proposées dans le BO, avec celles déjà employées
 
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s.]{2,}$")
 CONTROLES = re.compile(r"[\x00-\x1f\x7f]")
@@ -106,6 +119,7 @@ def creer(reglages):
     quota_pages = int(reglages.get("quota_pages", QUOTA_PAGES))
     page_max = int(reglages.get("page_max", PAGE_MAX))
     envoi = reglages.get("courriel", {"mode": "memoire"})
+    redacteurs = {int(x) for x in reglages.get("redacteurs", [])}
 
     def empreinte(*morceaux):
         return hashlib.sha256(poivre + "\0".join(morceaux).encode()).hexdigest()
@@ -240,7 +254,7 @@ def creer(reglages):
             jeton = secrets.token_urlsafe(32)
             s.inserer("INSERT INTO sessions (compte, empreinte, appareil, cree, vu) VALUES (?, ?, ?, ?, ?)",
                       compte, hashlib.sha256(jeton.encode()).hexdigest(), appareil, t, t)
-        return jsonify(jeton=jeton, email=email, nouveau=nouveau, pseudo=pseudo)
+        return jsonify(jeton=jeton, email=email, nouveau=nouveau, pseudo=pseudo, redacteur=compte in redacteurs)
 
     @app.post("/connexion/appareil")
     @connecte
@@ -272,7 +286,8 @@ def creer(reglages):
         with base.session() as s:
             email, pseudo, cree, octets, revision = s.un(
                 "SELECT email, pseudo, cree, octets, revision FROM comptes WHERE id = ?", g.compte)
-        return jsonify(email=email, pseudo=pseudo, cree=cree, octets=octets, quota=quota, revision=revision)
+        return jsonify(email=email, pseudo=pseudo, cree=cree, octets=octets, quota=quota, revision=revision,
+                       redacteur=g.compte in redacteurs)
 
     def fixer_pseudo(s, voulu):
         """Le pseudo du compte, choisi une fois (à l'inscription ; avant, au premier partage) : None si c'est fait, sinon
@@ -452,6 +467,148 @@ def creer(reglages):
         with base.session() as s:
             combos_mtgpics.citer(s, noms + ([voir] if voir else []), g.compte, voir)
             return jsonify(combos_mtgpics.etat_cartes(s, noms, complet=d.get("complet") is not False))
+
+    # --- articles du site (articles.py) : le BO de l'appli, pour les comptes rédacteurs ----------------------------
+    cfg_articles = reglage_articles(reglages)
+
+    def redacteur(f):
+        @functools.wraps(f)
+        def g_(*a, **k):
+            if g.compte not in redacteurs:
+                raise Refus("Réservé aux rédacteurs.", 403)
+            return f(*a, **k)
+        return g_
+
+    def articles_prets():
+        if not cfg_articles:
+            raise Refus("Les articles ne sont pas encore disponibles.", 503)
+
+    def article_de(s, ident):
+        r = s.un(f"SELECT {', '.join(CHAMPS_ARTICLE)} FROM articles WHERE id = ?", ident)
+        if not r:
+            raise Refus("Cet article n'existe plus.", 404)
+        return dict(zip(CHAMPS_ARTICLE, r))
+
+    def pour_bo(a):
+        return dict(a, apercus=json.loads(a["apercus"] or "{}"), url=cfg_articles.url + a["adresse"] + "/")
+
+    def ecrire_site(s):
+        """Les pages des articles publiés, leur liste et la section de l'accueil ; une erreur annule l'enregistrement."""
+        try:
+            articles.tout_ecrire(cfg_articles, articles_publies(s))
+        except (OSError, RuntimeError, ValueError) as e:
+            raise Refus(f"Page non écrite : {e}", 500) from None
+
+    def court(x, n):
+        return CONTROLES.sub("", str(x or "")).strip()[:n]
+
+    @app.get("/articles")
+    @connecte
+    @redacteur
+    def liste_articles():
+        """{articles: [{id, adresse, titre, categorie, etat, maj, publie, url}], categories}, du dernier modifié au premier."""
+        articles_prets()
+        with base.session() as s:
+            lignes = s.tous("SELECT id, adresse, titre, categorie, etat, maj, publie FROM articles ORDER BY maj DESC")
+        cats = sorted({x[3] for x in lignes if x[3]} | set(CATEGORIES))
+        return jsonify(articles=[dict(id=i, adresse=a, titre=ti, categorie=c, etat=e, maj=m, publie=p, url=cfg_articles.url + a + "/")
+                                 for i, a, ti, c, e, m, p in lignes], categories=cats)
+
+    @app.get("/articles/<int:ident>")
+    @connecte
+    @redacteur
+    def lire_article(ident):
+        articles_prets()
+        with base.session() as s:
+            return jsonify(article=pour_bo(article_de(s, ident)))
+
+    @app.post("/articles")
+    @connecte
+    @redacteur
+    def enregistrer_article():
+        """{id (absent : nouvel article), maj (celui qu'on modifie : refusé, 409, s'il a changé depuis), titre, adresse,
+        categorie, titre_seo, description, image, contenu (HTML), apercus ({nom: aperçu} des cartes citées),
+        etat (« brouillon » ou « publie »)} -> {article}. Publié (ou dépublié), le site suit aussitôt."""
+        articles_prets()
+        d = corps()
+        etat = d.get("etat") or "brouillon"
+        if etat not in ("brouillon", "publie"):
+            raise Refus("État invalide.")
+        titre = court(d.get("titre"), 200)
+        if not titre:
+            raise Refus("Donne un titre à l'article.")
+        contenu = articles.nettoyer(d.get("contenu"), cfg_articles)
+        if len(contenu) > ARTICLE_MAX:
+            raise Refus("Article trop long.", 413)
+        apercus = articles.apercus_valides(d.get("apercus"), articles.cartes_citees(contenu))
+        image = articles._src(d.get("image"), cfg_articles)
+        champs = dict(titre=titre, titre_seo=court(d.get("titre_seo"), 200), description=court(d.get("description"), 400),
+                      categorie=court(d.get("categorie"), 40), image=image, contenu=contenu,
+                      apercus=json.dumps(apercus, ensure_ascii=False), etat=etat)
+        ident, voulue, t = d.get("id"), str(d.get("adresse") or "").strip(), maintenant()
+        with base.session() as s:
+            a = article_de(s, int(ident)) if ident else None
+            if a and d.get("maj") is not None and int(d["maj"]) != a["maj"]:
+                raise Refus("L'article a changé ailleurs depuis : recharge-le.", 409)
+            prises = {x for (x,) in s.tous("SELECT adresse FROM articles WHERE id <> ?", a["id"] if a else 0)}
+            if a and a["publie"]:
+                if voulue and voulue != a["adresse"]:
+                    raise Refus("L'adresse d'un article déjà publié ne change plus.")
+                adresse = a["adresse"]
+            else:
+                adresse = voulue or articles.adresse_de(titre, prises)
+                if not articles.adresse_valide(adresse):
+                    raise Refus("Adresse : lettres minuscules, chiffres et tirets.")
+                if adresse in prises:
+                    raise Refus("Cette adresse est déjà celle d'un autre article.")
+            publie = (a["publie"] if a else 0) or (t if etat == "publie" else 0)
+            modifie = t if etat == "publie" else (a["modifie"] if a else 0)
+            champs.update(adresse=adresse, maj=t, publie=publie, modifie=modifie)
+            if a:
+                s.faire("UPDATE articles SET " + ", ".join(f"{k} = ?" for k in champs) + " WHERE id = ?",
+                        *champs.values(), a["id"])
+                ident = a["id"]
+            else:
+                champs.update(auteur=g.compte, cree=t)
+                ident = s.inserer(f"INSERT INTO articles ({', '.join(champs)}) VALUES ({', '.join('?' for _ in champs)})",
+                                  *champs.values())
+            s.faire("INSERT INTO articles_versions (article, quand, contenu) VALUES (?, ?, ?)", ident, t,
+                    json.dumps({k: champs[k] for k in ("titre", "titre_seo", "description", "categorie", "image", "contenu",
+                                                       "apercus", "etat", "adresse")}, ensure_ascii=False))
+            vieux = [q for (q,) in s.tous("SELECT quand FROM articles_versions WHERE article = ? ORDER BY quand DESC", ident)]
+            if len(vieux) > VERSIONS_ARTICLE:
+                s.faire("DELETE FROM articles_versions WHERE article = ? AND quand < ?", ident, vieux[VERSIONS_ARTICLE - 1])
+            if a and a["etat"] == "publie" and etat != "publie":
+                articles.retirer(cfg_articles, adresse)
+            if etat == "publie" or (a and a["etat"] == "publie"):
+                ecrire_site(s)
+            return jsonify(article=pour_bo(article_de(s, ident)))
+
+    @app.delete("/articles/<int:ident>")
+    @connecte
+    @redacteur
+    def supprimer_article(ident):
+        articles_prets()
+        with base.session() as s:
+            a = article_de(s, ident)
+            s.faire("DELETE FROM articles WHERE id = ?", ident)
+            s.faire("DELETE FROM articles_versions WHERE article = ?", ident)
+            if a["etat"] == "publie":
+                articles.retirer(cfg_articles, a["adresse"])
+                ecrire_site(s)
+        return jsonify(ok=True)
+
+    @app.post("/articles/medias")
+    @connecte
+    @redacteur
+    def envoyer_media():
+        """{donnees: l'image en base64 (WebP, JPEG, PNG ou GIF)} -> {url} : son adresse sur le site."""
+        articles_prets()
+        try:
+            octets = base64.b64decode(str(corps().get("donnees") or ""), validate=True)
+            return jsonify(url=articles.media(cfg_articles, octets))
+        except ValueError as e:
+            raise Refus(str(e) if "image" in str(e).lower() else "Image invalide.") from None
 
     # --- pages publiques des decks (pages.py) -------------------------------------------------------------------
     cfg_pages = pages.Reglages(reglages["pages"]) if reglages.get("pages") else None
@@ -661,6 +818,19 @@ def creer(reglages):
     return app
 
 
+def reglage_articles(reglages):
+    """Les réglages des articles (articles.Reglages), ou None si le site n'est pas là (essais sans pages)."""
+    if not (reglages.get("articles") or (reglages.get("pages") or {}).get("interface")):
+        return None
+    return articles.Reglages(reglages.get("articles"), reglages.get("pages"))
+
+
+def articles_publies(s):
+    """Les articles publiés, du plus récent au plus ancien."""
+    return [dict(zip(CHAMPS_ARTICLE, r)) for r in s.tous(f"SELECT {', '.join(CHAMPS_ARTICLE)} FROM articles "
+                                                         "WHERE etat = 'publie' ORDER BY publie DESC, id DESC")]
+
+
 def refaire_pages(reglages):
     """Chaque page publique refaite avec l'interface du moment (app.js, style.css et modèles de la page d'accueil,
     tout juste redéployée) : python serveur.py --refaire-pages, lancé par la tâche qui déploie la page d'accueil."""
@@ -683,6 +853,12 @@ def refaire_pages(reglages):
             par_pseudo[pseudo].append((deck, slug, json.loads(resume)))
     for pseudo, decks in par_pseudo.items():
         pages.ecrire_pseudo(cfg, pseudo, decks)
+    cfg_articles = reglage_articles(reglages)                 # les articles, et leur section sur l'accueil tout neuf
+    if cfg_articles and os.path.exists(os.path.join(cfg_articles.modeles, "article.html")):
+        with base.session() as s:
+            publies = articles_publies(s)
+        articles.tout_ecrire(cfg_articles, publies)
+        print(len(publies), "articles refaits")
     return len(lignes)
 
 

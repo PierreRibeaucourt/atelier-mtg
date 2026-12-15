@@ -7,6 +7,7 @@ import gzip
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
 sys.path.insert(0, os.path.join(os.path.dirname(ICI), "atelier"))
 
+import articles  # noqa: E402
 import courriel  # noqa: E402
 import serveur  # noqa: E402
 
@@ -507,6 +509,150 @@ class EssaisPages(unittest.TestCase):
         c = serveur.creer(self.reglages).test_client()
         h, _ = self.connecter()
         self.assertEqual(c.post("/partages", json={"deck": "Deck K", "donnees": donnees("Deck K")}, headers=h).status_code, 503)
+
+
+class EssaisArticles(unittest.TestCase):
+    """Les articles du site (articles.py) : le BO pour les rédacteurs, et les pages écrites à la publication."""
+    code, connecter, tearDown = Essais.code, Essais.connecter, Essais.tearDown
+
+    def setUp(self):
+        Essais.setUp(self)
+        import site_atelier
+        self.fr = os.path.join(self.dossier, "site", "fr")
+        site_atelier.modele_article(self.fr)
+        with open(os.path.join(self.fr, "index.html"), "w", encoding="utf-8") as f:
+            f.write('<main id="vue"><h2>Bases</h2><section id="articles" class="ap-articles"></section><h2>FAQ</h2></main>')
+        self.reglages["pages"] = dict(dossier=os.path.join(self.dossier, "site", "decks"), url="https://atelier-mtg.com/decks/",
+                                      modeles=os.path.join(self.fr, "modeles"), interface=self.fr,
+                                      interface_url="https://atelier-mtg.com/fr/")
+        self.reglages["redacteurs"] = [1]
+        self.app = serveur.creer(self.reglages)
+        self.c = self.app.test_client()
+        self.h, _ = self.connecter("redac@exemple.fr")                  # le compte n° 1
+
+    def lire(self, *parts):
+        with open(os.path.join(self.fr, *parts), encoding="utf-8") as f:
+            return f.read()
+
+    def poster(self, **kw):
+        corps = {"titre": "Brackets : ce qui change", "contenu": "<p>Bonjour</p>", "etat": "brouillon", **kw}
+        return self.c.post("/articles", json=corps, headers=self.h)
+
+    def test_reserve_aux_redacteurs(self):
+        h2, r = self.connecter("autre@exemple.fr")
+        self.assertFalse(r["redacteur"])
+        self.assertEqual(self.c.get("/articles", headers=h2).status_code, 403)
+        self.assertEqual(self.c.post("/articles", json={"titre": "x"}, headers=h2).status_code, 403)
+        self.assertTrue(self.c.get("/compte", headers=self.h).json["redacteur"])
+        self.assertEqual(self.c.get("/articles").status_code, 401)
+
+    def test_brouillon_puis_publication(self):
+        r = self.poster(contenu='<div>Texte <b>gras</b><script>alert(1)</script></div><h1>Partie</h1>'
+                                '<p><span class="nc" data-apercu="Mana Vault">Coffre de mana</span> ?</p>')
+        self.assertEqual(r.status_code, 200, r.json)
+        a = r.json["article"]
+        self.assertEqual((a["adresse"], a["etat"], a["publie"]), ("brackets-ce-qui-change", "brouillon", 0))
+        self.assertNotIn("script", a["contenu"])
+        self.assertIn("<h2>Partie</h2>", a["contenu"])
+        self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", a["adresse"])))      # un brouillon : rien en ligne
+        self.assertEqual([x["titre"] for x in self.c.get("/articles", headers=self.h).json["articles"]], ["Brackets : ce qui change"])
+        apercu = {"nom": "Mana Vault", "fr": "Coffre de mana", "image": "https://cards.scryfall.io/normal/front/a/b/ab.jpg", "prix": 12.5}
+        r = self.poster(id=a["id"], maj=a["maj"], contenu=a["contenu"], etat="publie", categorie="Actu", description="Le résumé.",
+                        apercus={"Mana Vault": apercu, "Sol Ring": apercu})
+        self.assertEqual(r.status_code, 200, r.json)
+        a = r.json["article"]
+        self.assertGreater(a["publie"], 0)
+        page = self.lire("articles", "brackets-ce-qui-change", "index.html")
+        self.assertIn("<title>Brackets : ce qui change | Atelier MTG</title>", page)
+        self.assertIn('<link rel="canonical" href="https://atelier-mtg.com/fr/articles/brackets-ce-qui-change/">', page)
+        self.assertIn('"@type": "NewsArticle"', page)
+        self.assertIn('<h2 id="partie">Partie</h2>', page)
+        self.assertIn("Coffre de mana</span>\u00a0?", page)                                # typographie française
+        self.assertIn('id="lien-articles" class="btn btn-discret lien-recherche actif"', page)
+        self.assertNotIn("@@", page)
+        # le partage : le titre sans le nom du site, l'image du site faute d'image à la une, avec sa taille
+        self.assertIn('<meta property="og:title" content="Brackets : ce qui change">', page)
+        self.assertIn('<meta property="og:image" content="https://atelier-mtg.com/a-propos/atelier.jpg">', page)
+        self.assertIn('<meta property="og:image:width" content="1200">', page)
+        self.assertIn('<meta property="article:section" content="Actu">', page)
+        self.assertEqual(page.count('name="twitter:card"'), 1)
+        self.assertIn('<meta name="twitter:card" content="summary_large_image">', page)
+        donnees = self.lire("articles", "brackets-ce-qui-change", "donnees.js")
+        self.assertIn('"/api/apercu-carte?nom=Mana Vault"', donnees)
+        self.assertNotIn("Sol Ring", donnees)                                               # pas citée : pas gardée
+        self.assertIn('"page":"article"', donnees)
+        self.assertIn("brackets-ce-qui-change/", self.lire("articles", "index.html"))
+        self.assertIn("brackets-ce-qui-change/", self.lire("articles", "sitemap.xml"))
+        accueil = self.lire("index.html")
+        self.assertIn('<section id="articles" class="ap-articles"><h2>Actus et guides</h2>', accueil)
+        self.assertIn("<h2>FAQ</h2>", accueil)
+        # changé ailleurs entre-temps : refusé
+        self.assertEqual(self.poster(id=a["id"], maj=a["maj"] - 1, etat="publie").status_code, 409)
+        # l'adresse d'un article publié ne change plus
+        self.assertEqual(self.poster(id=a["id"], maj=a["maj"], adresse="autre", etat="publie").status_code, 400)
+        # repassé en brouillon : la page part, la section de l'accueil se vide
+        r = self.poster(id=a["id"], maj=a["maj"], etat="brouillon")
+        self.assertEqual(r.status_code, 200, r.json)
+        self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", "brackets-ce-qui-change")))
+        self.assertIn('<section id="articles" class="ap-articles"></section>', self.lire("index.html"))
+
+    def test_adresses(self):
+        a = self.poster().json["article"]
+        self.assertEqual(self.poster().json["article"]["adresse"], "brackets-ce-qui-change-2")
+        self.assertEqual(self.poster(adresse=a["adresse"]).status_code, 400)                 # déjà prise
+        self.assertEqual(self.poster(adresse="Pas Bien").status_code, 400)
+        self.assertEqual(self.poster(adresse="medias").status_code, 400)                     # réservée
+        self.assertEqual(self.poster(titre=" ").status_code, 400)
+
+    def test_supprimer(self):
+        a = self.poster(etat="publie").json["article"]
+        self.assertTrue(os.path.exists(os.path.join(self.fr, "articles", a["adresse"], "index.html")))
+        self.assertEqual(self.c.delete(f"/articles/{a['id']}", headers=self.h).status_code, 200)
+        self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", a["adresse"])))
+        self.assertEqual(self.c.get(f"/articles/{a['id']}", headers=self.h).status_code, 404)
+        self.assertNotIn(a["adresse"], self.lire("articles", "index.html"))
+
+    def test_medias(self):
+        import base64
+        webp = b"RIFF\x10\x00\x00\x00WEBPVP8 " + b"\x00" * 20
+        r = self.c.post("/articles/medias", json={"donnees": base64.b64encode(webp).decode()}, headers=self.h)
+        self.assertEqual(r.status_code, 200, r.json)
+        self.assertRegex(r.json["url"], r"^/fr/articles/medias/[0-9a-f]{16}\.webp$")
+        self.assertTrue(os.path.exists(os.path.join(self.dossier, "site") + r.json["url"].replace("/", os.sep)))
+        r = self.c.post("/articles/medias", json={"donnees": base64.b64encode(b"<svg></svg>").decode()}, headers=self.h)
+        self.assertEqual(r.status_code, 400)
+        # l'image à la une : celle du site seulement (ou https)
+        a = self.poster(image="javascript:alert(1)").json["article"]
+        self.assertEqual(a["image"], "")
+        # une capture en deux versions (sombre, claire) : leur classe reste, pas les autres
+        a = self.poster(titre="Captures", contenu='<figure><img class="x cap-sombre" src="https://atelier-mtg.com/a.webp">'
+                        '<img class="cap-clair" src="https://atelier-mtg.com/b.webp" alt="Capture">'
+                        '<img class="autre" src="https://cards.scryfall.io/normal/c.jpg"></figure>').json["article"]
+        self.assertIn('<img src="https://atelier-mtg.com/a.webp" alt="" class="cap-sombre">', a["contenu"])
+        self.assertIn('<img src="https://atelier-mtg.com/b.webp" alt="Capture" class="cap-clair">', a["contenu"])
+        self.assertIn('<img src="https://cards.scryfall.io/normal/c.jpg" alt="">', a["contenu"])
+        # une image à la une du BO (JPEG) : sa taille, lue dans le fichier, part dans le partage
+        jpeg = (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xc0\x00\x11\x08"
+                + struct.pack(">HH", 900, 1600) + b"\x03" + b"\x00" * 9 + b"\xff\xd9")
+        self.assertEqual(articles.taille_image(jpeg), ("image/jpeg", 1600, 900))
+        url = self.c.post("/articles/medias", json={"donnees": base64.b64encode(jpeg).decode()}, headers=self.h).json["url"]
+        a = self.poster(titre="Avec image", image=url, etat="publie").json["article"]
+        page = self.lire("articles", a["adresse"], "index.html")
+        self.assertIn(f'<meta property="og:image" content="https://atelier-mtg.com{url}">', page)
+        self.assertIn('<meta property="og:image:type" content="image/jpeg">', page)
+        self.assertIn('<meta property="og:image:width" content="1600">', page)
+        self.assertIn('<meta property="og:image:height" content="900">', page)
+
+    def test_refaire_pages(self):
+        a = self.poster(etat="publie").json["article"]
+        chemin = os.path.join(self.fr, "articles", a["adresse"], "index.html")
+        with open(chemin, "w", encoding="utf-8") as f:
+            f.write("ancienne interface")
+        with open(os.path.join(self.fr, "index.html"), "w", encoding="utf-8") as f:              # l'accueil redéployé
+            f.write('<main><section id="articles" class="ap-articles"></section></main>')
+        serveur.refaire_pages(self.reglages)
+        self.assertIn("<title>Brackets : ce qui change | Atelier MTG</title>", self.lire("articles", a["adresse"], "index.html"))
+        self.assertIn("Actus et guides", self.lire("index.html"))
 
 
 # --- combos MTGPics partagées : un faux MTGPics (mêmes morceaux de pages que le vrai) ----------------------------
