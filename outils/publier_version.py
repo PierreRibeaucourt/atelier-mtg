@@ -72,7 +72,7 @@ def main():
     print(f"Version {version} : commit et étiquette v{version} prêts.")
     if envoyer:
         git("push", "-q", "origin", "main", f"v{version}")
-        print("Envoyée : les Ateliers installés la proposeront d'ici un jour (au lancement, puis toutes les 20 heures).")
+        print("Envoyée : les Ateliers installés la trouveront d'ici une heure (au lancement, puis toutes les heures) et l'installeront seuls.")
     else:
         print(f"Rien n'est envoyé. Pour publier : git push origin main v{version}")
 
