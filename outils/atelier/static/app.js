@@ -4758,6 +4758,18 @@ const NOMS_BRACKETS = ["Exhibition", "Battlecruiser", "Clash", "High-Power", "Un
 const TOURS_BRACKETS = ["~9", "~8", "~7", "~5", "—"];               // tours de mise en place
 const MANA_RAPIDE = ["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault",
   "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"];
+// les Game Changers rangés comme dans l'article du 14 décembre 2026 : seul le mana rapide a une limite, le reste sert à en parler
+const CATEGORIES_GC = [
+  ["Perturbation", ["Aura Shards", "Braids, Cabal Minion", "Cyclonic Rift", "Drannith Magistrate", "Farewell", "Fierce Guardianship", "Force of Will",
+    "Glacial Chasm", "Grand Arbiter Augustin IV", "Humility", "Narset, Parter of Veils", "Notion Thief", "Opposition Agent", "Orcish Bowmasters",
+    "Teferi's Protection", "Tergrid, God of Fright", "The Tabernacle at Pendrell Vale"]],
+  ["Tuteurs", ["Crop Rotation", "Demonic Consultation", "Demonic Tutor", "Enlightened Tutor", "Entomb", "Gamble", "Gifts Ungiven", "Imperial Seal",
+    "Intuition", "Mystical Tutor", "Natural Order", "Survival of the Fittest", "Tainted Pact", "Vampiric Tutor", "Worldly Tutor"]],
+  ["Avantage de ressources", ["Bolas's Citadel", "Field of the Dead", "Griselbrand", "Jeska's Will", "Mana Drain", "Necropotence", "Rhystic Study",
+    "Seedborn Muse", "Smothering Tithe", "Sylvan Primordial", "The One Ring"]],
+  ["Mana rapide", MANA_RAPIDE],
+  ["Pièces de combo", ["Ad Nauseam", "Displacer Kitten", "Thassa's Oracle", "Underworld Breach"]],
+];
 const LIBRE = Infinity;
 const CRITERES_BRACKET = [   // [clé, libellé, limites des brackets 1 à 5]
   ["gc", "Game Changers", [0, 0, 3, 6, LIBRE]],
@@ -4816,6 +4828,11 @@ async function ongletBracket(el, d, force = false) {
   const sections = CRITERES_BRACKET.filter(([cle]) => listes[cle].length).sort((x, y) => bloque(y) - bloque(x)).map(([cle, libelle]) =>
     `<h3 class="br-sous">${libelle}</h3>${cle === "combos" ? premiers(combos.map((c) => ligneCombo(c)), 3, "combos") : premiers(listes[cle].map(image), 6, "br-cartes")}`);
   const dansDeck = new Set(b.gc);
+  // la liste officielle par catégorie ; un Game Changer entré depuis l'article tombe dans « Autres »
+  const rangees = CATEGORIES_GC.map(([nom, cartes]) => [nom, b.gc_liste.filter((n) => cartes.includes(n.split(" // ")[0]))]);
+  const autres = b.gc_liste.filter((n) => !rangees.some(([, l]) => l.includes(n)));
+  if (autres.length) rangees.push(["Autres", autres]);
+  const badge = (n) => `<span class="badge nc ${dansDeck.has(n) ? "badge-gc" : ""}" data-apercu="${esc(n)}">${esc(n)}</span>`;
   el.innerHTML = `<div class="br">
     <div class="br-titre"><span class="gros-chiffre">${e ? `Bracket ${e}` : "Deck illégal"}</span>${e ? `<span class="muet">${NOMS_BRACKETS[e - 1]}</span>` : ""}</div>
     ${e ? "" : `<p class="erreur">${b.raisons.map(esc).join(" · ")}</p>`}
@@ -4828,8 +4845,8 @@ async function ongletBracket(el, d, force = false) {
     <div class="br-sb"><span class="muet">${sb ? `Commander Spellbook : ${sb.bracket ? `bracket ${sb.bracket}` : esc(sb.libelle)}` : "Commander Spellbook ne répond pas"}</span>
       <button class="btn btn-petit ecrit" id="btn-recalc">Recalculer</button></div>
     <details class="br-plus"><summary>${chevron}Liste des Game Changers (${b.gc_liste.length})</summary>
-      <p>${b.gc_liste.map((n) => `<span class="badge nc ${dansDeck.has(n) ? "badge-gc" : ""}" data-apercu="${esc(n)}">${esc(n)}</span>`).join(" ")}</p>
-      <p class="petit muet">Mana rapide : ${MANA_RAPIDE.map((n) => nc(n)).join(", ")}. Sol Ring est permis partout.</p>
+      ${rangees.filter(([, l]) => l.length).map(([nom, l]) => `<h3 class="br-sous">${nom} (${l.length})</h3><p>${l.map(badge).join(" ")}</p>
+        ${nom === "Mana rapide" ? `<p class="petit muet">Sol Ring est permis partout.</p>` : ""}`).join("")}
     </details></div>`;
   $("#btn-recalc").onclick = () => ongletBracket(el, d, true);
   $$(".br-autres", el).forEach((x) => (x.onclick = () => { x.previousElementSibling.hidden = false; x.remove(); }));
