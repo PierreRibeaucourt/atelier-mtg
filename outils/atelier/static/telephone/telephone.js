@@ -1716,14 +1716,14 @@
   let pc = null, claudeActif = false, essaiPc = 0;
   addEventListener("online", () => setTimeout(() => chercherPc().catch(() => {}), 2000));   // le réseau revient
   // le module Claude de ce PC, en retard sur la dernière version (version.py quand le site a été construit) : sa page
-  // propose « Mettre à jour ». Seulement une fois qu'il a pu la voir : il regarde au lancement, puis toutes les 20 heures
+  // propose « Mettre à jour ». Seulement une fois qu'il a pu la voir : il regarde au lancement, puis toutes les heures
   // (mise_a_jour.INTERVALLE) ; avant, sa page n'aurait pas encore le bouton. {version, adresse} ou null
   const MODULE_DERNIER = { version: "__VERSION_MODULE__", publiee: "__MODULE_PUBLIEE__" };
   function majModule() {
     const n = (v) => String(v || "").split(".").map((x) => parseInt(x, 10) || 0);
     if (!pc || !pc.version) return null;
     const a = n(pc.version), b = n(MODULE_DERNIER.version), i = [0, 1, 2].find((k) => a[k] !== b[k]);
-    if (i === undefined || a[i] > b[i] || !(Date.now() - Date.parse(MODULE_DERNIER.publiee) > 21 * 3600000)) return null;
+    if (i === undefined || a[i] > b[i] || !(Date.now() - Date.parse(MODULE_DERNIER.publiee) > 2 * 3600000)) return null;
     return { version: MODULE_DERNIER.version, adresse: `http://127.0.0.1:${pc.port}/` };
   }
   // Depuis 2.5.0, le site joint le PC par le relais (relais/relais.js) : le PC y garde une connexion ouverte, le site
@@ -2070,7 +2070,8 @@
   // rien demander à Scryfall ni attendre la base de cartes. Niveau : 2 avec la base de cartes (fonctions, Game Changers,
   // suggestions), +1 avec l'analyse de Commander Spellbook de la liste. L'empreinte (même calcul sur le PC, compte.py ›
   // empreintes) : les fichiers du deck, le classeur et les réglages des cartes ; pour l'accueil (@index), le classeur,
-  // les réglages et l'empreinte de chaque deck.
+  // les réglages et l'empreinte de chaque deck. La version du module y entre : la page d'un PC pas encore à jour
+  // (calculs d'avant) n'est pas reprise, celle faite ici avec une version d'avant est refaite.
   const FORMAT_PAGES = "2", INDEX_PAGES = "@index", BESOIN = "besoin", SEMAINE = 7 * 86400;
   const sha1 = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(t)))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -2086,10 +2087,10 @@
     const cl = cls.length ? (await Promise.all(cls.map(ligne))).join("\n") : await ligne("Classeur/classeur.txt");
     for (const rel of Object.keys(shas)) (parDeck[rel.split("/")[0]] = parDeck[rel.split("/")[0]] || []).push(rel);
     for (const id of PAGES.decksDe(shas)) {
-      res[id] = await sha1(["pages " + FORMAT_PAGES, reg, cl, ...(await Promise.all(parDeck[id].map(ligne))).sort()].join("\n"));
+      res[id] = await sha1([`pages ${FORMAT_PAGES} ${MODULE_DERNIER.version}`, reg, cl, ...(await Promise.all(parDeck[id].map(ligne))).sort()].join("\n"));
     }
     const l = await Promise.all(Object.keys(res).map(async (id) => `${await sha1(id)} ${res[id]}`));
-    res[INDEX_PAGES] = await sha1(["index " + FORMAT_PAGES, reg, cl, ...l.sort()].join("\n"));
+    res[INDEX_PAGES] = await sha1([`index ${FORMAT_PAGES} ${MODULE_DERNIER.version}`, reg, cl, ...l.sort()].join("\n"));
     return res;
   }
   const niveauDe = (id, page, base) => (base ? 2 : 0) + (((page.api || {})[`/api/decks/${id}/bracket`] || {}).spellbook_a_jour ? 1 : 0);

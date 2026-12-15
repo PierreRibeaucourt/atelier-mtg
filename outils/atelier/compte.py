@@ -35,6 +35,7 @@ from datetime import datetime
 
 import decks
 import reglages
+from version import __version__
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 API = (os.environ.get("ATELIER_API") or "https://api.atelier-mtg.com").rstrip("/")
@@ -681,6 +682,8 @@ def _synchroniser():
 # l'analyse de Commander Spellbook de la liste actuelle. Une page n'est déposée qu'une fois les fichiers du deck dans le
 # compte tels qu'ici, au calme, et de nouveau chaque semaine (les prix).
 FORMAT_PAGES = "2"                                      # 2 : plusieurs classeurs (2026-12)
+# la version entre dans l'empreinte : une page faite par une version plus ancienne (calculs d'avant) n'est pas reprise
+# par le site, qui la refait avec son code à jour (telephone.js › empreintes)
 INDEX_PAGES = "@index"                                  # l'accueil : la liste des decks, le classeur, où sont mes cartes
 PAGES = os.path.join(ICI, "pages_compte.json")          # {email, pages: {deck: [empreinte, niveau, date]}}
 CALME_PAGES = 60                                        # secondes sans modification d'un deck avant de déposer sa page
@@ -707,8 +710,8 @@ def empreintes(shas):
         par_deck.setdefault(rel.split("/")[0], []).append(rel)
     for d, rels in par_deck.items():
         if d.startswith("Deck ") and f"{d}/{decks.FICHIER}" in shas:
-            res[d] = _sha1("\n".join(["pages " + FORMAT_PAGES, reg, cl, *sorted(ligne(r) for r in rels)]))
-    res[INDEX_PAGES] = _sha1("\n".join(["index " + FORMAT_PAGES, reg, cl, *sorted(f"{_sha1(d)} {e}" for d, e in res.items())]))
+            res[d] = _sha1("\n".join([f"pages {FORMAT_PAGES} {__version__}", reg, cl, *sorted(ligne(r) for r in rels)]))
+    res[INDEX_PAGES] = _sha1("\n".join([f"index {FORMAT_PAGES} {__version__}", reg, cl, *sorted(f"{_sha1(d)} {e}" for d, e in res.items())]))
     return res
 
 

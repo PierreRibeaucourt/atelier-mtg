@@ -3,7 +3,7 @@ le bouton « Mettre à jour » reste pour un échec ou une version plus ancienne
 
 Une version publiée, c'est une étiquette git « vX.Y.Z » sur le dépôt de l'Atelier (remote origin), annotée avec ses
 nouveautés, et le même numéro dans version.py (outils/publier_version.py fait les deux). L'Atelier lit les étiquettes
-du dépôt (git fetch) au lancement puis toutes les 20 heures ; si l'une est plus récente que la sienne, un bandeau
+du dépôt (git fetch) au lancement puis toutes les heures ; si l'une est plus récente que la sienne, un bandeau
 propose « Mettre à jour » :
 1. git merge --ff-only vers l'étiquette : rien n'est écrasé, et les decks, ignorés par git, ne bougent pas ;
 2. les dépendances sont réinstallées si requirements.txt a changé ;
@@ -28,7 +28,7 @@ from version import __version__
 ICI = os.path.dirname(os.path.abspath(__file__))
 ETAT = os.path.join(ICI, "cache_version.json")
 FORMAT = re.compile(r"^v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})$")
-INTERVALLE = 20 * 3600                 # secondes entre deux lectures des étiquettes du dépôt
+INTERVALLE = 3600                      # secondes entre deux lectures des étiquettes du dépôt
 INSTALLATION = os.path.join(decks.RACINE, "installation.json")      # posé par l'installeur Windows
 INSTALLEUR = "Atelier-MTG-Windows.exe"                               # son nom dans chaque publication GitHub
 _verrou = threading.Lock()
