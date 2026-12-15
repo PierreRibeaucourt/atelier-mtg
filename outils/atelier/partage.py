@@ -44,8 +44,8 @@ class PseudoRequis(RuntimeError):
 
 # le compte, avant tout affichage (comme telephone.js › marquerCompte) : l'en-tête montre « Mes decks » et le rond du pseudo
 TETE_COMPTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; '
-               'if (c && c.jeton) { h.classList.add("connecte"); if (c.pseudo) h.style.setProperty("--initiale", '
-               'JSON.stringify(c.pseudo[0].toUpperCase())); } } catch (e) {}</script>')
+               'if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); '
+               'if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); } } catch (e) {}</script>')
 
 
 # ---------------------------------------------------------------- les pages du compte, d'après le dernier passage

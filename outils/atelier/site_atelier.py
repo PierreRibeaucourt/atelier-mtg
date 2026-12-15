@@ -7,6 +7,10 @@ Le français est sous /fr/ ; la racine du domaine y renvoie (302) en attendant l
 adresses françaises sans /fr/ y renvoient pour toujours (301). Les images (a-propos/) restent à la racine, pour toutes
 les langues.
 
+Les articles (actus, guides : /fr/articles/) sont écrits dans le BO de l'appli et publiés par le serveur des comptes
+(outils/serveur/articles.py), avec le modèle fait ici (modele_article) : même en-tête, même pied, même interface ; il
+réécrit aussi leur section sur la page d'accueil, que app.js garde telle quelle.
+
 Hébergée chez o2switch. GitHub Actions la construit à chaque changement de l'interface ou de la version
 (.github/workflows/site.yml) et la pousse sur la branche « accueil » du dépôt ; une tâche planifiée de l'hébergement
 la récupère toutes les 15 minutes. L'ancienne adresse, https://pierreribeaucourt.github.io/atelier-mtg/ (GitHub
@@ -53,7 +57,9 @@ APPLI = "https://atelier-mtg.com/mes-decks/"           # l'appli en ligne, avec 
 APPLI_CHEMIN = "/mes-decks/"
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE, serveur/pages.py) : la page introuvable d'un deck privé, ouverte
 # dans un nouvel onglet depuis l'appli (Ctrl+clic), renvoie son propriétaire vers l'appli avec sa route
-ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module"
+ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles"
+ARTICLES = "/fr/articles/"                              # actus et guides : écrits par le serveur des comptes
+AUTEUR = {"@id": RACINE + "#auteur", "name": "PierreRibeaucourt", "url": "https://github.com/PierreRibeaucourt"}
 BASE_CARTES = "https://app.atelier-mtg.com/base/"      # la base de cartes, toujours publiée avec l'ancienne adresse de l'appli
 SOURCE_MOTEUR = os.path.join(partage.STATIQUE, "telephone", "cartes.js")
 MOTEUR = "cartes.js?v=" + partage._version(SOURCE_MOTEUR)                 # dans recherche/
@@ -79,6 +85,16 @@ def donnees_recherche():
     return dict(page="recherche", accueil="../", titre_accueil="Atelier MTG", auteur=None, atelier=DEPOT,
                 captures="../../a-propos/", base=BASE_CARTES, moteur=MOTEUR,
                 reglages={"budget": 0},
+                api={"/api/decks": [], "/api/corbeille": [], "/api/noms-cartes": dict(noms=[], communs=[]),
+                     "/api/recherche/fonctions": recherche.fonctions()})
+
+
+def donnees_article():
+    """window.PARTAGE des articles et de leur liste (modele_article), complété par le serveur : adresses depuis la racine
+    du site, une page à n'importe quelle profondeur."""
+    return dict(page="article", accueil="/fr/", titre_accueil="Atelier MTG", auteur=None, atelier=DEPOT, captures="/a-propos/",
+                recherche="/fr/recherche/", base=BASE_CARTES, moteur="/fr/recherche/" + MOTEUR, reglages={"budget": 0},
+                version=__version__,
                 api={"/api/decks": [], "/api/corbeille": [], "/api/noms-cartes": dict(noms=[], communs=[]),
                      "/api/recherche/fonctions": recherche.fonctions()})
 
@@ -113,7 +129,7 @@ def faq(rendu):
 def donnees_structurees(rendu=""):
     """Le site (son nom dans les résultats de Google), la page, l'application et son auteur ; avec rendu (la page
     pré-rendue), ses questions fréquentes."""
-    auteur = {"@type": "Person", "@id": RACINE + "#auteur", "name": "PierreRibeaucourt", "url": "https://github.com/PierreRibeaucourt"}
+    auteur = {"@type": "Person", **AUTEUR}
     graphe = [
         {"@type": "WebSite", "@id": RACINE + "#site", "name": "Atelier MTG", "alternateName": "L'Atelier MTG", "url": RACINE,
          "inLanguage": "fr", "publisher": {"@id": auteur["@id"]}},
@@ -204,7 +220,13 @@ def inserer(dossier, rendu, installation="#installation", classe="vue vue-pleine
              f'<a href="{APPLI}#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>\n      '
              f'<a href="{APPLI}" id="btn-mes-decks" class="btn btn-accent en-compte" data-ico="cartes">Mes decks</a>\n      '
              f'<button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>')
-    html = html.replace(vide, f'<main id="vue" class="{classe}">{rendu}</main>').replace(chat.group(0), creer)
+    rch = re.search(r'<a href="#/recherche" id="lien-recherche".*?</a>', html)
+    if not rch:
+        raise SystemExit("static/index.html a changé : lien de la recherche introuvable.")
+    articles = (f'\n    <a href="{ARTICLES}" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal" '
+                f'aria-label="Articles"><span>Articles</span></a>')
+    html = (html.replace(vide, f'<main id="vue" class="{classe}">{rendu}</main>').replace(chat.group(0), creer)
+            .replace(rch.group(0), rch.group(0) + articles))
     for a, b in (('class="partage"', 'class="partage site-atelier"'),                # le champ du haut : une carte
                  ('placeholder="Chercher une carte ou un deck…"', 'placeholder="Rechercher une carte…"'),
                  ('aria-label="Chercher une carte ou un deck"', 'aria-label="Rechercher une carte"')):
@@ -212,6 +234,41 @@ def inserer(dossier, rendu, installation="#installation", classe="vue vue-pleine
             raise SystemExit(f"static/index.html a changé : {a} introuvable.")
         html = html.replace(a, b)
     partage._ecrire(index, html)
+
+
+def modele_article(fr):
+    """fr/modeles/article.html et article.json : ce dont le serveur des comptes (serveur/articles.py) fait la page d'un
+    article et leur liste. La page d'accueil sans son contenu : même en-tête (avec « Articles »), même pied, même
+    interface (/fr/app.js, /fr/style.css) ; @@TITRE@@, @@TITRE_OG@@ (sans « | Atelier MTG »), @@DESCRIPTION@@, @@URL@@,
+    @@V@@ (donnees.js de la page),
+    <!--ARTICLE-TETE--> et <!--ARTICLE-CORPS--> y sont remplacés."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        partage._page(d, donnees_article(), dict(titre="@@TITRE@@", description="@@DESCRIPTION@@", url="@@URL@@", image=None,
+                                                  indexer=True, tete=["<!--ARTICLE-TETE-->"]))
+        inserer(d, "<!--ARTICLE-CORPS-->")
+        with open(os.path.join(d, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+    v = {x: partage._version(os.path.join(partage.STATIQUE, x)) for x in ("app.js", "style.css")}
+    for a, b in (('<meta property="og:type" content="website">', '<meta property="og:type" content="article">'),
+                 ('<meta property="og:title" content="@@TITRE@@">', '<meta property="og:title" content="@@TITRE_OG@@">'),
+                 (f'href="style.css?v={v["style.css"]}"', f'href="/fr/style.css?v={v["style.css"]}"'),
+                 (f'src="app.js?v={v["app.js"]}"', f'src="/fr/app.js?v={v["app.js"]}"')):
+        if html.count(a) != 1:
+            raise SystemExit(f"Modèle des articles : {a} introuvable.")
+        html = html.replace(a, b)
+    html, n = re.subn(r'src="donnees\.js\?v=[0-9a-f]+"', 'src="donnees.js?v=@@V@@"', html)
+    if n != 1:
+        raise SystemExit("Modèle des articles : donnees.js introuvable.")
+    os.makedirs(os.path.join(fr, "modeles"), exist_ok=True)
+    partage._ecrire(os.path.join(fr, "modeles", "article.html"), html)
+    # l'image de partage du site (partage._page : JPEG 1200 × 630), celle des articles qui n'en ont pas
+    site = dict(accueil="/fr/", appli=APPLI_CHEMIN, site=RACINE + "#site", auteur=AUTEUR, image=partage.IMAGE_ATELIER,
+                image_type="image/jpeg", image_largeur=1200, image_hauteur=630,
+                alt=partage.ALT_ATELIER, titre_liste="Actus et guides Magic Commander | Atelier MTG",
+                description_liste=("Actualités et guides Magic: The Gathering pour le format Commander : brackets, Game "
+                                   "Changers, construction de deck, base de mana…"))
+    partage._ecrire(os.path.join(fr, "modeles", "article.json"),
+                    json.dumps(dict(partage=donnees_article(), site=site), ensure_ascii=False, indent=1))
 
 
 def captures(dossier, rendu, chemin="../a-propos/"):
@@ -469,7 +526,7 @@ def sitemap(dossier):
 
 def robots(dossier):
     partage._ecrire(os.path.join(dossier, "robots.txt"), f"User-agent: *\nAllow: /\nDisallow: /fr/modeles/\n\n"
-                    f"Sitemap: {RACINE}sitemap.xml\nSitemap: {RACINE}decks/sitemap.xml\n")
+                    f"Sitemap: {RACINE}sitemap.xml\nSitemap: {RACINE}decks/sitemap.xml\nSitemap: {SITE}articles/sitemap.xml\n")
 
 
 def htaccess(dossier):
@@ -538,6 +595,7 @@ def construire(dossier):
         shutil.copyfile(os.path.join(partage.STATIQUE, f), os.path.join(fr, "modeles", f))
     for f in ("jouer.js", "jouer.css"):
         shutil.copyfile(os.path.join(partage.STATIQUE, f), os.path.join(fr, f))
+    modele_article(fr)
     page_recherche(fr)
     mentions_legales(fr)
     confidentialite(fr)

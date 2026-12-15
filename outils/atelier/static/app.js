@@ -269,6 +269,7 @@ const ICONES = {
   tag: '<path d="M3 4v7l9.5 9.5a1.5 1.5 0 0 0 2.1 0l5.9-5.9a1.5 1.5 0 0 0 0-2.1L11 3H4a1 1 0 0 0-1 1z"/>' + POINT(7.5, 7.5),
   panier: '<path d="M2.5 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.1h8.3a1.5 1.5 0 0 0 1.4-1.1L21.5 7H6.3"/><circle cx="9.5" cy="20" r="1.2"/><circle cx="17.5" cy="20" r="1.2"/>',
   livre: '<path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/>',
+  journal: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/>',
   precedent: '<path d="m15 18-6-6 6-6"/>',
   suivant: '<path d="m9 18 6-6-6-6"/>',
   envoyer: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
@@ -302,9 +303,11 @@ $$("[data-ico]").forEach((el) => el.insertAdjacentHTML("afterbegin", ico(el.data
 const TITRE_PARTAGE = document.title;
 const DOMAINE_ATELIER = "https://atelier-mtg.com/";                 // les images de la page d'accueil, à sa racine (a-propos/)
 const ACCUEIL_ATELIER = DOMAINE_ATELIER + "fr/";                    // la page d'accueil, en français
-const A_PROPOS = !PARTAGE ? "#/a-propos" : PARTAGE.page === "a-propos" ? "./" : PARTAGE.page === "recherche" ? "../" : ACCUEIL_ATELIER;
-// pages du site de l'Atelier (site_atelier.py) : la page d'accueil et sa recherche de cartes
-const SITE_ATELIER = !!PARTAGE && ["a-propos", "recherche"].includes(PARTAGE.page);
+// pages du site de l'Atelier (site_atelier.py) : la page d'accueil, sa recherche de cartes, les articles et leur liste
+// (serveur/articles.py, déjà écrits dans la page : app.js n'y touche pas)
+const SITE_ATELIER = !!PARTAGE && ["a-propos", "recherche", "article", "articles"].includes(PARTAGE.page);
+const PAGE_ARTICLE = !!PARTAGE && ["article", "articles"].includes(PARTAGE.page);
+const A_PROPOS = !PARTAGE ? "#/a-propos" : PARTAGE.page === "a-propos" ? "./" : SITE_ATELIER ? PARTAGE.accueil : ACCUEIL_ATELIER;
 // l'appli en ligne (telephone_site.py), sur le même domaine que le site : il sait si l'on y est connecté
 const MES_DECKS_URL = "https://atelier-mtg.com/mes-decks/";
 // les deux choix proposés partout hors de l'Atelier : un compte (l'appli en ligne) ou la version à installer ; connecté
@@ -391,15 +394,16 @@ if (PARTAGE) {
     <p>Page ${PARTAGE.auteur ? `de <strong>${esc(PARTAGE.auteur)}</strong>, ` : ""}partagée avec <a href="${A_PROPOS}">l'Atelier MTG</a>. Pour gérer, tester et partager vos propres decks Commander, l'Atelier est gratuit.</p>
     ${DEUX_CHOIX(" btn-petit")}
   </div>`);
-  $(".cadre").insertAdjacentHTML("afterend", piedPartage(PARTAGE.page === "a-propos" ? "" : A_PROPOS, depot, SITE_ATELIER, PARTAGE.page === "recherche" ? "../" : ""));
+  $(".cadre").insertAdjacentHTML("afterend", piedPartage(PARTAGE.page === "a-propos" ? "" : A_PROPOS, depot, SITE_ATELIER,
+    SITE_ATELIER && PARTAGE.page !== "a-propos" ? PARTAGE.accueil : ""));
 }
 
 // pied des pages partagées et de la page d'accueil de l'Atelier (site_atelier.py écrit le même sous ses pages légales) :
-// la mention exigée par la Fan Content Policy de Wizards, telle quelle ; mentions légales et confidentialité sur la page
-// d'accueil seulement (un site de decks est celui de son auteur)
+// la mention exigée par la Fan Content Policy de Wizards, telle quelle ; les articles, mentions légales et confidentialité
+// sur les pages du site seulement (un site de decks est celui de son auteur) ; racine : la page d'accueil, depuis la page
 function piedPartage(aPropos, depot, legal, racine = "") {
   return `<footer class="pied-partage">
-    <nav>${aPropos ? `<a href="${aPropos}">C'est quoi, l'Atelier MTG ?</a>` : ""}${depot ? `<a href="${depot}" target="_blank" rel="noopener">Code source sur GitHub</a>
+    <nav>${aPropos ? `<a href="${aPropos}">C'est quoi, l'Atelier MTG ?</a>` : ""}${legal ? `<a href="${racine}articles/">Actus et guides</a>` : ""}${depot ? `<a href="${depot}" target="_blank" rel="noopener">Code source sur GitHub</a>
       <a href="${depot}/blob/main/LICENSE" target="_blank" rel="noopener">Licence MIT</a>` : ""}${legal ? `
       <a href="${racine}mentions-legales/">Mentions légales</a><a href="${racine}confidentialite/">Confidentialité</a>
       <button type="button" class="pied-theme">Thème clair ou sombre</button>` : ""}</nav>
@@ -1014,6 +1018,7 @@ function majTitre() {
 }
 
 async function route() {
+  if (PAGE_ARTICLE) return;                        // un article, ou leur liste : écrits par le serveur, rien à dessiner
   fermerMenu();
   if (!$("#modale").hidden) fermerModale();
   cacherApercu();
@@ -5899,6 +5904,8 @@ const insecables = (t) => t.replace(/ ([?!:;»])/g, " $1").replace(/« /g, "«�
 function vueAPropos(installation = false) {
   scrollTo(0, 0);
   etat.deck = null;
+  // les derniers articles : écrits dans la page par le serveur (serveur/articles.py › section_accueil), gardés tels quels
+  const articles = ($("#articles", vue) || {}).outerHTML || `<section id="articles" class="ap-articles"></section>`;
   const depot = esc((PARTAGE && PARTAGE.atelier) || DEPOT_ATELIER);
   // une capture existe en sombre (<f>.webp) et en clair (<f>-clair.webp) : la page montre celle de son thème (style.css,
   // .cap-sombre / .cap-clair), et l'autre, cachée et chargée au besoin (lazy), ne se télécharge pas ; theme = false : une seule
@@ -5990,6 +5997,8 @@ function vueAPropos(installation = false) {
           <code>python installer.py</code> (non testé).</li>
       </ul>
       <p class="ap-install-sous">Code source, sous licence MIT : <a class="ap-depot" href="${depot}" target="_blank" rel="noopener">${depot.replace("https://", "")}</a></p>
+
+      ${articles}
 
       <h2>Questions fréquentes</h2>
       ${FAQ_ATELIER.map(([groupe, questions]) => `<h3 class="ap-faq-groupe">${groupe}</h3>
