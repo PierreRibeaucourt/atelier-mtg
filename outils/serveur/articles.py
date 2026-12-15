@@ -490,9 +490,10 @@ def _carte(cfg, a, titre="h3"):
             + "</div></article>")
 
 
-def _page(cfg, dossier, donnees, tete, corps, titre, titre_og, description, url, image, actif=True):
+def _page(cfg, dossier, donnees, tete, corps, titre, titre_og, description, url, image, actif=True, type_og="article"):
     """index.html et donnees.js, d'après le modèle de site_atelier.py. titre : celui de l'onglet et de Google ; titre_og :
-    celui du partage (sans « | Atelier MTG », le nom du site est à part) ; image : _image_og."""
+    celui du partage (sans « | Atelier MTG », le nom du site est à part) ; image : _image_og ; type_og : « website »
+    pour la liste des articles."""
     modele, base = _modele(cfg, "article.html"), json.loads(_modele(cfg, "article.json"))
     d = dict(base["partage"])
     d.update(donnees)
@@ -504,6 +505,8 @@ def _page(cfg, dossier, donnees, tete, corps, titre, titre_og, description, url,
     if im:
         tete = im + tete
         modele = modele.replace('<meta name="twitter:card" content="summary">', "")
+    if type_og != "article":
+        modele = modele.replace('<meta property="og:type" content="article">', f'<meta property="og:type" content="{type_og}">')
     t = (modele.replace("@@TITRE_OG@@", _e(titre_og)).replace("@@TITRE@@", _e(titre)).replace("@@DESCRIPTION@@", _e(description))
          .replace("@@URL@@", _e(url))
          .replace("@@V@@", v).replace("<!--ARTICLE-TETE-->", "\n  ".join(tete)).replace("<!--ARTICLE-CORPS-->", corps))
@@ -580,7 +583,7 @@ def ecrire_liste(cfg, publies):
           "mainEntity": {"@type": "ItemList", "itemListElement": [
               {"@type": "ListItem", "position": i + 1, "url": cfg.url + a["adresse"] + "/"} for i, a in enumerate(publies)]}}
     _page(cfg, cfg.dossier, dict(page="articles"), [_ld(ld)], corps, site["titre_liste"], "Actus et guides Magic Commander",
-          site["description_liste"], cfg.url, _image_og(cfg, site))
+          site["description_liste"], cfg.url, _image_og(cfg, site), type_og="website")
 
 
 def section_accueil(cfg, publies):

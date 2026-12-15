@@ -572,6 +572,7 @@ class EssaisArticles(unittest.TestCase):
         self.assertNotIn("@@", page)
         # le partage : le titre sans le nom du site, l'image du site faute d'image à la une, avec sa taille
         self.assertIn('<meta property="og:title" content="Brackets : ce qui change">', page)
+        self.assertIn('<meta property="og:type" content="article">', page)
         self.assertIn('<meta property="og:image" content="https://atelier-mtg.com/a-propos/atelier.jpg">', page)
         self.assertIn('<meta property="og:image:width" content="1200">', page)
         self.assertIn('<meta property="article:section" content="Actu">', page)
@@ -582,6 +583,7 @@ class EssaisArticles(unittest.TestCase):
         self.assertNotIn("Sol Ring", donnees)                                               # pas citée : pas gardée
         self.assertIn('"page":"article"', donnees)
         self.assertIn("brackets-ce-qui-change/", self.lire("articles", "index.html"))
+        self.assertIn('<meta property="og:type" content="website">', self.lire("articles", "index.html"))
         self.assertIn("brackets-ce-qui-change/", self.lire("articles", "sitemap.xml"))
         accueil = self.lire("index.html")
         self.assertIn('<section id="articles" class="ap-articles"><h2>Actus et guides</h2>', accueil)
