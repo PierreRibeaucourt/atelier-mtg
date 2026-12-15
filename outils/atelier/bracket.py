@@ -3,9 +3,9 @@
 Deux sources :
 - nos propres comptes (liste officielle des Game Changers via Scryfall, textes Oracle pour les tuteurs) ;
 - Commander Spellbook (backend.commanderspellbook.com) : estimation de bracket et combos du deck.
-Règles des brackets (Wizards, 2025) : 1-2 sans Game Changer ni combo infinie à 2 cartes, 3 avec 3 Game Changers au plus
-et pas de combo en début de partie, 4 sans limite. Pas de destruction massive de terrains ni de tours supplémentaires
-enchaînés avant le bracket 4.
+Règles des brackets (Wizards, mise à jour du 14 décembre 2026) : 1-2 sans Game Changer, 3 avec 3 Game Changers au plus
+et aucun de mana rapide, 4 avec 6 au plus dont 3 de mana rapide, 5 sans limite. Combos infinies à 2 cartes et plus d'un
+tour supplémentaire : à partir du bracket 4 ; destruction massive de terrains : bracket 5 seulement.
 """
 import hashlib
 import json
@@ -22,6 +22,9 @@ CACHE = os.path.join(ICI, "cache_spellbook.json")
 SPELLBOOK = "https://backend.commanderspellbook.com"
 TAGS = {"R": (4, "Ruthless"), "S": (3, "Spicy"), "P": (3, "Powerful"), "O": (2, "Oddball"), "C": (2, "Core"), "E": (1, "Exhibition"),
         "B": (None, "carte bannie")}
+# Game Changers de « mana rapide permanent » : aucun en bracket 3, 3 au plus en bracket 4 (Sol Ring n'en est pas un)
+RAPIDE = {"Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault",
+          "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"}
 TUTEUR = re.compile(r"search your library for (?:a|an|up to \w+|two|three) (?![\w ,-]*\b(?:basic|lands?|plains|island|swamp|mountain|forest)\b)[\w ,-]*?cards?", re.I)
 
 
@@ -133,29 +136,35 @@ def bracket(deck, force=False, reseau=True):
     mld = sb["massLandDenial"] if sb else []
     tours = sorted(set(tours) | set(sb["extraTurn"] if sb else []))
     combos2 = [c for c in (sb["combos"] if sb else []) if len(c["cartes"]) <= 2]
+    rapides = [n for n in gc if n in RAPIDE]
     raisons = []
     if sb and sb["banned"]:
         estime, raisons = None, [f"carte bannie en Commander : {', '.join(sb['banned'])}"]
-    elif len(gc) > 3 or mld or len(tours) > 2:
+    elif len(gc) > 6 or len(rapides) > 3 or mld:
+        estime = 5
+        if len(gc) > 6:
+            raisons.append(f"{len(gc)} Game Changers (6 au plus en bracket 4)")
+        if len(rapides) > 3:
+            raisons.append(f"{len(rapides)} cartes de mana rapide (3 au plus en bracket 4) : {', '.join(rapides)}")
+        if mld:
+            raisons.append("destruction massive de terrains : " + ", ".join(mld))
+    elif len(gc) > 3 or rapides or combos2 or len(tours) > 1:
         estime = 4
         if len(gc) > 3:
             raisons.append(f"{len(gc)} Game Changers (3 au plus en bracket 3)")
-        if mld:
-            raisons.append("destruction massive de terrains : " + ", ".join(mld))
-        if len(tours) > 2:
-            raisons.append(f"{len(tours)} cartes de tours supplémentaires")
-    elif gc or combos2:
-        estime = 3
-        if gc:
-            raisons.append(f"{len(gc)} Game Changer{'s' if len(gc) > 1 else ''} : {', '.join(gc)}")
+        if rapides:
+            raisons.append(f"mana rapide (aucun en bracket 3) : {', '.join(rapides)}")
         if combos2:
-            raisons.append(f"{len(combos2)} combo{'s' if len(combos2) > 1 else ''} infinie{'s' if len(combos2) > 1 else ''} à 2 cartes : à ne pas sortir en début de partie")
+            raisons.append(f"{len(combos2)} combo{'s' if len(combos2) > 1 else ''} infinie{'s' if len(combos2) > 1 else ''} à 2 cartes (aucune en bracket 3)")
+        if len(tours) > 1:
+            raisons.append(f"{len(tours)} cartes de tours supplémentaires (une au plus en bracket 3)")
+    elif gc:
+        estime = 3
+        raisons.append(f"{len(gc)} Game Changer{'s' if len(gc) > 1 else ''} : {', '.join(gc)}")
     else:
         estime = 2
         raisons.append("aucun Game Changer, aucune combo infinie à 2 cartes : bracket 2 (ou 1 si le deck est très décontracté)")
     if tours and estime and estime < 4:
-        raisons.append(f"tours supplémentaires : {', '.join(tours)} (peu, jamais enchaînés)")
-    if len(tuteurs) > 3:
-        raisons.append(f"{len(tuteurs)} tuteurs : beaucoup pour un bracket 1-2")
+        raisons.append(f"tour supplémentaire : {', '.join(tours)} (un seul)")
     return dict(estime=estime, raisons=raisons, gc=gc, gc_liste=ic._charge()["gc"].get("noms", []), gc_maj=ic._charge()["gc"].get("maj"),
                 tuteurs=tuteurs, tours=tours, mld=mld, spellbook=sb, spellbook_erreur=sb_erreur, spellbook_a_jour=a_jour)

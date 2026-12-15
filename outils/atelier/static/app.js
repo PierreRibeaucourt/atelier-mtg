@@ -3457,7 +3457,7 @@ function ligneCarte(c, rangement) {
     ${mana(f.cout)}
     <span class="badges">
       ${badgesAlerte(c)}
-      ${f.gc ? `<span class="badge badge-gc" title="Game Changer : compte dans le bracket (3 maximum en bracket 3)">Game Changer</span>` : ""}
+      ${f.gc ? `<span class="badge badge-gc" title="Game Changer : 3 au plus en bracket 3, 6 en bracket 4">Game Changer</span>` : ""}
       ${cher ? `<span class="badge badge-cher" title="Au-dessus de ton budget de ${BUDGET_TXT} par carte">&gt; ${BUDGET_TXT}</span>` : ""}
     </span>
     ${f.prix_lien ? `<a class="prix ${cher ? "cher" : ""}" href="${esc(f.prix_lien)}" target="_blank" rel="noopener" title="${esc(f.prix_edition ? `Le moins cher : ${f.prix_edition}. ` : "")}Voir sur Cardmarket">${euros(f.prix)}</a>` : `<span class="prix muet">${euros(f.prix)}</span>`}
@@ -4752,12 +4752,14 @@ function pagesGlissees(cadre, onglets, depart = 0) {
 
 // ------------------------------------------------------------------ onglet Bracket
 const REGLES_BRACKETS = [
-  ["1 Exhibition", "ultra décontracté, deck à thème", "0", "non", "non", "non"],
-  ["2 Core", "niveau d'un précon actuel, parties de 9 tours ou plus", "0", "non", "peu, jamais enchaînés", "non"],
-  ["3 Upgraded", "au-dessus d'un précon, chaque carte choisie", "3 au plus", "pas en début de partie", "peu, jamais enchaînés", "non"],
-  ["4 Optimized", "le plus fort possible, sans méta de tournoi", "libre", "libre", "libre", "libre"],
-  ["5 cEDH", "compétitif", "libre", "libre", "libre", "libre"],
+  ["1 Exhibition", "très décontracté, deck à thème, ~9 tours avant de perdre", "0", "non", "un seul", "non"],
+  ["2 Battlecruiser", "niveau d'un précon, ~8 tours", "0", "non", "un seul", "non"],
+  ["3 Clash", "deck amélioré, ~7 tours", "3 au plus, sans mana rapide", "non", "un seul", "non"],
+  ["4 High-Power", "très fort, ~5 tours", "6 au plus, dont 3 de mana rapide", "libre", "libre", "non"],
+  ["5 Unlimited", "sans aucune limite", "libre", "libre", "libre", "libre"],
 ];
+const MANA_RAPIDE = ["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault",
+  "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"];
 
 function listeCartes(noms) {
   return noms.length ? noms.map((n) => `<span class="badge">${nc(n)}</span>`).join(" ") : `<span class="muet">aucune</span>`;
@@ -4790,6 +4792,7 @@ async function ongletBracket(el, d, force = false) {
       <div class="panneau">
         <div class="muet petit">Règles officielles</div>
         <div class="gros-chiffre">${b.estime ? "Bracket " + b.estime : "Deck illégal"}</div>
+        ${b.estime ? `<div class="muet">${esc(REGLES_BRACKETS[b.estime - 1][0].slice(2))}</div>` : ""}
         <ul class="petit">${b.raisons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       </div>
       <div class="panneau">
@@ -4817,9 +4820,10 @@ async function ongletBracket(el, d, force = false) {
 
     <details><summary>Règles des brackets</summary>
     <table class="tableau petit">
-      <thead><tr><th>Bracket</th><th>Esprit</th><th>Game Changers</th><th>Combo infinie à 2 cartes</th><th>Tours supplémentaires</th><th>Destruction massive de terrains</th></tr></thead>
+      <thead><tr><th>Bracket</th><th>Esprit</th><th>Game Changers</th><th>Combo infinie à 2 cartes</th><th>Tours supplémentaires voulus</th><th>Destruction massive de terrains</th></tr></thead>
       <tbody>${REGLES_BRACKETS.map((r) => `<tr>${r.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody>
-    </table></details>`;
+    </table>
+    <p class="petit muet">Mana rapide : ${MANA_RAPIDE.map((n) => nc(n)).join(", ")}. Sol Ring est permis partout.</p></details>`;
   $("#btn-recalc").onclick = () => ongletBracket(el, d, true);
 }
 
@@ -5798,7 +5802,7 @@ const MODULES_BASES = [
 // « Ce qui fait la différence » : ce que les autres outils n'ont pas, du plus marquant au moins marquant
 const MODULES_ATOUTS = [
   ["simulateur", "Simulateur de parties", "En un clic, simulez 1 000 parties à quatre joueurs pour tester la régularité de votre deck (mana, présence sur table, gestion, sortie du commandant). Comparez deux versions d'une même liste pour mesurer vos changements. Avec Claude, le simulateur apprend les cartes complexes, rejoue et vous détaille ses résultats."],
-  ["bracket", "Bracket", "Le bracket est estimé automatiquement selon les règles officielles : Game Changers, combos infinies à deux cartes, tuteurs… et comparé à l'estimation de Commander Spellbook."],
+  ["bracket", "Bracket", "Le bracket est estimé automatiquement selon les règles officielles : Game Changers, mana rapide, combos infinies à deux cartes, tours supplémentaires… et comparé à l'estimation de Commander Spellbook."],
   ["statistiques", "Statistiques et base de mana", "Courbe de mana, types, fonctions des cartes et surtout la répartition des sources de couleur : elle compte les terrains et les cartes de ramp, et dit si chaque couleur est confortable."],
   ["suggestions", "Suggestions de cartes", "Des recommandations ciblées selon votre commandant, vos combos et votre collection. Triées par pertinence, adaptées à vos couleurs et à votre budget, avec filtres par type, coût et prix."],
   ["budget", "Prix Cardmarket et budget", "Les prix Cardmarket pour vos cartes et vos decks, avec alerte en cas de dépassement de budget. Exportez les cartes manquantes au format liste de souhaits Cardmarket en un clic pour calculer directement votre panier : celles qui dorment dans vos classeurs n'y sont pas, elles sont à prendre, pas à acheter."],

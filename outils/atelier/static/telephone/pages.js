@@ -226,6 +226,9 @@ window.PAGES = (() => {
     return res;
   }
 
+  // Game Changers de « mana rapide permanent » (bracket.RAPIDE)
+  const RAPIDE = new Set(["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault",
+    "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"]);
   // ------------------------------------------------------------------ bracket (bracket.bracket) ; sp : {sb, a_jour, erreur}
   function bracket(entrees, fiches, gcListe, sp = {}) {
     const noms = jeuDe(entrees).map((e) => e.nom), sb = sp.sb || null;
@@ -235,25 +238,30 @@ window.PAGES = (() => {
     const mld = sb ? sb.massLandDenial : [];
     const tours = [...new Set([...noms.filter((n) => /extra turn/i.test(texte(n))), ...(sb ? sb.extraTurn : [])])].sort();
     const combos2 = (sb ? sb.combos : []).filter((c) => c.cartes.length <= 2);
+    const rapides = gc.filter((n) => RAPIDE.has(n));
     let raisons = [], estime;
     if (sb && sb.banned.length) {
       estime = null;
       raisons = [`carte bannie en Commander : ${sb.banned.join(", ")}`];
-    } else if (gc.length > 3 || mld.length || tours.length > 2) {
+    } else if (gc.length > 6 || rapides.length > 3 || mld.length) {
+      estime = 5;
+      if (gc.length > 6) raisons.push(`${gc.length} Game Changers (6 au plus en bracket 4)`);
+      if (rapides.length > 3) raisons.push(`${rapides.length} cartes de mana rapide (3 au plus en bracket 4) : ${rapides.join(", ")}`);
+      if (mld.length) raisons.push("destruction massive de terrains : " + mld.join(", "));
+    } else if (gc.length > 3 || rapides.length || combos2.length || tours.length > 1) {
       estime = 4;
       if (gc.length > 3) raisons.push(`${gc.length} Game Changers (3 au plus en bracket 3)`);
-      if (mld.length) raisons.push("destruction massive de terrains : " + mld.join(", "));
-      if (tours.length > 2) raisons.push(`${tours.length} cartes de tours supplémentaires`);
-    } else if (gc.length || combos2.length) {
+      if (rapides.length) raisons.push(`mana rapide (aucun en bracket 3) : ${rapides.join(", ")}`);
+      if (combos2.length) raisons.push(`${combos2.length} combo${combos2.length > 1 ? "s" : ""} infinie${combos2.length > 1 ? "s" : ""} à 2 cartes (aucune en bracket 3)`);
+      if (tours.length > 1) raisons.push(`${tours.length} cartes de tours supplémentaires (une au plus en bracket 3)`);
+    } else if (gc.length) {
       estime = 3;
-      if (gc.length) raisons.push(`${gc.length} Game Changer${gc.length > 1 ? "s" : ""} : ${gc.join(", ")}`);
-      if (combos2.length) raisons.push(`${combos2.length} combo${combos2.length > 1 ? "s" : ""} infinie${combos2.length > 1 ? "s" : ""} à 2 cartes : à ne pas sortir en début de partie`);
+      raisons.push(`${gc.length} Game Changer${gc.length > 1 ? "s" : ""} : ${gc.join(", ")}`);
     } else {
       estime = 2;
       raisons.push("aucun Game Changer, aucune combo infinie à 2 cartes : bracket 2 (ou 1 si le deck est très décontracté)");
     }
-    if (tours.length && estime && estime < 4) raisons.push(`tours supplémentaires : ${tours.join(", ")} (peu, jamais enchaînés)`);
-    if (tuteurs.length > 3) raisons.push(`${tuteurs.length} tuteurs : beaucoup pour un bracket 1-2`);
+    if (tours.length && estime && estime < 4) raisons.push(`tour supplémentaire : ${tours.join(", ")} (un seul)`);
     return { estime, raisons, gc, gc_liste: gcListe, gc_maj: null, tuteurs, tours, mld, spellbook: sb,
       spellbook_erreur: sp.erreur || null, spellbook_a_jour: !!sp.a_jour };
   }
