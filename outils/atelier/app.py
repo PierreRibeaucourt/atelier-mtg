@@ -347,11 +347,13 @@ def api_options_ecrire():
 
 # ---------------------------------------------------------------- le pont avec l'appli en ligne (2.3.0)
 # Sur ce PC, l'appli en ligne (atelier-mtg.com, connectée au même compte) demande ici ce que seul le PC sait faire :
-# Claude, les synergies, MTGPics (et l'onglet Combos qui les réunit, 2.5.1), et une synchronisation tout de suite.
+# Claude, les synergies, MTGPics (et l'onglet Combos qui les réunit, 2.5.1), une synchronisation tout de suite, et
+# l'installation de la nouvelle version (son bandeau « Mettre à jour », 2.6.7 : plus d'onglet vers ce PC).
 # Seulement ces routes, seulement depuis cette origine, et avec le secret du pont (compte.publier_pont le range dans
 # les fichiers du compte, que l'appli lit).
 ORIGINES_PONT = {"https://atelier-mtg.com"} | {o for o in os.environ.get("ATELIER_PONT_ORIGINES", "").split(",") if o}
-ROUTES_PONT = re.compile(r"^/api/(pont|module/appairer|compte/synchroniser|discussion(/[a-z-]+)?|decks/[^/]+/(synergies|mtgpics|combos)(/[a-z-]+)?)$")
+ROUTES_PONT = re.compile(r"^/api/(pont|module/appairer|compte/synchroniser|mise-a-jour|discussion(/[a-z-]+)?"
+                         r"|decks/[^/]+/(synergies|mtgpics|combos)(/[a-z-]+)?)$")
 
 
 @app.before_request
@@ -1370,14 +1372,18 @@ def occupe():
 
 @app.post("/api/mise-a-jour")
 def api_mise_a_jour():
-    """Installe la version annoncée, puis redémarre l'Atelier : la page attend la nouvelle version et se recharge."""
+    """Installe la version annoncée, puis redémarre l'Atelier (sans ouvrir d'onglet) : la page attend la nouvelle version
+    et se recharge ; le site, lui, voit revenir ce PC à jour par le pont."""
     import mise_a_jour
     d = mise_a_jour.disponible()
+    if not d:                               # le site l'annonce peut-être avant que ce PC l'ait vue (il regarde toutes les heures)
+        mise_a_jour.verifier(force=True)
+        d = mise_a_jour.disponible()
     if not d:
         return jsonify(erreur="Aucune nouvelle version à installer."), 400
     o = occupe()
     if o:
-        return jsonify(erreur=f"Mise à jour impossible pour l'instant : {o}. Réessaie quand c'est fini."), 409
+        return jsonify(erreur=f"{o[0].upper()}{o[1:]} : la mise à jour s'installera toute seule après."), 423
     try:
         installeur = mise_a_jour.installer(d["version"])
     except mise_a_jour.Echec as e:
@@ -1612,7 +1618,7 @@ if __name__ == "__main__":
         import mise_a_jour
         import partage
         en_fond(partage.surveiller, app.test_client().get)     # pages partagées remises à jour quand un deck change
-        en_fond(mise_a_jour.surveiller, mise_a_jour_auto)      # nouvelle version : lue une fois par jour, installée seule
+        en_fond(mise_a_jour.surveiller, mise_a_jour_auto)      # nouvelle version : lue toutes les heures, installée seule
         enregistrer_lien()
     en_fond(surveiller_fermeture)                  # réglage « Arrêter l'Atelier » quand on ferme la page
     if "--sans-navigateur" not in sys.argv:

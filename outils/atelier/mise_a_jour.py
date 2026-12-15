@@ -1,4 +1,4 @@
-"""Nouvelle version de l'Atelier : repérée une fois par jour, installée toute seule dès que rien ne tourne (depuis 2.6.5 ;
+"""Nouvelle version de l'Atelier : repérée dans l'heure, installée toute seule dès que rien ne tourne (depuis 2.6.5 ;
 le bouton « Mettre à jour » reste pour un échec ou une version plus ancienne).
 
 Une version publiée, c'est une étiquette git « vX.Y.Z » sur le dépôt de l'Atelier (remote origin), annotée avec ses

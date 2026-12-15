@@ -7123,11 +7123,17 @@ window.quandPc = () => {
   bandeauModule();
   if (retour && chat.charge) afficheHistorique().catch(() => {});
 };
-// sur le site, le module Claude de ce PC en retard d'une version (telephone.js › majModule) : la page du module, qui
-// l'installe (son bandeau « Mettre à jour », verifierVersion), s'ouvre dans un onglet
+// sur le site, le module Claude de ce PC en retard d'une version (telephone.js › majModule) : « Mettre à jour » le lui
+// fait installer par le pont, sans ouvrir d'onglet ; il redémarre, et le bandeau part quand il revient à jour (quandPc).
+// Un module d'avant 2.6.5 : sa page, qui l'installe (son bandeau, verifierVersion), s'ouvre dans un onglet
 function bandeauModule() {
   const m = TELEPHONE.majModule && TELEPHONE.majModule();
-  if (!m || $("#bandeau-maj")) return;
+  const deja = $("#bandeau-maj");
+  if (!m && deja) {
+    if (deja.classList.contains("en-cours")) toast("Module Claude à jour");
+    deja.remove();
+  }
+  if (!m || deja) return;
   try { if (sessionStorage.getItem("maj-plus-tard") === m.version) return; } catch (_) {}
   $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-maj" id="bandeau-maj" role="status">
     <p class="maj-texte"><strong><span class="maj-large">Nouvelle version du module Claude</span><span class="maj-etroit">Module Claude</span> ${esc(m.version)}</strong></p>
@@ -7136,9 +7142,22 @@ function bandeauModule() {
       <button class="btn btn-petit btn-discret" id="maj-plus-tard" aria-label="Plus tard">${ico("fermer")}<span class="maj-large">Plus tard</span></button>
     </div>
   </div>`);
-  const fermer = () => { try { sessionStorage.setItem("maj-plus-tard", m.version); } catch (_) {} $("#bandeau-maj").remove(); };
+  const b = $("#bandeau-maj"), actions = $(".maj-actions", b);
+  const fermer = () => { try { sessionStorage.setItem("maj-plus-tard", m.version); } catch (_) {} b.remove(); };
+  const etape = (t) => { b.classList.add("en-cours"); actions.innerHTML = `<span class="maj-etape">${t}</span>`; };
+  const echec = (t) => { b.classList.remove("en-cours"); actions.innerHTML = `<span class="erreur petit">${esc(t)}</span>`; };
   $("#maj-plus-tard").onclick = fermer;
-  $("#maj-installer").onclick = () => { window.open(m.adresse, "_blank", "noopener"); fermer(); };
+  $("#maj-installer").onclick = async () => {
+    if (!m.pont) { window.open(m.adresse, "_blank", "noopener"); fermer(); return; }
+    etape("Mise à jour…");
+    try { await TELEPHONE.installerModule(); }
+    catch (e) {
+      if (e.statut === 423) { fermer(); return toast(e.message); }     // occupé : il s'installera seul après
+      if (e.statut !== 0 && !e.absent) return echec(e.message || String(e));   // coupé : il redémarre déjà
+    }
+    etape("Redémarrage…");
+    setTimeout(() => { if (b.isConnected && b.classList.contains("en-cours")) echec("Le module ne redémarre pas : relance « Atelier MTG » sur ce PC."); }, 300000);
+  };
 }
 
 route();

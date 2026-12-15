@@ -1715,17 +1715,22 @@
     return true; };
   let pc = null, claudeActif = false, essaiPc = 0;
   addEventListener("online", () => setTimeout(() => chercherPc().catch(() => {}), 2000));   // le réseau revient
-  // le module Claude de ce PC, en retard sur la dernière version (version.py quand le site a été construit) : sa page
-  // propose « Mettre à jour ». Seulement une fois qu'il a pu la voir : il regarde au lancement, puis toutes les heures
-  // (mise_a_jour.INTERVALLE) ; avant, sa page n'aurait pas encore le bouton. {version, adresse} ou null
+  // le module Claude de ce PC, en retard sur la dernière version (version.py quand le site a été construit) : le site
+  // propose « Mettre à jour ». Seulement 2 h après la publication : le module regarde au lancement, puis toutes les heures
+  // (mise_a_jour.INTERVALLE), et s'installe seul quand rien ne tourne ; le bandeau ne sert qu'à un module occupé ou en
+  // échec. Depuis 2.6.7, le site le lui fait installer par le pont (pont: true) ; 2.6.5 et 2.6.6, qui s'installent seuls
+  // mais refusent cette demande, n'ont pas de bandeau ; plus ancien, sa page s'ouvre (son propre bouton).
+  // {version, adresse, pont} ou null
   const MODULE_DERNIER = { version: "__VERSION_MODULE__", publiee: "__MODULE_PUBLIEE__" };
   function majModule() {
     const n = (v) => String(v || "").split(".").map((x) => parseInt(x, 10) || 0);
     if (!pc || !pc.version) return null;
     const a = n(pc.version), b = n(MODULE_DERNIER.version), i = [0, 1, 2].find((k) => a[k] !== b[k]);
     if (i === undefined || a[i] > b[i] || !(Date.now() - Date.parse(MODULE_DERNIER.publiee) > 2 * 3600000)) return null;
-    return { version: MODULE_DERNIER.version, adresse: `http://127.0.0.1:${pc.port}/` };
+    if (pcAuMoins("2.6.5") && !pcAuMoins("2.6.7")) return null;
+    return { version: MODULE_DERNIER.version, adresse: `http://127.0.0.1:${pc.port}/`, pont: pcAuMoins("2.6.7") };
   }
+  const installerModule = () => auPc("/api/mise-a-jour", { method: "POST", body: {} });
   // Depuis 2.5.0, le site joint le PC par le relais (relais/relais.js) : le PC y garde une connexion ouverte, le site
   // ouvre la sienne au même canal, et aucun navigateur ne demande d'autorisation. Le canal et la preuve du PC sont tirés
   // du secret (relais_pont.py) ; chaque demande est signée avec lui. Un PC en 2.4.0 (pont.json sans « relais ») se
@@ -3062,7 +3067,7 @@
     installer: () => { ecrireLocal(PLUS_TARD, "0"); bandeauInstaller(); },     // Options : le bandeau, même après « Plus tard »
     enregistrerFichier,
     preparerJeu,
-    appairerModule, chercherPc: () => chercherPc().catch(() => {}), moduleVu: () => lireLocal(MODULE_VU) === "1", majModule,   // le module Claude
+    appairerModule, chercherPc: () => chercherPc().catch(() => {}), moduleVu: () => lireLocal(MODULE_VU) === "1", majModule, installerModule,   // le module Claude
     ordi: ORDI,                                                       // (app.js › vueModule, surPC)
   };
 
