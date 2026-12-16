@@ -694,6 +694,17 @@ class EssaisArticles(unittest.TestCase):
         self.assertIn('<meta property="og:image:width" content="1600">', page)
         self.assertIn('<meta property="og:image:height" content="900">', page)
 
+    def test_blocs_interactifs(self):
+        # un bloc connu reste, vide (ce que le BO y montre part) ; un inconnu devient du texte ; dans un paragraphe, il le coupe
+        a = self.poster(titre="Blocs", etat="publie", contenu='<p>Avant</p><div class="bloc" data-bloc="analyse" contenteditable="false">'
+                        'Analyse</div><div data-bloc="pirate" onclick="x()">Texte</div><p>a<div data-bloc="gabarit"></div>b</p>').json["article"]
+        self.assertEqual(a["contenu"], '<p>Avant</p>\n<div class="bloc" data-bloc="analyse"></div>\n<p>Texte</p>\n<p>a</p>\n'
+                         '<div class="bloc" data-bloc="gabarit"></div>\n<p>b</p>\n')
+        page = self.lire("articles", a["adresse"], "index.html")
+        self.assertIn('<div class="bloc" data-bloc="analyse"></div>', page)
+        self.assertIn('<div class="bloc" data-bloc="gabarit"></div>', page)
+        self.assertNotIn("pirate", page)
+
     def test_refaire_pages(self):
         a = self.poster(etat="publie").json["article"]
         chemin = os.path.join(self.fr, "articles", a["adresse"], "index.html")

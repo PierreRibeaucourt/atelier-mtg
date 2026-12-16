@@ -20,7 +20,10 @@
     image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="m21 16-5-5-9 9"/>',
     tableau: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 10h18M3 15h18M9.5 4.5v15M15 4.5v15"/>',
     carte: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7.5h6M9 17h6"/><circle cx="12" cy="12" r="2.2"/>',
+    bloc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/>',
   };
+  // les blocs interactifs qu'un article peut contenir (serveur/articles.py › BLOCS_INTERACTIFS, app.js › BLOCS_ARTICLE)
+  const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"]];
   const icone = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ICONES[n] || ""}</svg>`;
   const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
   // comme serveur/articles.py › adresse_de
@@ -91,6 +94,7 @@
             <button type="button" data-cmd="carte" title="Carte" aria-label="Carte">${icone("carte")}<span>Carte</span></button>
             <button type="button" data-cmd="image" title="Image" aria-label="Image">${icone("image")}</button>
             <button type="button" data-cmd="tableau" title="Tableau" aria-label="Tableau">${icone("tableau")}</button>
+            <button type="button" data-cmd="bloc" title="Bloc interactif" aria-label="Bloc interactif">${icone("bloc")}</button>
           </div>
           <div class="bo-outils bo-outils-tableau" hidden>
             <button type="button" data-tab="ligne">+ Ligne</button><button type="button" data-tab="colonne">+ Colonne</button>
@@ -149,6 +153,7 @@
     $("#bo-seo").value = c.titre_seo;
     $("#bo-desc").value = c.description;
     $("#bo-corps").innerHTML = c.contenu || "<p><br></p>";
+    figerBlocs();
     ed.une = c.image;
   }
 
@@ -332,6 +337,7 @@
     else if (c === "lien") return modaleLien();
     else if (c === "carte") return modaleCarte();
     else if (c === "image") return $("#bo-fichier").click();
+    else if (c === "bloc") return modaleBloc();
     else if (c === "tableau") {
       const cellules = (b) => Array.from({ length: 3 }, () => `<${b}><br></${b}>`).join("");
       document.execCommand("insertHTML", false, `<table><thead><tr>${cellules("th")}</tr></thead><tbody><tr>${cellules("td")}</tr><tr>${cellules("td")}</tr></tbody></table><p><br></p>`);
@@ -358,6 +364,31 @@
     }
     majOutils();
     modifie();
+  }
+
+  // ------------------------------------------------------------------ bloc interactif : dessiné par la page de l'article
+  // Ici, un cadre qui dit lequel (style.css › .bo-corps .bloc) ; on ne tape pas dedans, il se supprime comme une image.
+  const nomBloc = (k) => (BLOCS.find((x) => x[0] === k) || [k, k])[1];
+  function figerBlocs() {
+    for (const b of $$("#bo-corps .bloc[data-bloc]")) {
+      b.contentEditable = "false";
+      b.dataset.nom = nomBloc(b.dataset.bloc);
+    }
+  }
+  function modaleBloc() {
+    const plage = plageCourante();
+    ouvrirModale(`<h2>Bloc interactif</h2>
+      <div class="bo-blocs">${BLOCS.map(([k, lib]) => `<button type="button" class="btn" data-bloc="${k}">${esc(lib)}</button>`).join("")}</div>`, (m) => {
+      $$("[data-bloc]", m).forEach((b) => {
+        b.onclick = () => {
+          fermerModale();
+          remettre(plage);
+          document.execCommand("insertHTML", false, `<div class="bloc" data-bloc="${b.dataset.bloc}"></div><p><br></p>`);
+          figerBlocs();
+          modifie();
+        };
+      });
+    });
   }
 
   // ------------------------------------------------------------------ lien

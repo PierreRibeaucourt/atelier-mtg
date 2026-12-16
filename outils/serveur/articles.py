@@ -117,7 +117,9 @@ def media(cfg, octets):
 # ---------------------------------------------------------------- le HTML du BO, nettoyé
 
 BLOCS = {"p", "h2", "h3", "ul", "ol", "li", "blockquote", "figure", "figcaption", "table", "thead", "tbody", "tr", "th",
-         "td", "hr"}
+         "td", "hr", "div"}
+# les blocs interactifs (<div class="bloc" data-bloc="…">, vides) que app.js › blocsArticle dessine dans la page
+BLOCS_INTERACTIFS = {"couleurs", "gabarit", "analyse"}
 EN_LIGNE = {"strong", "em", "a", "span", "br", "img", "s"}
 RENOMMER = {"b": "strong", "i": "em", "h1": "h2", "h4": "h3", "h5": "h3", "h6": "h3", "strike": "s", "del": "s"}
 VIDES = {"br", "img", "hr"}
@@ -148,8 +150,8 @@ class _Lecteur(HTMLParser):
             return
         if self.jete:
             return
-        if tag == "div":                                  # un bloc quelconque : un paragraphe (vide, il disparaît)
-            tag = "p"
+        if tag == "div" and dict(attrs).get("data-bloc") not in BLOCS_INTERACTIFS:
+            tag = "p"                                     # un bloc quelconque : un paragraphe (vide, il disparaît)
         if tag not in BLOCS and tag not in EN_LIGNE:
             return
         if tag in BLOCS and tag not in ("li", "figcaption", "td", "th", "tr", "thead", "tbody"):
@@ -166,7 +168,7 @@ class _Lecteur(HTMLParser):
             return
         self.handle_starttag(tag, attrs)
         tag = RENOMMER.get(tag, tag)
-        if tag not in VIDES and not self.jete and self.pile[-1].tag == ("p" if tag == "div" else tag):
+        if tag not in VIDES and not self.jete and self.pile[-1].tag in (("p", "div") if tag == "div" else (tag,)):
             self.pile.pop()
 
     def handle_endtag(self, tag):
@@ -176,9 +178,9 @@ class _Lecteur(HTMLParser):
             return
         if self.jete:
             return
-        tag = "p" if tag == "div" else tag
+        fermes = ("p", "div") if tag == "div" else (tag,)
         for i in range(len(self.pile) - 1, 0, -1):
-            if self.pile[i].tag == tag:
+            if self.pile[i].tag in fermes:
                 del self.pile[i:]
                 return
 
@@ -230,6 +232,8 @@ def _attrs(n, cfg):
         return None
     if n.tag in ("th", "td"):
         return {k: a[k] for k in ("colspan", "rowspan") if re.fullmatch(r"[1-9]\d?", a.get(k, ""))}
+    if n.tag == "div":
+        return {"class": "bloc", "data-bloc": a["data-bloc"]} if a.get("data-bloc") in BLOCS_INTERACTIFS else None
     return {}
 
 
@@ -241,7 +245,7 @@ def _propre(n, cfg, parent="#racine"):
             res.append(e)
             continue
         attrs = _attrs(e, cfg)
-        enfants = _propre(e, cfg, e.tag)
+        enfants = [] if e.tag == "div" and attrs else _propre(e, cfg, e.tag)   # un bloc interactif : vide
         if attrs is None:                       # balise refusée (lien douteux, span ordinaire) : son contenu reste
             res.extend(enfants)
             continue
@@ -257,7 +261,7 @@ def _propre(n, cfg, parent="#racine"):
 def _vide(x):
     if isinstance(x, str):
         return not x.strip()
-    if x.tag in ("img", "hr"):
+    if x.tag in ("img", "hr", "div"):
         return False
     if x.tag == "br":
         return True
