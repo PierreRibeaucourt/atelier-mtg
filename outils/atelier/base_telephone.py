@@ -52,6 +52,34 @@ def alleger(b):
     return dict(format=FORMAT, date=b["date"], date_fr=b.get("date_fr"), cartes=cartes, tags=tags, editions=b["editions"])
 
 
+# le rôle d'une carte dans le gabarit d'un deck Commander (app.js › GABARIT_ROLES), d'après ses familles (recherche.FAMILLES)
+TERRAIN, RAMP, PIOCHE, REPONSE, BALAYAGE, GAME_CHANGER, BANNIE = 1, 2, 4, 8, 16, 32, 64
+
+
+def gabarit(b):
+    """Pour les articles du site (app.js › blocs « analyse » et « gabarit ») : chaque carte jouable, avec son rôle dans le
+    gabarit d'un deck Commander et son prix, ≈ 300 Ko au lieu des 10 Mo de la base. {v, date, c: [[nom, nom français
+    ou "", drapeaux, prix en centimes]]}. None sans la base en mémoire (recherche.base), ou si elle n'est pas celle-ci."""
+    import recherche
+    rb = recherche.base()
+    if not rb or rb.get("date") != b.get("date"):
+        return None
+    jouables = [x for x in rb["cartes"] if x["spe"] not in recherche.HORS_JEU and not x["dig"] and not x["fun"]
+                and x.get("cl") in ("legal", "banned")]
+    recherche.fonctions_cartes([])                      # les étiquettes de chaque famille (rb["familles"]), une fois
+    cartes = []
+    for x in jouables:                                  # par carte, pas par nom : deux cartes portent parfois le même
+        fam = {lib for lib, tags in rb["familles"] if x["_tg"] & tags}
+        d = (TERRAIN if "Land" in (x.get("t") or "").split(" // ")[0] else 0) \
+            | (RAMP if "Ramp" in fam else 0) | (PIOCHE if "Pioche" in fam else 0) \
+            | (BALAYAGE if "Balayages" in fam else REPONSE if fam & {"Removal", "Contresorts"} else 0) \
+            | (GAME_CHANGER if x.get("gc") else 0) | (BANNIE if x.get("cl") == "banned" else 0)
+        fr = x.get("fr") or ""
+        cartes.append([x["n"], "" if fr == x["n"] else fr, d, round((x.get("eur") or 0) * 100)])
+    donnees = dict(v=1, date=b["date"], c=cartes)
+    return gzip.compress(json.dumps(donnees, ensure_ascii=False, separators=(",", ":")).encode(), compresslevel=9, mtime=0)
+
+
 def ecrire(b, dossier):
     os.makedirs(dossier, exist_ok=True)
     donnees = json.dumps(alleger(b), ensure_ascii=False, separators=(",", ":")).encode()
@@ -68,6 +96,11 @@ def ecrire(b, dossier):
     index["noms"] = f"noms-{hashlib.sha1(noms).hexdigest()[:12]}.json.gz"
     with open(os.path.join(dossier, index["noms"]), "wb") as f:
         f.write(noms)
+    g = gabarit(b)
+    if g:
+        index["gabarit"] = f"gabarit-{hashlib.sha1(g).hexdigest()[:12]}.json.gz"
+        with open(os.path.join(dossier, index["gabarit"]), "wb") as f:
+            f.write(g)
     with open(os.path.join(dossier, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f)
     return index
