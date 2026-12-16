@@ -244,9 +244,16 @@ def ecrire_deck(cfg, pseudo, slug, deck, donnees, image=None, budget=None, index
 def ecrire_pseudo(cfg, pseudo, decks):
     """<pseudo>/ : ses decks partagés (comme partage._accueil). decks : [(deck, slug, {resume, cartes, image, fonctions})]."""
     dossier, url = _dans(cfg, pseudo), f"{cfg.url}{pseudo}/"
-    if not decks:
-        if os.path.isdir(dossier):
-            shutil.rmtree(dossier)
+    if not decks:                       # plus de deck public : plus de page du pseudo, mais ses pages non répertoriées restent
+        for f in ("index.html", "donnees.js"):
+            try:
+                os.remove(os.path.join(dossier, f))
+            except OSError:
+                pass
+        try:
+            os.rmdir(dossier)           # vide : plus aucune page
+        except OSError:
+            pass
         return
     resumes = sorted((dict(x["resume"]) for _, _, x in decks), key=lambda r: str(r.get("titre", "")))
     fonctions = next((x["fonctions"] for _, _, x in decks if x.get("fonctions")), None)

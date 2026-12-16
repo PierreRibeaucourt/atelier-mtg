@@ -494,6 +494,22 @@ class EssaisPages(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.pages, "joueur")))   # le compte supprimé emporte ses pages
         self.assertNotIn("joueur", self.lire("sitemap.xml"))
 
+    def test_pages_non_repertoriees_seules(self):
+        """Sans deck public, la page du pseudo n'existe pas, mais celles de ses decks non répertoriés restent."""
+        h, _ = self.connecter()
+        self.partager(h, pseudo="joueur", visibilite="non-repertorie")
+        self.assertIn("noindex", self.lire("joueur", "kels", "index.html"))
+        self.assertFalse(os.path.exists(os.path.join(self.pages, "joueur", "index.html")))
+        self.partager(h, deck="Deck Tromo", d=donnees("Deck Tromo", titre="Tromo"))
+        self.assertIn('"liens":{"Deck Tromo":"tromo/"}', self.lire("joueur", "donnees.js"))
+        self.c.post("/partages/retirer", json={"deck": "Deck Tromo"}, headers=h)
+        self.assertFalse(os.path.exists(os.path.join(self.pages, "joueur", "index.html")))
+        self.assertIn("noindex", self.lire("joueur", "kels", "index.html"))
+        serveur.refaire_pages(self.reglages)
+        self.assertIn("noindex", self.lire("joueur", "kels", "index.html"))
+        self.c.post("/partages/retirer", json={"deck": "Deck Kels"}, headers=h)
+        self.assertFalse(os.path.exists(os.path.join(self.pages, "joueur")))
+
     def test_refaire_pages(self):
         h, _ = self.connecter()
         self.partager(h, pseudo="joueur")
