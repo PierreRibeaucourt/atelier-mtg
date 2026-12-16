@@ -7257,3 +7257,214 @@ if (PC && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
   caches.open("atelier-eteint").then((c) => c.add("/eteint")).catch(() => {});     // sa version du jour : bouton Lancer ou non
 }
+
+// ------------------------------------------------------------------ les blocs interactifs des articles
+// Le BO les pose dans un article (<div class="bloc" data-bloc="…">, serveur/articles.py › BLOCS_INTERACTIFS) : vides
+// dans la page (le texte autour se lit sans eux), dessinés ici. Les couleurs et le style de deck choisis servent à tous
+// les blocs de la page, et restent d'une visite à l'autre.
+const PREF_ARTICLE = "atelier-article";
+const GABARIT_STYLES = [["agressif", "Agressif"], ["equilibre", "Équilibré"], ["controle", "Contrôle"]];
+// [clé, libellé, drapeau de la carte (base_telephone.py › gabarit), critères de la recherche]
+const GABARIT_ROLES = [["terrains", "Terrains", 1, "types=LA"], ["ramp", "Ramp", 2, "fn=ramp"], ["pioche", "Pioche", 4, "fn=pioche"],
+  ["reponses", "Réponses ciblées", 8, "fn=spot"], ["balayages", "Rase-board", 16, "fn=balayage"]];
+const GABARIT_CIBLES = {             // [au moins, au plus] ; la grille prend le milieu, le plan de jeu le reste
+  agressif: { terrains: [34, 36], ramp: [8, 10], pioche: [9, 11], reponses: [6, 8], balayages: [0, 2] },
+  equilibre: { terrains: [36, 38], ramp: [9, 11], pioche: [10, 12], reponses: [8, 10], balayages: [2, 4] },
+  controle: { terrains: [37, 39], ramp: [10, 12], pioche: [11, 13], reponses: [10, 12], balayages: [4, 6] },
+};
+const GC_DRAPEAU = 32, BANNIE_DRAPEAU = 64;
+const prefArticle = () => { try { return JSON.parse(localStorage.getItem(PREF_ARTICLE) || "{}") || {}; } catch (_) { return {}; } };
+const styleArticle = () => (GABARIT_CIBLES[prefArticle().style] ? prefArticle().style : "equilibre");
+const couleursArticle = () => [...String(prefArticle().couleurs || "")].filter((k) => "WUBRG".includes(k)).join("");
+function majPrefArticle(m) {
+  try { localStorage.setItem(PREF_ARTICLE, JSON.stringify({ ...prefArticle(), ...m })); } catch (_) { /* navigation privée */ }
+  document.dispatchEvent(new CustomEvent("pref-article"));
+}
+// une recherche de cartes, dans les couleurs choisies (identité de couleur : les cartes jouables dans le deck)
+function lienRechercheArticle(crit) {
+  const p = new URLSearchParams(crit), c = couleursArticle();
+  if (c) { p.set("coul", c); p.set("id", "1"); } else { p.delete("coul"); p.delete("id"); }
+  if (!p.has("ordre")) p.set("ordre", "pop");
+  p.set("r", "1");
+  return (PARTAGE.recherche || "/fr/recherche/") + "#/recherche?" + p.toString();
+}
+// les liens de l'article vers la recherche suivent les couleurs choisies
+function lierRecherchesArticle() {
+  for (const a of $$('.art-corps a[href*="#/recherche?"]')) {
+    if (!a.dataset.crit) a.dataset.crit = a.getAttribute("href").split("#/recherche?")[1] || "";
+    a.href = lienRechercheArticle(a.dataset.crit);
+  }
+}
+const segmentsStyle = (actif) => `<div class="segments bloc-styles" role="group" aria-label="Style du deck">${GABARIT_STYLES
+  .map(([k, lib]) => `<button type="button" data-style="${k}" class="${k === actif ? "actif" : ""}" aria-pressed="${k === actif}">${lib}</button>`).join("")}</div>`;
+function brancherStyles(el) {
+  for (const b of $$("[data-style]", el)) b.onclick = () => majPrefArticle({ style: b.dataset.style });
+}
+
+function blocCouleurs(el) {
+  const dessiner = () => {
+    const c = couleursArticle();
+    el.innerHTML = `<span class="bloc-titre">Vos couleurs</span><div class="couleurs-choix" role="group" aria-label="Vos couleurs">${[..."WUBRG"]
+      .map((k) => `<button type="button" data-k="${k}" class="${c.includes(k) ? "actif" : ""}" aria-pressed="${c.includes(k)}" title="${NOMS_COULEURS[k]}">${symbole(k)}</button>`).join("")}</div>`;
+    for (const b of $$("[data-k]", el)) b.onclick = () => {
+      const k = b.dataset.k, now = couleursArticle();
+      majPrefArticle({ couleurs: [..."WUBRG"].filter((x) => (x === k ? !now.includes(x) : now.includes(x))).join("") });
+    };
+  };
+  dessiner();
+  document.addEventListener("pref-article", dessiner);
+}
+
+// le gabarit des 100 cartes : une case par carte, coloriée par rôle
+function blocGabarit(el) {
+  let vu = "";                                       // le rôle montré (survol, toucher) : les autres s'effacent
+  const dessiner = () => {
+    const st = styleArticle(), cib = GABARIT_CIBLES[st];
+    const roles = GABARIT_ROLES.map(([k, lib, , crit]) => ({ k, lib, crit, n: Math.round((cib[k][0] + cib[k][1]) / 2), de: cib[k] }));
+    const plan = 99 - roles.reduce((s, r) => s + r.n, 0);
+    const lignes = [{ k: "commandant", lib: "Commandant", n: 1 }, ...roles, { k: "plan", lib: "Plan de jeu", n: plan }];
+    const cases = lignes.flatMap((r) => Array.from({ length: r.n }, () => `<i class="g-${r.k}"></i>`)).join("");
+    el.innerHTML = `${segmentsStyle(st)}
+      <div class="gab">
+        <div class="gab-grille" role="img" aria-label="${esc(lignes.map((r) => `${r.n} ${r.lib.toLowerCase()}`).join(", "))}">${cases}</div>
+        <ul class="gab-legende">${lignes.map((r) => `<li data-role="${r.k}" tabindex="0"><i class="g-${r.k}"></i><span class="gab-lib">${r.lib}</span>
+          <b>${r.n}</b>${r.de ? `<span class="muet petit">${r.de[0]}–${r.de[1]}</span>` : "<span></span>"}
+          ${r.crit ? `<a class="petit" href="${esc(lienRechercheArticle(r.crit + "&prixmax=2"))}">Cartes</a>` : "<span></span>"}</li>`).join("")}</ul>
+      </div>`;
+    brancherStyles(el);
+    if (vu) setTimeout(() => montrer(vu));
+    const montrer = (k) => {
+      vu = k;
+      for (const i of $$(".gab-grille i", el)) i.classList.toggle("eteint", !!k && i.className.split(" ")[0] !== "g-" + k);
+      for (const li of $$("[data-role]", el)) li.classList.toggle("eteint", !!k && li.dataset.role !== k);
+    };
+    for (const li of $$("[data-role]", el)) {
+      li.onmouseenter = li.onfocus = () => montrer(li.dataset.role);
+      li.onmouseleave = li.onblur = () => montrer("");
+    }
+    for (const i of $$(".gab-grille i", el)) {
+      i.onmouseenter = () => montrer(i.className.split(" ")[0].slice(2));
+      i.onmouseleave = () => montrer("");
+    }
+  };
+  dessiner();
+  document.addEventListener("pref-article", dessiner);
+}
+
+// ---- « Analysez votre deck » : la liste collée, comparée au gabarit
+let indexGabarit = null;
+function chargerGabarit() {
+  return indexGabarit || (indexGabarit = (async () => {
+    const base = PARTAGE.base || "https://app.atelier-mtg.com/base/";
+    const idx = await (await fetch(base + "index.json", { cache: "no-store" })).json();
+    if (!idx.gabarit) throw new Error("L'analyse n'est pas encore disponible : réessayez dans quelques heures.");
+    const r = await fetch(base + idx.gabarit);
+    if (!r.ok) throw new Error("Les cartes n'ont pas pu être chargées : réessayez dans un moment.");
+    const oct = new Uint8Array(await r.arrayBuffer());
+    const flux = new Blob([oct]).stream();
+    const d = await new Response(oct[0] === 0x1f && oct[1] === 0x8b ? flux.pipeThrough(new DecompressionStream("gzip")) : flux).json();
+    const parNom = new Map(), cle = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+    for (const c of d.c) {
+      const x = { nom: c[0], fr: c[1], d: c[2], prix: c[3] / 100 };
+      for (const n of [c[0], c[1], ...c[0].split(" // ").slice(0, 1), ...(c[1] ? c[1].split(" // ").slice(0, 1) : [])]) {
+        if (n && !parNom.has(cle(n))) parNom.set(cle(n), x);
+      }
+    }
+    return { trouver: (n) => parNom.get(cle(n)) || null };
+  })().catch((e) => { indexGabarit = null; throw e; }));
+}
+// une liste de Moxfield, Archidekt, MTG Arena, MTGO… : [{n, nom, cmd}] (les sections « Sideboard », « Maybeboard » écartées)
+function lireListeArticle(texte) {
+  const res = [];
+  let section = "";
+  for (let l of String(texte || "").split(/\r?\n/)) {
+    l = l.trim();
+    if (!l) continue;
+    const s = l.match(/^(?:\/\/\s*)?(commanders?|commandants?|deck|main|mainboard|main deck|sideboard|maybeboard|considering|companions?|compagnons?)\s*(?:\(\d+\))?\s*:?$/i);
+    if (s) { section = s[1].toLowerCase(); continue; }
+    if (l.startsWith("//") || l.startsWith("#")) continue;
+    if (/^(sideboard|maybeboard|considering)/.test(section)) continue;
+    const m = l.match(/^(?:SB:\s*)?(\d+)\s*x?\s+(.+)$/i) || [null, "1", l];
+    let nom = m[2].replace(/\s*\^[^^]*\^\s*$/, "").replace(/\s*\[[^\]]*\]\s*$/, "").replace(/\s*\*[A-Z]+\*\s*$/, "")
+      .replace(/\s+\([A-Za-z0-9]{2,6}\)(?:\s+[\p{L}\p{N}_★-]+)?\s*$/u, "").trim();
+    if (nom) res.push({ n: parseInt(m[1], 10) || 1, nom, cmd: section.startsWith("command") });
+  }
+  return res;
+}
+// le lien instantané du deck (voir/ de l'appli en ligne : telephone.js › lireLien) : sa page complète, sans compte
+async function lienVoirArticle(texte) {
+  const flux = new Blob([JSON.stringify({ l: texte, t: "Mon deck" })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const o = new Uint8Array(await new Response(flux).arrayBuffer());
+  let b = "";
+  for (const x of o) b += String.fromCharCode(x);
+  return MES_DECKS_URL + "voir/#" + btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function blocAnalyse(el) {
+  let res = null;                                    // la dernière analyse : redessinée quand le style change
+  el.innerHTML = `<label class="bloc-titre" for="analyse-liste">Votre liste</label>
+    <textarea id="analyse-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+    <div class="analyse-actions"><button type="button" class="btn btn-accent">Analyser</button></div>
+    <div class="analyse-res" aria-live="polite"></div>`;
+  const zone = $(".analyse-res", el), bouton = $("button", el), champ = $("textarea", el);
+  const dessiner = () => {
+    if (!res) return;
+    const st = styleArticle(), cib = GABARIT_CIBLES[st], { cartes, inconnues, total, lien } = res;
+    const compte = (f) => cartes.reduce((s, c) => s + (f(c) ? c.n : 0), 0);
+    const terrain = (c) => c.x.d & 1;
+    const lignes = GABARIT_ROLES.map(([k, lib, drap]) => {
+      const n = compte((c) => (k === "terrains" ? terrain(c) : !terrain(c) && c.x.d & drap)), [a, b] = cib[k];
+      const etat = n < a ? ["manque", `${a - n} de moins que le repère`] : n > b ? ["trop", `${n - b} de plus que le repère`] : ["ok", "dans le repère"];
+      return `<tr class="an-${etat[0]}"><th scope="row">${lib}</th><td><b>${n}</b></td><td class="muet">${a}–${b}</td>
+        <td><span class="an-etat">${etat[0] === "ok" ? ico("coche") : etat[0] === "manque" ? "−" : "+"}</span><span class="an-texte">${etat[1]}</span></td></tr>`;
+    });
+    const plan = compte((c) => !terrain(c) && !(c.x.d & 30));
+    const gc = cartes.filter((c) => c.x.d & GC_DRAPEAU), rapides = gc.filter((c) => MANA_RAPIDE.includes(c.x.nom));
+    const bannies = cartes.filter((c) => c.x.d & BANNIE_DRAPEAU);
+    const nbGc = gc.reduce((s, c) => s + c.n, 0), nbRapides = rapides.reduce((s, c) => s + c.n, 0);
+    const lim = CRITERES_BRACKET.find(([k]) => k === "gc")[2], limR = CRITERES_BRACKET.find(([k]) => k === "rapides")[2];
+    const min = [0, 1, 2, 3, 4].find((i) => nbGc <= lim[i] && nbRapides <= limR[i]);
+    const bracket = min <= 1 ? "1 ou 2 possibles" : `${min + 1} au minimum`;
+    const prix = cartes.reduce((s, c) => s + c.x.prix * c.n, 0);
+    const nomCarte = (c) => `<span class="nc" data-apercu="${esc(c.x.nom)}">${esc(c.x.fr || c.x.nom)}</span>`;
+    zone.innerHTML = `<p class="an-resume">${total} carte${total > 1 ? "s" : ""}${total !== 100 ? ` <span class="muet">(un deck Commander en compte 100)</span>` : ""}</p>
+      ${segmentsStyle(st)}
+      <div class="art-tableau"><table class="an-table"><thead><tr><th>Rôle</th><th>Deck</th><th>Repère</th><th></th></tr></thead>
+      <tbody>${lignes.join("")}<tr><th scope="row">Autres cartes</th><td><b>${plan}</b></td><td class="muet">le reste</td><td></td></tr></tbody></table></div>
+      <ul class="an-plus">
+        <li><b>Game Changers : ${nbGc}</b>${nbRapides ? `, dont ${nbRapides} de mana rapide` : ""}${gc.length ? ` (${gc.map(nomCarte).join(", ")})` : ""}</li>
+        <li><b>Bracket : ${bracket}</b> <span class="muet">d'après les Game Changers ; les combos et les tours supplémentaires peuvent le faire monter</span></li>
+        ${bannies.length ? `<li class="an-bannie"><b>Bannie${bannies.length > 1 ? "s" : ""} en Commander :</b> ${bannies.map(nomCarte).join(", ")}</li>` : ""}
+        ${prix ? `<li><b>Prix Cardmarket : ${Math.round(prix)} €</b></li>` : ""}
+        ${inconnues.length ? `<li class="muet">Non reconnue${inconnues.length > 1 ? "s" : ""} : ${inconnues.map(esc).join(", ")}</li>` : ""}
+      </ul>
+      ${lien ? `<p><a class="btn" href="${esc(lien)}" target="_blank" rel="noopener">${ico("ouvrir")}Voir le deck en détail</a></p>` : ""}`;
+    brancherStyles(zone);
+  };
+  bouton.onclick = async () => {
+    const texte = champ.value, lus = lireListeArticle(texte);
+    if (!lus.length) { zone.innerHTML = `<p class="muet">Collez d'abord une liste, une carte par ligne.</p>`; return; }
+    bouton.disabled = true;
+    zone.innerHTML = `<p class="muet">Analyse…</p>`;
+    try {
+      const idx = await chargerGabarit(), cartes = [], inconnues = [];
+      for (const e of lus) { const x = idx.trouver(e.nom); if (x) cartes.push({ ...e, x }); else inconnues.push(e.nom); }
+      const lien = typeof CompressionStream === "function" ? await lienVoirArticle(texte).catch(() => "") : "";
+      res = { cartes, inconnues, total: lus.reduce((s, e) => s + e.n, 0), lien };
+      dessiner();
+    } catch (e) {
+      zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`;
+    } finally { bouton.disabled = false; }
+  };
+  document.addEventListener("pref-article", dessiner);
+}
+
+const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse };
+function blocsArticle() {
+  for (const el of $$(".art-corps .bloc[data-bloc]")) {
+    const f = BLOCS_ARTICLE[el.dataset.bloc];
+    if (f) { el.classList.add("bloc-" + el.dataset.bloc); f(el); }
+  }
+  lierRecherchesArticle();
+  document.addEventListener("pref-article", lierRecherchesArticle);
+}
+if (PAGE_ARTICLE && PARTAGE.page === "article") blocsArticle();
