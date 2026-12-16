@@ -492,9 +492,16 @@ def nouveautes():
     return res
 
 
+def game_changers_changes():
+    """La liste officielle des Game Changers (infos_cartes) n'est plus celle de la base : Wizards l'a revue depuis."""
+    officiels = set(ic.game_changers().get("noms") or [])
+    return bool(officiels) and officiels != {x["n"] for x in _base["cartes"] if x.get("gc")}
+
+
 def verifier(force=False):
-    """Refait la base si Scryfall a de nouvelles cartes (et que son fichier complet les contient déjà), ou si elle a plus
-    d'une semaine. force=True : la refait dans tous les cas (bouton « Mettre à jour maintenant »)."""
+    """Refait la base si Scryfall a de nouvelles cartes ou une autre liste de Game Changers (et que son fichier complet
+    en tient déjà compte), ou si elle a plus d'une semaine. force=True : la refait dans tous les cas (bouton « Mettre à
+    jour maintenant »)."""
     b = _base
     if etat["actif"]:
         return
@@ -503,7 +510,7 @@ def verifier(force=False):
     nouv = nouveautes()
     suivi.update(verifie=time.time(), nouveautes=nouv)
     vieille = time.time() - b["date"] > DUREE
-    if nouv or vieille:
+    if nouv or vieille or game_changers_changes():
         _, _, maj = _fichier_complet("default_cards", avec_date=True)
         if vieille or maj > (b.get("bulk") or ""):          # sinon : Scryfall n'a pas encore refait son fichier, on repassera
             construire()
