@@ -20,7 +20,7 @@ TABLES = {
                 "taille INT NOT NULL, maj BIGINT NOT NULL, PRIMARY KEY (compte, chemin)",
     "partages": "compte BIGINT NOT NULL, deck VARCHAR(200) NOT NULL, slug VARCHAR(80) NOT NULL, maj BIGINT NOT NULL, "
                 "resume {texte} NOT NULL, visibilite VARCHAR(20) NOT NULL DEFAULT 'public', "
-                "PRIMARY KEY (compte, deck), UNIQUE (compte, slug)",
+                "orpheline BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (compte, deck), UNIQUE (compte, slug)",
     # les pages des decks toutes prêtes (JSON compressé), faites par un appareil pour les autres : voir serveur › pages
     "pages": "compte BIGINT NOT NULL, deck VARCHAR(200) NOT NULL, empreinte CHAR(40) NOT NULL, niveau INT NOT NULL, "
              "maj BIGINT NOT NULL, taille INT NOT NULL, contenu {octets} NOT NULL, PRIMARY KEY (compte, deck)",
@@ -42,7 +42,8 @@ TABLES = {
     "articles_versions": "article BIGINT NOT NULL, quand BIGINT NOT NULL, contenu {texte} NOT NULL",
 }
 # les colonnes venues après la création des tables : ajoutées à une base qui ne les a pas encore
-AJOUTS = {"partages": {"visibilite": "VARCHAR(20) NOT NULL DEFAULT 'public'"}}
+# partages.orpheline : quand le deck de la page a quitté le compte (0 : il y est), voir serveur › retirer_orphelines
+AJOUTS = {"partages": {"visibilite": "VARCHAR(20) NOT NULL DEFAULT 'public'", "orpheline": "BIGINT NOT NULL DEFAULT 0"}}
 INDEX = {"envois": "cle, quand", "sessions": "compte", "mtgpics_cartes": "par, cree", "articles_versions": "article, quand"}
 
 

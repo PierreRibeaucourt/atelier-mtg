@@ -510,6 +510,39 @@ class EssaisPages(unittest.TestCase):
         self.c.post("/partages/retirer", json={"deck": "Deck Kels"}, headers=h)
         self.assertFalse(os.path.exists(os.path.join(self.pages, "joueur")))
 
+    def test_page_d_un_deck_supprime(self):
+        """Supprimé du compte par un appareil qui n'a pas retiré sa page : elle part ORPHELINE secondes plus tard ;
+        pas celle d'un deck renommé (elle suit son deck), revenu, ou republiée par un appareil en retard."""
+        from unittest import mock
+        h, _ = self.connecter()
+        liste = lambda deck: {"chemin": f"{deck}/archidekt.txt", "contenu": "1x Sol Ring\n", "base": None}  # noqa: E731
+        efface = lambda deck: {"chemin": f"{deck}/archidekt.txt", "contenu": None, "base": None}          # noqa: E731
+        decks = ["Deck Kels", "Deck Tromo", "Deck Test", "Deck Sefris", "Deck Retour"]
+        self.assertEqual(Essais.ecrire(self, h, [liste(d) for d in decks], force=True).status_code, 200)
+        self.partager(h, pseudo="joueur")
+        for d in decks[1:]:
+            self.partager(h, deck=d, d=donnees(d, titre=d[5:]))
+        t0 = serveur.maintenant()
+        Essais.ecrire(self, h, [efface(d) for d in decks[1:]], force=True)
+        self.c.post("/partages/renommer", json={"ancien": "Deck Sefris", "nouveau": "Deck Sefris II"}, headers=h)
+        Essais.ecrire(self, h, [liste("Deck Sefris II"), liste("Deck Retour")], force=True)
+        self.partager(h, deck="Deck Test", d=donnees("Deck Test", titre="Test"))      # un appareil qui ne le sait pas
+        noms = lambda: sorted(x["deck"] for x in self.c.get("/partages", headers=h).json["partages"])  # noqa: E731
+        self.assertEqual(noms(), ["Deck Kels", "Deck Retour", "Deck Sefris II", "Deck Test", "Deck Tromo"])  # le délai
+        with mock.patch.object(serveur, "maintenant", return_value=t0 + serveur.ORPHELINE):
+            self.assertEqual(noms(), ["Deck Kels", "Deck Retour", "Deck Sefris II"])
+        for slug in ("tromo", "test"):
+            self.assertFalse(os.path.exists(os.path.join(self.pages, "joueur", slug)))
+            self.assertNotIn(f"joueur/{slug}/", self.lire("sitemap.xml"))
+            self.assertNotIn(f"{slug}/", self.lire("joueur", "donnees.js"))
+        self.assertIn('"Deck Sefris II":"sefris/"', self.lire("joueur", "donnees.js"))     # même adresse qu'avant
+        # aussi quand le serveur refait toutes les pages ; le dernier deck parti emporte la page du pseudo
+        Essais.ecrire(self, h, [efface(d) for d in ("Deck Kels", "Deck Retour", "Deck Sefris II")], force=True)
+        with mock.patch.object(serveur, "maintenant", return_value=serveur.maintenant() + serveur.ORPHELINE):
+            self.assertEqual(serveur.refaire_pages(self.reglages), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.pages, "joueur")))
+        self.assertNotIn("joueur", self.lire("sitemap.xml"))
+
     def test_refaire_pages(self):
         h, _ = self.connecter()
         self.partager(h, pseudo="joueur")

@@ -62,6 +62,7 @@ QUOTA_PAGES = 40 * 2**20          # les pages toutes prêtes d'un compte, compre
 PAGE_MAX = 4 * 2**20              # une page, compressée
 PAGE_TEXTE_MAX = 40 * 2**20       # une page, décompressée
 INDEX_PAGES = "@index"            # l'accueil : la liste des decks, le classeur, où sont mes cartes
+ORPHELINE = 15 * 60               # la page d'un deck supprimé du compte part ce temps après (retirer_orphelines)
 COMPRESSER = 1400                 # au-delà (octets), une réponse JSON part compressée si le navigateur le veut
 
 # les champs d'un article (table « articles »)
@@ -84,6 +85,34 @@ class Refus(Exception):
 
 def maintenant():
     return int(time.time())
+
+
+def decks_du_compte(s, compte):
+    """Les decks du compte : les dossiers qui ont leur archidekt.txt."""
+    return {c.rsplit("/", 1)[0] for (c,) in s.tous("SELECT chemin FROM fichiers WHERE compte = ? AND chemin LIKE ?",
+                                                      compte, "%/archidekt.txt") if c.count("/") == 1}
+
+
+def retirer_orphelines(s, cfg, compte, t):
+    """La page d'un deck supprimé du compte part même si l'appareil qui l'a supprimé ne l'a pas retirée (il ne la
+    connaissait pas, n'avait pas de réseau…) : /fichiers/ecrire note quand le deck s'en va (partages.orpheline), et
+    elle est retirée ORPHELINE secondes plus tard s'il n'est pas revenu. Le délai laisse à un renommage le temps de
+    faire suivre la page (/partages/renommer) : elle garde alors son adresse. Renvoie le pseudo si une page est
+    partie (sa page de pseudo et le plan du site sont à refaire), sinon None."""
+    lignes = s.tous("SELECT deck, slug, orpheline FROM partages WHERE compte = ? AND orpheline > 0", compte)
+    if not lignes:
+        return None
+    presents, partie = decks_du_compte(s, compte), False
+    pseudo = (s.un("SELECT pseudo FROM comptes WHERE id = ?", compte) or [None])[0]
+    for deck, slug, depuis in lignes:
+        if deck in presents:
+            s.faire("UPDATE partages SET orpheline = 0 WHERE compte = ? AND deck = ?", compte, deck)
+        elif t - depuis >= ORPHELINE:
+            s.faire("DELETE FROM partages WHERE compte = ? AND deck = ?", compte, deck)
+            if pseudo:
+                pages.retirer_deck(cfg, pseudo, slug)
+            partie = True
+    return pseudo if partie else None
 
 
 def sha_blob(texte):
@@ -439,6 +468,15 @@ def creer(reglages):
             if a_faire:
                 revision += 1
                 s.faire("UPDATE comptes SET revision = ?, octets = ?, vu = ? WHERE id = ?", revision, octets, t, g.compte)
+            for chemin, contenu, _ in a_faire:                  # un deck qui quitte le compte, ou y revient : sa page suit
+                if chemin.count("/") == 1 and chemin.endswith("/archidekt.txt"):
+                    deck = chemin.rsplit("/", 1)[0]
+                    if contenu is None:
+                        s.faire("UPDATE partages SET orpheline = ? WHERE compte = ? AND deck = ? AND orpheline = 0",
+                                t, g.compte, deck)
+                    else:
+                        s.faire("UPDATE partages SET orpheline = 0 WHERE compte = ? AND deck = ? AND orpheline > 0",
+                                g.compte, deck)
         # les cartes des decks écrits : leurs combos MTGPics, lues par le serveur pour tout le monde
         listes = [contenu for chemin, contenu, _ in a_faire
                   if contenu is not None and chemin.count("/") == 1 and chemin.endswith("/archidekt.txt")]
@@ -641,8 +679,15 @@ def creer(reglages):
     @app.get("/partages")
     @connecte
     def partages():
-        """{pseudo, partages: [{deck, slug, url, date, visibilite}]}."""
+        """{pseudo, partages: [{deck, slug, url, date, visibilite}]}. Les pages des decks supprimés du compte depuis
+        ORPHELINE secondes partent d'abord (retirer_orphelines) : chaque appareil relit cette liste régulièrement."""
         with base.session() as s:
+            if cfg_pages and s.un("SELECT 1 FROM partages WHERE compte = ? AND orpheline > 0 LIMIT 1", g.compte):
+                verrouiller(s)
+                parti = retirer_orphelines(s, cfg_pages, g.compte, maintenant())
+                if parti:
+                    page_du_pseudo(s, parti)
+                    plan_du_site(s)
             pseudo = s.un("SELECT pseudo FROM comptes WHERE id = ?", g.compte)[0]
             lignes = s.tous("SELECT deck, slug, maj, visibilite FROM partages WHERE compte = ? ORDER BY deck", g.compte)
         url = cfg_pages.url if cfg_pages else ""
@@ -680,7 +725,7 @@ def creer(reglages):
                 if erreur:
                     return jsonify(erreur=erreur, pseudo_requis=True), 409
                 pseudo = s.un("SELECT pseudo FROM comptes WHERE id = ?", g.compte)[0]
-            r = s.un("SELECT slug FROM partages WHERE compte = ? AND deck = ?", g.compte, deck)
+            r = s.un("SELECT slug, orpheline FROM partages WHERE compte = ? AND deck = ?", g.compte, deck)
             if r:
                 slug = r[0]                                    # l'adresse d'une page ne change pas
             else:
@@ -694,6 +739,8 @@ def creer(reglages):
                 raise Refus(str(e)) from None
             s.faire("REPLACE INTO partages (compte, deck, slug, maj, resume, visibilite) VALUES (?, ?, ?, ?, ?, ?)",
                     g.compte, deck, slug, t, json.dumps(resume, ensure_ascii=False), visibilite)
+            if r and r[1] and deck not in decks_du_compte(s, g.compte):    # un appareil en retard : le deck est parti
+                s.faire("UPDATE partages SET orpheline = ? WHERE compte = ? AND deck = ?", r[1], g.compte, deck)
             page_du_pseudo(s, pseudo)
             plan_du_site(s)
         return jsonify(url=url, slug=slug, date=t, pseudo=pseudo, visibilite=visibilite)
@@ -724,7 +771,7 @@ def creer(reglages):
         with base.session() as s:
             verrouiller(s)
             if not s.un("SELECT 1 FROM partages WHERE compte = ? AND deck = ?", g.compte, nouveau):
-                s.faire("UPDATE partages SET deck = ? WHERE compte = ? AND deck = ?", nouveau, g.compte, ancien)
+                s.faire("UPDATE partages SET deck = ?, orpheline = 0 WHERE compte = ? AND deck = ?", nouveau, g.compte, ancien)
         return jsonify(ok=True)
 
     # --- pages toutes prêtes -------------------------------------------------------------------------------------
@@ -734,8 +781,7 @@ def creer(reglages):
     # qui a les mêmes fichiers reprend la page telle quelle : rien à refaire, rien à demander à Scryfall. Un cache : ni
     # dans l'export, ni dans le quota des fichiers ; la page d'un deck qui n'est plus dans le compte est oubliée.
     def decks_presents(s):
-        return {c.rsplit("/", 1)[0] for (c,) in s.tous("SELECT chemin FROM fichiers WHERE compte = ? AND chemin LIKE ?",
-                                                          g.compte, "%/archidekt.txt") if c.count("/") == 1}
+        return decks_du_compte(s, g.compte)
 
     @app.get("/pages")
     @connecte
@@ -835,10 +881,17 @@ def refaire_pages(reglages):
     """Chaque page publique refaite avec l'interface du moment (app.js, style.css et modèles de la page d'accueil,
     tout juste redéployée) : python serveur.py --refaire-pages, lancé par la tâche qui déploie la page d'accueil."""
     cfg, base = pages.Reglages(reglages["pages"]), Base(reglages["base"])
+    par_pseudo = {}
     with base.session() as s:
+        partis = [retirer_orphelines(s, cfg, compte, maintenant())
+                  for (compte,) in s.tous("SELECT DISTINCT compte FROM partages WHERE orpheline > 0")]
+        for pseudo in filter(None, partis):
+            par_pseudo[pseudo] = []                         # sa page de pseudo refaite, même s'il n'a plus de deck
+        if any(partis):
+            pages.ecrire_sitemap(cfg, s.tous("SELECT c.pseudo, p.slug, p.maj FROM partages p JOIN comptes c "
+                                             "ON c.id = p.compte WHERE p.visibilite = 'public'"))
         lignes = s.tous("SELECT c.pseudo, p.deck, p.slug, p.resume, p.visibilite FROM partages p "
                         "JOIN comptes c ON c.id = p.compte ORDER BY p.maj DESC")
-    par_pseudo = {}
     for pseudo, deck, slug, resume, visibilite in lignes:
         try:
             d = pages.relire(cfg, pseudo, slug)
