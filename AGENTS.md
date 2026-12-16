@@ -77,6 +77,8 @@ L'Atelier se met à jour tout seul (`outils/atelier/mise_a_jour.py`). Au lanceme
 
 ## Publier une version (auteur du dépôt)
 
+**CEUX QUI ONT TÉLÉCHARGÉ L'ATELIER EN LOCAL (LE MODULE) NE DOIVENT JAMAIS ÊTRE PÉNALISÉS.** Avoir le module ne doit jamais donner un calcul, une liste ou une donnée plus vieille ou moins juste que sur le site sans module. Une correction qui touche aussi ce que fait le PC part dans une version tout de suite, sans attendre ni demander.
+
 `python outils/publier_version.py 1.1.0 "Une ou deux phrases sur les nouveautés."` : change le numéro dans `version.py`, commite « Version 1.1.0 », pose l'étiquette annotée `v1.1.0` (son message s'affiche dans le bandeau des Ateliers installés) et envoie le commit et l'étiquette (`git push origin main v1.1.0`). Commite d'abord le reste. Un envoi sur `main` sans nouvelle étiquette ne propose rien aux Ateliers installés. `--sans-envoi` prépare sans envoyer.
 
 L'étiquette déclenche GitHub Actions (`.github/workflows/installeur.yml`) : il fabrique l'installeur Windows et le joint à une publication GitHub du même nom, avec les nouveautés de l'étiquette, en quelques minutes. Les Ateliers installés par l'installeur ne voient la version qu'une fois cette publication faite. Pour fabriquer l'installeur sur son PC : `python installeur/construire.py` (il faut Inno Setup 6 : `winget install JRSoftware.InnoSetup`), qui le dépose dans `construction/`.
