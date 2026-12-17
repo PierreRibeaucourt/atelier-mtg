@@ -7,7 +7,8 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : terrains-
     {v, date,
      t: [[nom, nom français ou "", famille, couleurs, types, prix en centimes (-1 : inconnu), image, drapeaux, rang]],
      k: [coût de chaque carte du gabarit (même ordre que son c), "" pour un terrain : "3BB" = valeur de mana 3, {B}{B}],
-     s: {indice dans le gabarit: [recyclage de type, recherche de type, recherche de base]}}
+     s: {indice dans le gabarit: [recyclage de type, recherche de type, recherche de base]},
+     e: [indices dans le gabarit des cartes qui font sacrifier une créature aux adversaires (Grave Pact, Fleshbag Marauder…)]}
 couleurs : "WU"… ce que le terrain donne (une fetchland : les types qu'elle va chercher ; Thriving : sa couleur, l'autre
 est au choix), "*" : n'importe laquelle ;
 types et recherches : masques des types de base (Plains 1, Island 2, Swamp 4, Mountain 8, Forest 16) ;
@@ -158,6 +159,16 @@ def recherches(x):
     return [cyc, typ, base] if cyc or typ or base else None
 
 
+# « chaque adversaire sacrifie une créature » : un deck qui en joue ne veut pas donner de jetons (Forbidden Orchard) ;
+# pas les « sacrifie toutes ses créatures » (Living Death), qui rasent tout
+SACRIFICE = re.compile(r"\b(?:each (?:other )?(?:player|opponent)|target (?:player|opponent)|that player|defending player)s?\b"
+                       r"(?:(?!\byou\b)[^.])*?\bsacrifices? (?!all\b)[^.]*?\b(?:creature|permanent)", re.I)
+
+
+def sacrifice(x):
+    return "Land" not in (x.get("t") or "") and bool(SACRIFICE.search(re.sub(r"\([^)]*\)", "", x.get("o") or "")))
+
+
 def donnees(b, roles, illustration):
     """Le contenu du fichier (voir plus haut) : roles, ceux du gabarit (base_telephone._roles), pour garder son ordre ;
     illustration : base_telephone._illustration."""
@@ -173,10 +184,12 @@ def donnees(b, roles, illustration):
         t.append([x["n"], "" if fr == x["n"] else fr, f[0], f[1], masque(types_base(x)),
                   -1 if eur is None else round(eur * 100), illustration(x), UB if _ub_seulement(x) else 0, x.get("rk") or 0])
     t.sort(key=lambda r: (r[2], r[8] or 10 ** 7, r[0]))
-    k, s = [], {}
+    k, s, e = [], {}, []
     for i, (x, d) in enumerate(roles):
         k.append(cout(x))
         r = recherches(x)
         if r:
             s[str(i)] = r
-    return dict(v=1, date=b["date"], t=t, k=k, s=s)
+        if sacrifice(x):
+            e.append(i)
+    return dict(v=1, date=b["date"], t=t, k=k, s=s, e=e)
