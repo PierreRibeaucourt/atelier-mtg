@@ -7451,7 +7451,8 @@ function chargerGabarit() {
         if (n && !parNom.has(cle(n))) parNom.set(cle(n), x);
       }
     }
-    return { trouver: (n) => parNom.get(cle(n)) || null, date: d.date };
+    // « Cut / Ribbons » (un seul trait, comme certains exports) : « Cut // Ribbons »
+    return { trouver: (n) => parNom.get(cle(n)) || parNom.get(cle(String(n).replace(/\s*\/+\s*/, " // "))) || null, date: d.date };
   })().catch((e) => { indexGabarit = null; throw e; }));
 }
 // une liste de Moxfield, Archidekt, MTG Arena, MTGO… : [{n, nom, cmd}] (les sections « Sideboard », « Maybeboard » écartées).
@@ -7475,6 +7476,7 @@ function lireListeArticle(texte) {
       .replace(/\s+\([A-Za-z0-9]{2,6}\)(?:\s+[\p{L}\p{N}_★-]+)?\s*$/u, "").trim();
     if (!nom) continue;
     const e = { n: parseInt(m[2], 10) || 1, nom, cmd: section.startsWith("command") || !!m[1] || /\[[^\]]*\bcommander\b/i.test(m[3]) };
+    if (/\[[^\]]*\b(?:maybeboard|sideboard|considering)\b/i.test(m[3])) continue;     // Archidekt : « [Maybeboard] »
     if (/^(sideboard|maybeboard|considering)/.test(section)) { reserve.push(e); continue; }
     res.push(e);
     bloc.push(e);
@@ -7690,8 +7692,10 @@ function valeurTerrain(t, x) {
   return { v: arrivee + 50 * Math.min(1, couleurs) + bonus, raisons };
 }
 
-// ce que demande un deck : ses couleurs (la part de chacune dans ses coûts, les sorts à 1 ou 2 mana comptant plus,
-// le commandant trois fois), ses cartes qui vont chercher un terrain, ses terrains
+// ce que demande un deck : ses couleurs, ses cartes qui vont chercher un terrain, ses terrains. Pour chaque couleur, les
+// sources qu'il lui faut (cible) : 10 au moins, 14 à 16 avec des sorts à 1 ou 2 mana, 17 à 19 avec des coûts comme
+// {B}{B} ou {B}{B}{B} ; 8 pour quelques cartes seulement. La part d'une couleur (ce que vaut une source de cette
+// couleur) suit sa cible : une couleur secondaire a quand même besoin de sources.
 function lireDeckTerrains(cartes, T) {
   const w = { W: 0, U: 0, B: 0, R: 0, G: 0 }, lourds = { W: 0, U: 0, B: 0, R: 0, G: 0 }, tot = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   const tot1 = { W: 0, U: 0, B: 0, R: 0, G: 0 }, max = { W: 0, U: 0, B: 0, R: 0, G: 0 };
@@ -7723,13 +7727,14 @@ function lireDeckTerrains(cartes, T) {
     }
   }
   const ident = [..."WUBRG"].filter((c) => w[c] > 0).join("");
-  const somme = Object.values(w).reduce((s, v) => s + v, 0) || 1;
-  const part = {};
-  for (const c of ident) part[c] = Math.max(.08, w[c] / somme);
-  const s2 = Object.values(part).reduce((s, v) => s + v, 0) || 1;
-  for (const c of ident) part[c] /= s2;
+  const cible = {}, part = {};
+  for (const c of ident) {
+    cible[c] = max[c] >= 3 ? 19 : lourds[c] >= 3 ? 17 : tot1[c] >= 5 ? 16 : tot1[c] >= 2 ? 14 : tot[c] <= 3 && !lourds[c] ? 8 : 10;
+  }
+  const somme = Object.values(cible).reduce((s, v) => s + v, 0) || 1;
+  for (const c of ident) part[c] = cible[c] / somme;
   const places = Math.max(0, 100 - sorts);
-  return { ident, part, lourds, tot, tot1, max, trouveurs, chercheBase, chercheBaseTerrains, terrains, bases, autres, sorts, places, cartes };
+  return { ident, part, cible, poids: w, lourds, tot, tot1, max, trouveurs, chercheBase, chercheBaseTerrains, terrains, bases, autres, sorts, places, cartes };
 }
 
 // le meilleur choix dans le budget : la plus grande somme des gains, au plus « places » terrains. Pour chaque nombre de
@@ -7767,18 +7772,19 @@ function sourcesTerrains(terrains, bases, ident) {
   for (const t of terrains) for (const c of ident) if (t.cols === "*" || t.cols.includes(c)) s[c]++;
   return s;
 }
-// les terrains de base qui complètent : un à un, à la couleur la moins bien servie pour sa part dans le deck
-function repartirBases(n, terrains, ident, part, depart = null) {
+// les terrains de base qui complètent : un à un, à la couleur la plus loin de ses sources (cible) ; en trop, on retire
+// à celle qui en a le plus pour sa cible
+function repartirBases(n, terrains, ident, cible, depart = null) {
   const b = {};
   for (const c of ident) b[c] = depart ? depart[c] || 0 : 0;
   let reste = n - Object.values(b).reduce((s, k) => s + k, 0);
   const sources = () => sourcesTerrains(terrains, b, ident);
   while (reste > 0 && ident) {
-    const s = sources(), c = [...ident].sort((x, y) => part[y] / (s[y] + 1) - part[x] / (s[x] + 1))[0];
+    const s = sources(), c = [...ident].sort((x, y) => s[x] / cible[x] - s[y] / cible[y] || cible[y] - cible[x])[0];
     b[c]++; reste--;
   }
-  while (reste < 0) {                                  // trop de terrains de base : on retire là où il y en a le plus pour sa part
-    const s = sources(), c = [...ident].filter((k) => b[k] > 0).sort((x, y) => s[y] / part[y] - s[x] / part[x])[0];
+  while (reste < 0) {
+    const s = sources(), c = [...ident].filter((k) => b[k] > 0).sort((x, y) => s[y] / cible[y] - s[x] / cible[x])[0];
     if (!c) break;
     b[c]--; reste++;
   }
@@ -7798,7 +7804,7 @@ function composerTerrains(d, T, { avec, budget, ub, possedees }) {
     && (t.cols === "*" ? ident.length >= 2 : [...t.cols].every((c) => ident.includes(c))
       && (t.fam === "thriving" ? ident.length >= 2 : t.cols.length >= 2))));
   const prixDe = (t) => (dedans.has(t.nom) || possedees.has(t.nom) ? 0 : t.prix);
-  let choisis = actuels.slice(), bases = avec ? { ...d.bases } : repartirBases(places - actuels.length, actuels, ident, d.part);
+  let choisis = actuels.slice(), bases = avec ? { ...d.bases } : repartirBases(places - actuels.length, actuels, ident, d.cible);
   // le contexte d'un choix : ses terrains typés, ses terrains de base, les cartes qui vont chercher un type
   const contexte = () => {
     const typés = choisis.filter((t) => t.types).map((t) => ({ nom: t.nom, fr: nomTerrain(t), types: t.types, cols: t.cols }));
@@ -7821,7 +7827,7 @@ function composerTerrains(d, T, { avec, budget, ub, possedees }) {
     }
     items.sort((a, b) => b.g - a.g);
     choisis = sacTerrains(items, budget, places - minBases()).map((it) => it.t);
-    bases = avec ? repartirBases(places - choisis.length, choisis, ident, d.part, d.bases) : repartirBases(places - choisis.length, choisis, ident, d.part);
+    bases = repartirBases(places - choisis.length, choisis, ident, d.cible, avec ? d.bases : null);
   }
   const x = contexte();
   const lignes = choisis.map((t) => ({ t, ...valeurTerrain(t, x), prix: prixDe(t), a: possedees.has(t.nom) && !dedans.has(t.nom) }));
@@ -8004,7 +8010,7 @@ function blocDeckTerrains(el) {
 // « Ce que demande votre deck », en clair
 function besoinsTerrains(d) {
   const l = [], nomC = (c) => NOMS_COULEURS[c];
-  const princ = [...d.ident].sort((a, b) => d.part[b] - d.part[a])[0];
+  const princ = [...d.ident].sort((a, b) => d.poids[b] - d.poids[a])[0];
   if (d.ident.length >= 2 && d.lourds[princ] >= 3) {
     l.push(`<b>Surtout du ${nomC(princ)}</b> : ${d.lourds[princ]} cartes à ${symbole(princ).repeat(2)} ou plus${d.max[princ] >= 3 ? `, jusqu'à ${symbole(princ).repeat(d.max[princ])}` : ""}`);
   }
@@ -8062,7 +8068,7 @@ function echangesTerrains(d, r) {
   const engages = (l) => l.filter(engageTerrain).length;
   const srcAvant = sourcesTerrains(avant, d.bases, d.ident), srcApres = r.sources;
   const total = entrent.reduce((s, y) => s + (y.prix || 0), 0), aAcheter = entrent.filter((y) => y.prix).length;
-  const principal = [...d.ident].sort((a, b) => (srcApres[b] - srcAvant[b]) - (srcApres[a] - srcAvant[a]))[0];
+  const principal = [...d.ident].sort((a, b) => d.poids[b] - d.poids[a])[0];
   const autresSrc = [...d.ident].filter((c) => c !== principal).map((c) => `${symbole(c)} ${srcAvant[c]} → ${srcApres[c]}`).join(", ");
   // la nouvelle liste : la collée, sans les terrains qui sortent, avec ceux qui entrent
   const moins = new Map();
@@ -8081,7 +8087,8 @@ function echangesTerrains(d, r) {
     <ul class="ter-echanges">${paires.map(([s, e]) => `<li><span class="ter-de">${s ? `${s.base ? `<span class="ter-mini ter-base">${symbole(s.base)}</span>` : miniTerrain(s.t)}<span class="ter-nom ter-sort">${s.base ? esc(s.t.fr) : nomCarteTerrain(s.t)}</span>` : `<span class="ter-mini ter-base"></span><span class="ter-nom ter-sort muet">—</span>`}</span>
       <span class="ter-fl" aria-hidden="true">→</span>
       <span class="ter-vers">${e ? `${miniTerrain(e.t)}<span class="ter-nom">${nomCarteTerrain(e.t)}<span class="ter-pourquoi">${esc([familleTerrain(e.t)[1], ...e.raisons].filter(Boolean).join(". "))}</span></span><span class="ter-prix">${e.a ? "J'en ai" : euros(e.prix)}</span>`
-        : `<span class="ter-mini ter-base">${symbole(ajout[0] || d.ident[0])}</span><span class="ter-nom">${esc(TYPES_TERRAIN[ajout.shift() || d.ident[0]][1])}</span><span class="ter-prix"></span>`}</span></li>`).join("")}</ul>
+        : ajout.length ? `<span class="ter-mini ter-base">${symbole(ajout[0])}</span><span class="ter-nom">${esc(TYPES_TERRAIN[ajout.shift()][1])}</span><span class="ter-prix"></span>`
+        : `<span class="ter-mini ter-base"></span><span class="ter-nom muet">—</span>`}</span></li>`).join("")}</ul>
     <div class="ter-actions"><button type="button" class="btn btn-accent ter-copier" data-texte="${esc(lignes.join("\n") + "\n")}">Copier la nouvelle liste</button></div>`;
 }
 
