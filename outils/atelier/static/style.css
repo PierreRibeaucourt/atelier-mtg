@@ -1954,6 +1954,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .ter-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
 .ter-budget { display: inline-flex; align-items: center; gap: .45rem; }
 .ter-budget .champ { width: 5.5rem; min-height: 2.75rem; font-variant-numeric: tabular-nums; }
+.ter-ub, .ter-poss { display: inline-flex; align-items: center; }
 .ter-lancer { margin-top: .5rem; }
 .ter-lancer .ter-go { min-height: 2.75rem; }
 .ter-reglages .ter-poss:empty, .ter-mes-decks:empty { display: none; }

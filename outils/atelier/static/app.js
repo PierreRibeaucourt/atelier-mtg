@@ -7879,7 +7879,19 @@ const majPrefTerrains = (m) => majPrefArticle({ terrains: { ...prefTerrains(), .
 const miniTerrain = (t) => `<span class="ter-mini">${t.img ? `<img src="${esc(imageScryfall(t.img, "small"))}" alt="" width="146" height="204">` : ""}</span>`;
 const nomCarteTerrain = (t) => `<span class="nc" data-apercu="${esc(t.nom)}"${t.img ? ` data-image="${esc(imageScryfall(t.img))}"` : ""}>${esc(nomTerrain(t))}</span>`;
 const pipsCouleurs = (cs) => [...cs].map(symbole).join("");
-const caseUB = (ub) => `<label class="ter-coche"><input type="checkbox" data-ub${ub ? " checked" : ""}> Universes Beyond</label>`;
+// le « ? » d'une case : une fenêtre qui l'explique, comme les pense-bêtes de la recherche avancée
+const AIDES_TERRAINS = {
+  ub: ["Universes Beyond", "Les cartes Universes Beyond reprennent d'autres univers : Marvel, Final Fantasy, Le Seigneur des Anneaux… Certaines tables n'en veulent pas. Cochez la case pour que l'outil les propose aussi."],
+  poss: ["Mes cartes comptent 0 €", "Les terrains que vous avez déjà, dans vos classeurs ou vos decks, ne coûtent rien : ils ne prennent rien sur votre budget, et l'outil les marque « J'en ai »."],
+};
+const aideCase = (k) => `<button type="button" class="aide-q" data-aide="${k}" aria-label="${esc(AIDES_TERRAINS[k][0])} : explication">?</button>`;
+function brancherAides(el) {
+  el.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".aide-q[data-aide]"), a = b && AIDES_TERRAINS[b.dataset.aide];
+    if (a) ouvrirModale(`<h2>${esc(a[0])}</h2><div class="pense-bete"><p>${esc(a[1])}</p></div>`, null, { focus: false });
+  });
+}
+const caseUB = (ub) => `<label class="ter-coche"><input type="checkbox" data-ub${ub ? " checked" : ""}> Universes Beyond</label>${aideCase("ub")}`;
 
 // ---- « terrains » : les familles dans vos couleurs
 const MAX_PRIX_TERRAINS = [[0.5, "0,50 €"], [2, "2 €"], [5, "5 €"], [15, "15 €"], [0, "Tout"]];
@@ -7890,6 +7902,7 @@ function blocTerrains(el) {
     <span class="ter-ub"></span></div><div class="ter-familles" aria-live="polite"><p class="muet">Chargement…</p></div>`;
   const barre = $(".gab-barre", el), zone = $(".ter-familles", el);
   brancherCouleurs(barre);
+  brancherAides(barre);
   const dessiner = () => {
     const c = couleursArticle(), p = prefTerrains();
     for (const b of $$("[data-k]", barre)) { b.classList.toggle("actif", c.includes(b.dataset.k)); b.setAttribute("aria-pressed", c.includes(b.dataset.k)); }
@@ -7959,6 +7972,7 @@ function blocDeckTerrains(el) {
       <div class="ter-lancer"><button type="button" class="btn btn-accent ter-go"></button></div>
     </div><div class="ter-res" aria-live="polite"></div>`;
   const champ = $("textarea", el), zone = $(".ter-res", el), bouton = $(".ter-go", el), budget = $(".ter-budget input", el);
+  brancherAides($(".ter-reglages", el));
   const majOnglets = () => {
     const o = prefTerrains().onglet;
     for (const b of $$("[data-onglet]", el)) { b.classList.toggle("actif", b.dataset.onglet === o); b.setAttribute("aria-selected", b.dataset.onglet === o); }
@@ -7981,7 +7995,7 @@ function blocDeckTerrains(el) {
       $(".ter-mes-decks", el).append(s);
     }
     if (a.possedees.size) {
-      $(".ter-poss", el).innerHTML = `<label class="ter-coche"><input type="checkbox" data-poss${prefTerrains().possedees ? " checked" : ""}> Mes cartes comptent 0 €</label>`;
+      $(".ter-poss", el).innerHTML = `<label class="ter-coche"><input type="checkbox" data-poss${prefTerrains().possedees ? " checked" : ""}> Mes cartes comptent 0 €</label>${aideCase("poss")}`;
       $("[data-poss]", el).onchange = (ev) => { majPrefTerrains({ possedees: ev.target.checked }); if (res) calculer(); };
     }
   }).catch(() => {});
