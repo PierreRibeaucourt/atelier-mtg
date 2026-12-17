@@ -7302,7 +7302,7 @@ function brancherStyles(el) {
   for (const b of $$("[data-style]", el)) b.onclick = () => majPrefArticle({ style: b.dataset.style });
 }
 
-// les couleurs du deck : seules dans le bloc « couleurs », et dans le gabarit juste au-dessus de ses cartes
+// les couleurs du deck : seules dans le bloc « couleurs », et dans la barre du gabarit
 const choixCouleurs = () => {
   const c = couleursArticle();
   return `<span class="bloc-titre">Vos couleurs</span><div class="couleurs-choix" role="group" aria-label="Vos couleurs">${[..."WUBRG"]
@@ -7341,59 +7341,81 @@ const chargerExemples = () => exemplesGabarit || (exemplesGabarit = indexBase()
   .catch((e) => { exemplesGabarit = null; throw e; }));
 const ROLES_EXEMPLES = ["commandant", "terrains", "ramp", "pioche", "reponses", "balayages"];
 
-// le gabarit des 100 cartes : une case par carte, coloriée par rôle ; sous la grille, les couleurs du deck et, juste
-// dessous, 4 cartes du rôle choisi dans ces couleurs (le commandant d'abord) : on voit tout de suite ce qu'elles changent
+// le gabarit des 100 cartes : une case par carte, coloriée par rôle. En haut, collés sous la barre du site tant que le
+// bloc est à l'écran, les couleurs et le style du deck ; toucher un rôle déplie juste sous sa ligne 4 de ses cartes dans
+// ces couleurs et le lien vers toutes les autres (le commandant, ouvert d'abord) : on voit ce que change chaque réglage
+const TOUT_ROLE = { commandant: "Tous les commandants", terrains: "Tous les terrains", ramp: "Toutes les cartes de ramp",
+  pioche: "Toutes les cartes de pioche", reponses: "Toutes les réponses ciblées", balayages: "Tous les rase-board" };
+const CHEVRON_ROLE = `<svg class="gab-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
 function blocGabarit(el) {
   let vu = "";                                       // le rôle montré (survol, toucher) : les autres s'effacent
-  let choisi = "commandant", ex = null;              // le rôle des exemples ; les exemples, une fois chargés
-  const majExemples = () => {
-    const z = $(".gab-ex", el);
-    if (!z) return;
-    const ids = ex ? (ex.e[couleursArticle()] || {})[choisi] || [] : [];
-    z.parentElement.className = `gab-ex-zone ex-${choisi}`;
-    z.innerHTML = [0, 1, 2, 3].map((i) => {
-      const c = ex && ids[i] != null ? ex.c[ids[i]] : null;
-      if (!c) return `<span class="gab-carte ${ex ? "vide" : ""}"></span>`;
-      const img = imageScryfall(c[2]);
-      return `<span class="gab-carte" data-image="${esc(img)}"><img src="${esc(img)}" alt="${esc(c[1] || c[0])}" width="488" height="680"></span>`;
+  let ouvert = "commandant", ex = null, montre = ""; // le rôle déplié ; les exemples, une fois chargés ; les cartes du volet
+  let lignes = [];
+  el.innerHTML = `<div class="gab-barre"><div class="gab-couleurs">${choixCouleurs()}</div>${segmentsStyle(styleArticle())}</div>
+    <div class="gab"><div class="gab-grille" role="img"></div><ul class="gab-legende"></ul></div>`;
+  const barre = $(".gab-barre", el), grille = $(".gab-grille", el), legende = $(".gab-legende", el);
+  brancherCouleurs(barre);
+  brancherStyles(barre);
+  // le volet du rôle ouvert, gardé d'un dessin à l'autre : ses images ne se rechargent pas quand seul le style change
+  const volet = document.createElement("li");
+  volet.innerHTML = `<div class="gab-ex"></div><a class="gab-tout"></a>`;
+  const majVolet = () => {
+    const li = ouvert ? $(`[data-role="${ouvert}"]`, legende) : null;
+    for (const x of $$("[aria-expanded]", legende)) { x.classList.toggle("ouvert", x === li); x.setAttribute("aria-expanded", x === li); }
+    if (!li) { volet.remove(); return; }
+    const c = couleursArticle(), a = $(".gab-tout", volet);
+    volet.className = `gab-volet ex-${ouvert}`;
+    a.href = lienRechercheArticle(lignes.find((r) => r.k === ouvert).crit + "&prixmax=2");
+    a.innerHTML = `${TOUT_ROLE[ouvert]}${c ? `<span class="gab-pips">${[...c].map(symbole).join("")}</span>` : ""}<span class="gab-fleche">→</span>`;
+    li.after(volet);
+    if (montre === `${!!ex}|${c}|${ouvert}`) return;
+    montre = `${!!ex}|${c}|${ouvert}`;
+    const ids = ex ? (ex.e[c] || {})[ouvert] || [] : [];
+    $(".gab-ex", volet).innerHTML = [0, 1, 2, 3].map((i) => {
+      const x = ex && ids[i] != null ? ex.c[ids[i]] : null;
+      if (!x) return `<span class="gab-carte ${ex ? "vide" : ""}"></span>`;
+      const img = imageScryfall(x[2]);
+      return `<span class="gab-carte" data-image="${esc(img)}"><img src="${esc(img)}" alt="${esc(x[1] || x[0])}" width="488" height="680"></span>`;
     }).join("");
-    for (const li of $$("[data-role]", el)) li.classList.toggle("choisi", li.dataset.role === choisi);
   };
-  const choisir = (k) => { if (ROLES_EXEMPLES.includes(k) && k !== choisi) { choisi = k; majExemples(); } };
-  chargerExemples().then((d) => { ex = d; majExemples(); }).catch(() => {});
+  // la ligne touchée s'ouvre (ou se referme) ; une case de la grille ouvre son rôle et amène son volet à l'écran
+  const ouvrir = (k, basculer) => {
+    if (!ROLES_EXEMPLES.includes(k)) return;
+    ouvert = basculer && ouvert === k ? "" : k;
+    majVolet();
+    if (!basculer && volet.isConnected) volet.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  chargerExemples().then((d) => { ex = d; majVolet(); }).catch(() => {});
+  const montrer = (k) => {
+    vu = k;
+    for (const i of $$("i", grille)) i.classList.toggle("eteint", !!k && i.className.split(" ")[0] !== "g-" + k);
+    for (const li of $$("[data-role]", legende)) li.classList.toggle("eteint", !!k && li.dataset.role !== k);
+  };
   const dessiner = () => {
-    const st = styleArticle(), cib = GABARIT_CIBLES[st];
+    const st = styleArticle(), cib = GABARIT_CIBLES[st], c = couleursArticle();
+    for (const b of $$("[data-k]", barre)) { b.classList.toggle("actif", c.includes(b.dataset.k)); b.setAttribute("aria-pressed", c.includes(b.dataset.k)); }
+    for (const b of $$("[data-style]", barre)) { b.classList.toggle("actif", b.dataset.style === st); b.setAttribute("aria-pressed", b.dataset.style === st); }
     const roles = GABARIT_ROLES.map(([k, lib, , crit]) => ({ k, lib, crit, n: Math.round((cib[k][0] + cib[k][1]) / 2), de: cib[k] }));
     const plan = 99 - roles.reduce((s, r) => s + r.n, 0);
-    const lignes = [{ k: "commandant", lib: "Commandant", n: 1, crit: "cmd=peut" }, ...roles, { k: "plan", lib: "Plan de jeu", n: plan }];
-    const cases = lignes.flatMap((r) => Array.from({ length: r.n }, () => `<i class="g-${r.k}"></i>`)).join("");
-    el.innerHTML = `${segmentsStyle(st)}
-      <div class="gab">
-        <div class="gab-grille" role="img" aria-label="${esc(lignes.map((r) => `${r.n} ${r.lib.toLowerCase()}`).join(", "))}">${cases}</div>
-        <ul class="gab-legende">${lignes.map((r) => `<li data-role="${r.k}" tabindex="0"><i class="g-${r.k}"></i><span class="gab-lib">${r.lib}</span>
-          <b>${r.n}</b>${r.de ? `<span class="muet petit">${r.de[0]}–${r.de[1]}</span>` : "<span></span>"}
-          ${r.crit ? `<a class="petit" href="${esc(lienRechercheArticle(r.crit + "&prixmax=2"))}">Cartes</a>` : "<span></span>"}</li>`).join("")}</ul>
-        <div class="gab-ex-zone"><div class="gab-couleurs">${choixCouleurs()}</div><div class="gab-ex"></div></div>
-      </div>`;
-    brancherStyles(el);
-    brancherCouleurs(el);
-    majExemples();
-    if (vu) setTimeout(() => montrer(vu));
-    const montrer = (k) => {
-      vu = k;
-      for (const i of $$(".gab-grille i", el)) i.classList.toggle("eteint", !!k && i.className.split(" ")[0] !== "g-" + k);
-      for (const li of $$("[data-role]", el)) li.classList.toggle("eteint", !!k && li.dataset.role !== k);
-    };
-    for (const li of $$("[data-role]", el)) {
+    lignes = [{ k: "commandant", lib: "Commandant", n: 1, crit: "cmd=peut" }, ...roles, { k: "plan", lib: "Plan de jeu", n: plan }];
+    grille.setAttribute("aria-label", lignes.map((r) => `${r.n} ${r.lib.toLowerCase()}`).join(", "));
+    grille.innerHTML = lignes.flatMap((r) => Array.from({ length: r.n }, () => `<i class="g-${r.k}"></i>`)).join("");
+    legende.innerHTML = lignes.map((r) => `<li data-role="${r.k}"${r.crit ? ` tabindex="0" role="button" aria-expanded="false"` : ""}>
+      <i class="g-${r.k}"></i><span class="gab-lib">${r.lib}</span><b>${r.n}</b>
+      ${r.de ? `<span class="muet petit">${r.de[0]}–${r.de[1]}</span>` : "<span></span>"}${r.crit ? CHEVRON_ROLE : "<span></span>"}</li>`).join("");
+    majVolet();
+    if (vu) montrer(vu);
+    for (const li of $$("[data-role]", legende)) {
       li.onmouseenter = li.onfocus = () => montrer(li.dataset.role);
       li.onmouseleave = li.onblur = () => montrer("");
-      li.onclick = (ev) => { if (!ev.target.closest("a")) choisir(li.dataset.role); };
-      li.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choisir(li.dataset.role); } };
+      li.onclick = () => ouvrir(li.dataset.role, true);
+      li.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ouvrir(li.dataset.role, true); } };
     }
-    for (const i of $$(".gab-grille i", el)) {
+    for (const i of $$("i", grille)) {
       i.onmouseenter = () => montrer(i.className.split(" ")[0].slice(2));
       i.onmouseleave = () => montrer("");
-      i.onclick = () => choisir(i.className.split(" ")[0].slice(2));
+      i.onclick = () => ouvrir(i.className.split(" ")[0].slice(2), false);
     }
   };
   dessiner();

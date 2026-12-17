@@ -1777,9 +1777,9 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 :root[data-theme="dark"] { --g-terrains: #338ced; --g-ramp: #e76624; --g-pioche: #00a888; --g-reponses: #d28e05; --g-balayages: #e24d8b; --g-plan: #4a4640; }
 .art-corps .bloc { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--bord); border-radius: var(--rayon); background: var(--surface); line-height: 1.5; }
 .art-corps .bloc[data-bloc="couleurs"]:empty { min-height: 4.7rem; }
-.art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 55rem; }
+.art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 41.9rem; }
 .art-corps .bloc[data-bloc="analyse"]:empty { min-height: 14.5rem; }
-@media (min-width: 640px) { .art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 37.5rem; } }
+@media (min-width: 640px) { .art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 34.1rem; } }
 .bloc-titre { display: block; font-weight: 700; margin-bottom: .5rem; }
 .bloc-couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
 .bloc-couleurs .bloc-titre { margin: 0; }
@@ -1790,28 +1790,40 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .couleurs-choix .sym { width: 1.7rem; height: 1.7rem; vertical-align: 0; }
 .bloc-styles { display: flex; width: 100%; max-width: 24rem; margin-bottom: 1rem; }
 .bloc-styles button { flex: 1; padding: .45rem .3rem; }
+/* en haut du gabarit, collés sous la barre du site tant que le bloc est à l'écran : les couleurs et le style du deck */
+.gab-barre { position: sticky; top: var(--haut-barre, 54px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.4rem;
+  margin: -1rem -1rem 1rem; padding: .8rem 1rem; background: var(--surface); border-bottom: 1px solid var(--bord);
+  border-radius: var(--rayon) var(--rayon) 0 0; box-shadow: 0 6px 12px -8px rgba(0,0,0,.45); }
+.gab-barre .bloc-styles { margin: 0; max-width: 21rem; flex: 1 1 15rem; }
+.gab-couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
+.gab-couleurs .bloc-titre { margin: 0; }
 .gab { display: grid; gap: 1.1rem; }
 @media (min-width: 640px) { .gab { grid-template-columns: 15rem 1fr; align-items: start; } }
 .gab-grille { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; max-width: 19rem; }
+@media (max-width: 639px) { .gab-grille { grid-template-columns: repeat(20, 1fr); max-width: none; } }
 .gab-grille i, .gab-legende li > i { border-radius: 3px; transition: opacity .15s; }
 .gab-grille i { aspect-ratio: 1; }
 .gab .eteint { opacity: .18; }
 .art-corps .gab-legende { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
-.art-corps .gab-legende li { display: grid; grid-template-columns: .9rem 1fr 1.8rem 3.4rem 3.6rem; align-items: center; gap: .5rem;
+.art-corps .gab-legende li { display: grid; grid-template-columns: .9rem 1fr 1.8rem 3.4rem 1.2rem; align-items: center; gap: .5rem;
   margin: 0; padding: .3rem .4rem; border-radius: 6px; font-size: .95rem; }
 .gab-legende li > i { width: .9rem; height: .9rem; }
 .gab-legende b { text-align: right; font-variant-numeric: tabular-nums; }
 .gab-legende .muet { font-variant-numeric: tabular-nums; }
-.gab-legende a { justify-self: end; }
 .art-corps .gab-legende { max-width: 27rem; }
-.art-corps .gab-legende li[data-role]:not([data-role="plan"]) { cursor: pointer; }
-.art-corps .gab-legende li.choisi { background: var(--surface-2); }
-/* sous la grille, sous un trait de la couleur du rôle choisi (app.js › blocGabarit) : les couleurs du deck, puis 4 cartes
-   du rôle dans ces couleurs */
-.gab-ex-zone { grid-column: 1 / -1; max-width: 34rem; padding-top: .9rem; border-top: 3px solid var(--ex, var(--bord)); }
-.gab-couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-bottom: .8rem; }
-.gab-couleurs .bloc-titre { margin: 0; }
+.art-corps .gab-legende li[aria-expanded] { cursor: pointer; }
+.gab-chev { justify-self: end; color: var(--texte-2); transition: transform .15s; }
+.art-corps .gab-legende li.ouvert { background: var(--surface-2); border-radius: 6px 6px 0 0; }
+.gab-legende li.ouvert .gab-chev { transform: rotate(90deg); }
+/* sous la ligne du rôle ouvert, sous un trait de sa couleur (app.js › blocGabarit) : 4 de ses cartes dans les couleurs
+   du deck, puis le lien vers toutes les autres */
+.art-corps .gab-legende li.gab-volet { display: block; margin: 0 0 .3rem; padding: .6rem .6rem .8rem; border-radius: 0 0 6px 6px;
+  border-top: 3px solid var(--ex, var(--bord)); background: var(--surface-2); }
 .gab-ex { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.art-corps a.gab-tout { display: inline-flex; align-items: center; margin-top: .7rem; font-weight: 600; text-decoration: none; }
+.gab-pips { display: inline-flex; gap: 2px; margin-left: .35rem; }
+.art-corps .gab-pips .sym { width: .95rem; height: .95rem; border: 0; border-radius: 50%; }
+.gab-fleche { margin-left: .4rem; }
 .ex-commandant { --ex: var(--texte); } .ex-terrains { --ex: var(--g-terrains); } .ex-ramp { --ex: var(--g-ramp); }
 .ex-pioche { --ex: var(--g-pioche); } .ex-reponses { --ex: var(--g-reponses); } .ex-balayages { --ex: var(--g-balayages); }
 .gab-carte { display: block; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.5%; overflow: hidden; background: var(--surface-2); }
