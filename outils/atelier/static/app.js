@@ -4386,79 +4386,174 @@ function resumeStats(d) {
   <div class="panneau"><h3>Base de mana</h3>${tableauBaseMana(S, d)}</div>`;
 }
 
-function comb(n, k) {
-  if (k < 0 || k > n) return 0;
-  let r = 1;
-  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
-  return r;
+// ---- base de mana, à la manière de Frank Karsten (2022). Pour chaque sort, les sources de sa couleur qu'il faut pour le
+// lancer à son tour (tour = sa valeur de mana) dans (89 + sa valeur de mana) % des parties, sachant qu'on a assez de
+// terrains : 99 cartes, multijoueur (mulligan gratuit, pioche au tour 1), sa règle de mulligan. SEUILS_SOURCES[L - 30],
+// pour L terrains (30 à 44) : valeur de mana 1 à 7, puis 1 à 5 symboles de la couleur ; 0 : hors de portée. Simulation
+// de 400 000 parties par nombre de sources, qui retrouve le tableau publié par Karsten pour 41 terrains. TERRAINS_TOUR4 :
+// la chance d'avoir 4 terrains au tour 4, mulligans compris. demander.py a les mêmes tables : les garder identiques.
+const SEUILS_SOURCES = [
+  [16, 0, 0, 0, 0, 16, 25, 0, 0, 0, 14, 22, 28, 0, 0, 13, 20, 25, 29, 0, 12, 18, 23, 27, 30, 11, 16, 21, 25, 28, 10, 15, 19, 23, 26],
+  [17, 0, 0, 0, 0, 16, 25, 0, 0, 0, 15, 23, 29, 0, 0, 13, 20, 26, 30, 0, 12, 18, 24, 28, 31, 11, 17, 21, 25, 29, 10, 16, 20, 23, 27],
+  [17, 0, 0, 0, 0, 16, 26, 0, 0, 0, 15, 23, 30, 0, 0, 14, 21, 27, 31, 0, 12, 19, 24, 28, 32, 11, 17, 22, 26, 30, 11, 16, 20, 24, 28],
+  [17, 0, 0, 0, 0, 17, 26, 0, 0, 0, 15, 24, 31, 0, 0, 14, 22, 28, 32, 0, 13, 19, 25, 29, 33, 12, 18, 23, 27, 30, 11, 17, 21, 25, 28],
+  [17, 0, 0, 0, 0, 17, 27, 0, 0, 0, 16, 25, 31, 0, 0, 14, 22, 28, 33, 0, 13, 20, 26, 30, 34, 12, 18, 23, 28, 31, 11, 17, 22, 26, 29],
+  [18, 0, 0, 0, 0, 17, 27, 0, 0, 0, 16, 25, 32, 0, 0, 15, 23, 29, 34, 0, 13, 21, 26, 31, 35, 12, 19, 24, 28, 32, 12, 17, 22, 26, 30],
+  [18, 0, 0, 0, 0, 17, 28, 0, 0, 0, 16, 26, 33, 0, 0, 15, 23, 30, 35, 0, 14, 21, 27, 32, 36, 13, 19, 25, 29, 33, 12, 18, 23, 27, 31],
+  [18, 0, 0, 0, 0, 18, 28, 0, 0, 0, 17, 26, 33, 0, 0, 15, 24, 30, 36, 0, 14, 22, 28, 33, 36, 13, 20, 25, 30, 34, 12, 18, 23, 28, 32],
+  [19, 0, 0, 0, 0, 18, 28, 0, 0, 0, 17, 26, 34, 0, 0, 16, 24, 31, 36, 0, 14, 22, 28, 33, 37, 13, 20, 26, 31, 35, 13, 19, 24, 29, 33],
+  [19, 0, 0, 0, 0, 18, 29, 0, 0, 0, 17, 27, 35, 0, 0, 16, 25, 32, 37, 0, 15, 23, 29, 34, 38, 14, 21, 27, 32, 36, 13, 19, 25, 29, 33],
+  [19, 0, 0, 0, 0, 18, 29, 0, 0, 0, 17, 27, 35, 0, 0, 16, 25, 32, 38, 0, 15, 23, 29, 35, 39, 14, 21, 27, 32, 37, 13, 20, 25, 30, 34],
+  [19, 0, 0, 0, 0, 19, 30, 0, 0, 0, 18, 28, 36, 0, 0, 16, 26, 33, 39, 0, 15, 23, 30, 36, 40, 14, 22, 28, 33, 37, 14, 20, 26, 31, 35],
+  [20, 0, 0, 0, 0, 19, 30, 0, 0, 0, 18, 28, 37, 0, 0, 17, 26, 34, 40, 0, 16, 24, 31, 36, 41, 15, 22, 28, 34, 38, 14, 21, 27, 31, 36],
+  [20, 0, 0, 0, 0, 19, 30, 0, 0, 0, 18, 29, 37, 0, 0, 17, 26, 34, 41, 0, 16, 24, 31, 37, 42, 15, 23, 29, 34, 39, 14, 21, 27, 32, 37],
+  [20, 0, 0, 0, 0, 19, 31, 0, 0, 0, 18, 29, 38, 0, 0, 17, 27, 35, 41, 0, 16, 25, 32, 38, 43, 15, 23, 30, 35, 40, 14, 22, 28, 33, 37]];
+const TERRAINS_TOUR4 = [0.678, 0.705, 0.731, 0.755, 0.778, 0.799, 0.819, 0.836, 0.853, 0.869, 0.883, 0.896, 0.906, 0.919, 0.927];
+const bornerTerrains = (L) => Math.min(44, Math.max(30, Math.round(L))) - 30;
+function seuilSources(L, mv, k) {
+  const m = Math.min(7, Math.max(1, Math.ceil(mv || 0))), n = Math.min(5, m, k);
+  return SEUILS_SOURCES[bornerTerrains(L)][(m - 1) * 5 + n - 1] || Infinity;
 }
-const hyper = (N, K, n, k) => (comb(K, k) * comb(N - K, n - k)) / comb(N, n);
-// chance d'avoir au moins k succès en tirant n cartes parmi N, dont K succès
-const auMoins = (N, K, n, k) => Math.max(0, 1 - Array.from({ length: k }, (_, i) => hyper(N, K, Math.min(n, N), i)).reduce((s, p) => s + p, 0));
-
-// confort d'une couleur, à la manière de Frank Karsten : pour chaque sort qui la demande, la chance d'avoir assez de
-// sources de cette couleur au tour où on le lance (sa valeur de mana). En multijoueur, chacun pioche dès son 1er tour :
-// au tour N, on a vu 7 + N cartes. Moyenne sur les sorts, le plus dur à part.
-function confortCouleur(lanceurs, N, x, sources) {
-  let tot = 0, poids = 0, pire = null;
-  for (const c of lanceurs) {
-    const k = pipsDe(c, x);
-    if (!k) continue;
-    const p = auMoins(N, sources, 7 + Math.max(1, Math.ceil(c.info.mv || 0)), k);
-    tot += p * c.n;
-    poids += c.n;
-    if (!pire || p < pire.p) pire = { c, p };
+// symboles {x} simples du coût : un hybride se paie avec l'une ou l'autre couleur, un phyrexian avec des points de vie
+const pipsPurs = (c, x) => ((c.info.cout || "").split(" // ")[0].match(new RegExp(`\\{${x}\\}`, "g")) || []).length;
+const sansRappels = (s) => (s || "").replace(/\([^)]*\)/g, "");
+// les cartes modales sort // terrain mythiques arrivent dégagées (3 PV) : une source entière, au lieu de 0,8
+const MDFC_MYTHIQUES = new Set(["Agadeem's Awakening", "Emeria's Call", "Sea Gate Restoration", "Shatterskull Smashing", "Turntimber Symbiosis"]);
+const estMdfcTerrain = (c) => !!(c.info.dos && /\bLand\b/.test(c.info.dos.type || ""));
+// ce que vaut chaque carte comme source de la couleur x (Karsten) : { w, mvMin } (compte pour les sorts d'au moins mvMin).
+// Tous les terrains comptent, même engagés et même pour un sort à 1 mana : en Commander, le tour 1 compte peu
+const TYPES_BASES_RE = Object.entries(BASIQUES);
+function couleursCherchees(s, basiques) {
+  const m = /search your library for ([^.]*)/i.exec(s);
+  if (!m) return [];
+  const nommes = TYPES_BASES_RE.filter(([, t]) => new RegExp(`\\b${t}\\b`).test(m[1])).map(([x]) => x);
+  return nommes.length ? nommes : /\bbasic land|land card with a basic land type/i.test(m[1]) ? basiques : [];
+}
+function sourcesKarsten(S, ids) {
+  const basiques = Object.keys(BASIQUES).filter((x) => S.terrains.some((t) => /\bBasic\b/.test(t.info.type || "") && new RegExp(`\\b${BASIQUES[x]}\\b`).test(t.info.type || "")));
+  const choix = ids.length >= 3 ? 2 / 3 : 1;
+  const res = Object.fromEntries(ids.map((x) => [x, { terrains: [], autres: [] }]));
+  for (const t of S.terrains) {
+    const s = sansRappels(t.info.texte), cherche = couleursCherchees(s, basiques);
+    const parmi = /search your library for [^.]*\bbasic land/i.test(s) || estMdfcTerrain(t);   // Fabled Passage, pathways
+    const w = t.nom === "Exotic Orchard" ? 0.75 : parmi ? choix : 1;
+    for (const x of ids) if ((t.info.produit || []).includes(x) || cherche.includes(x)) res[x].terrains.push({ c: t, w });
   }
-  return poids ? { p: tot / poids, pire } : null;
+  for (const c of S.sorts) {
+    const t = c.info.type || "", s = sansRappels(c.info.texte), mv = c.info.mv || 0, produit = c.info.produit || [];
+    for (const x of ids) {
+      let src = null;
+      if (estMdfcTerrain(c)) {
+        if (produit.includes(x)) src = { w: MDFC_MYTHIQUES.has(c.nom.split(" // ")[0]) ? 1 : 0.8, mvMin: 0 };
+      } else if (produit.includes(x) && !/\b(Instant|Sorcery)\b/.test(t)
+        && (/\{T\}(?:(?!sacrifice)[^:])*: add/i.test(s) || /\bEnchantment\b/.test(t) && /\badds? (an additional|one mana|\{)/i.test(s))) {
+        src = { w: /\bCreature\b/.test(t) || c.nom === "Fellwar Stone" ? 0.5 : 0.75, mvMin: mv + 1 };
+      } else if (/onto the battlefield/i.test(s) && couleursCherchees(s, basiques).includes(x)) {
+        src = mv <= 2 ? { w: 0.75, mvMin: mv + 1 } : { w: 0.5, mvMin: mv + 2 };        // Rampant Growth, Cultivate
+      }
+      if (src) res[x].autres.push({ c, ...src });
+    }
+  }
+  return res;
 }
-// 90 % : l'objectif de Karsten pour lancer un sort à son tour
-const NIVEAUX_MANA = [[0.95, "très confortable", "bon"], [0.9, "confortable", "bon"], [0.8, "juste", "juste"], [0, "insuffisant", "alerte"]];
-const niveauMana = (p) => NIVEAUX_MANA.find(([s]) => p >= s);
+const sommeW = (l) => l.reduce((s, e) => s + e.w * e.c.n, 0);
+const fracSources = (x) => (Math.abs(x - Math.round(x)) < 0.05 ? String(Math.round(x)) : virgule(x, 1));
+const POIDS_SOURCES = [[0.75, "3/4"], [0.5, "1/2"], [2 / 3, "2/3"]];
+const poidsSource = (w) => (POIDS_SOURCES.find(([v]) => Math.abs(v - w) < 0.01) || [0, virgule(w, 1)])[1];
+// sources de x qui comptent pour un sort de valeur de mana mv
+function sourcesPour(src, mv) {
+  const terrains = src.terrains, autres = src.autres.filter((e) => mv >= e.mvMin);
+  return { terrains, autres, t: sommeW(terrains), a: sommeW(autres) };
+}
+// une couleur : pour chaque carte qui la demande (commandants compris), le seuil et l'écart ; la plus exigeante à part
+function besoinCouleur(lanceurs, L, x, src) {
+  const lignes = [];
+  for (const c of lanceurs) {
+    const k = pipsPurs(c, x);
+    if (!k) continue;
+    const multi = COULEURS.filter(([y]) => pipsPurs(c, y) > 0).length >= 2;
+    const besoin = seuilSources(L, c.info.mv, k) + (multi ? 1 : 0), p = sourcesPour(src, c.info.mv || 0);
+    lignes.push({ c, besoin, p, ecart: besoin - p.t - p.a, cmd: c.cat === "Commander" });
+  }
+  const atteignables = lignes.filter((l) => l.besoin < Infinity);
+  const pire = atteignables.sort((a, b) => b.ecart - a.ecart || b.cmd - a.cmd || b.besoin - a.besoin)[0] || null;
+  return { lignes, pire, horsPortee: lignes.filter((l) => l.besoin === Infinity),
+    sous: atteignables.filter((l) => l.ecart > 0.05) };
+}
+const NIVEAUX_MANA = [[0.05, "confortable", "bon"], [2.05, "juste", "juste"], [Infinity, "insuffisant", "alerte"]];
+const niveauMana = (ecart) => NIVEAUX_MANA.find(([s]) => ecart < s);
 
-function tuile(lib, val, sous = "") {
-  return `<div class="tuile"><div class="lib">${lib}</div><div class="val">${val}</div>${sous ? `<div class="sous">${sous}</div>` : ""}</div>`;
+// le nombre de terrains d'après la formule de Karsten (2022) : 31,42 + 3,13 × coût moyen des sorts des 99 − 0,28 × sorts
+// de pioche ou de ramp à 2 manas ou moins (ses définitions, d'après le texte Oracle)
+function pasCher(c) {
+  if ((c.info.mv || 0) > 2) return false;
+  const o = sansRappels(c.info.texte).toLowerCase(), crea = /\bCreature\b/.test(c.info.type || "");
+  const pioche = (/draw a card|draw two cards|draw three cards|draws cards|draws two cards|draws three cards/.test(o)
+      && !/\{4\}|blood token|investigate/.test(o) && (!crea || (/when/.test(o) && /enters/.test(o))))
+    || (!crea && /look/.test(o) && /library/.test(o) && /put/.test(o) && /your hand/.test(o) && !/pay |pays/.test(o))
+    || /cycling (\{1\}|\{[wubrgc]\})(?!\{)/.test(o);
+  return pioche || (/add /.test(o) && !/add its ability|add a lore counter/.test(o) && !(crea && /dies/.test(o)))
+    || (/search/.test(o) && /your library/.test(o) && /land|basic/.test(o) && !/sacrifice/.test(o))
+    || (/enchanted land is tapped/.test(o) && /adds an additional/.test(o))
+    || (/put a creature card with/.test(o) && /from your hand onto the battlefield/.test(o));
+}
+function repereTerrains(S) {
+  if (!nbCartes(S.sorts)) return null;
+  const pasChers = nbCartes(S.sorts.filter(pasCher));
+  const mdfc = S.mdfc.reduce((s, c) => s + c.n * (MDFC_MYTHIQUES.has(c.nom.split(" // ")[0]) ? 0.74 : 0.38), 0);
+  return { val: 31.42 + 3.13 * S.mvMoy - 0.28 * pasChers, pasChers, mdfc };
 }
 
-// base de mana : un tableau par couleur, avec la jauge de confort (onglet Statistiques et sous la liste)
+function tuile(lib, val, sous = "", bulle = "") {
+  return `<div class="tuile"${bulle ? ` data-bulle="${esc(bulle)}"` : ""}><div class="lib">${lib}</div><div class="val">${val}</div>${sous ? `<div class="sous">${sous}</div>` : ""}</div>`;
+}
+
+// base de mana : un tableau par couleur, avec la jauge (onglet Statistiques et sous la liste)
 function tableauBaseMana(S, d) {
-  const N = nbCartes(S.bib);
+  const L = nbCartes(S.terrains);
   // couleurs du commandant (sinon celles que demandent les cartes) : Command Tower « produit » les 5, ça ne compte pas
   const coul = S.couleurs.filter((c) => d.identite ? d.identite.includes(c.x) : c.cartes.length);
-  // base de mana. Demande : les symboles des sorts et des commandants. Offre : toutes les sources (terrains, cailloux,
-  // créatures). La jauge : le confort de chaque couleur (confortCouleur). Seul le manque est un défaut ; quand une couleur
-  // manque, la piste : les terrains d'une seule couleur (de base surtout) qu'une autre a en trop d'après ses symboles,
-  // sans passer elle-même sous les 90 %.
+  // Demande : les symboles des sorts et des commandants. Offre : les sources de Karsten (sourcesKarsten). La jauge : les
+  // sources de la couleur face à celles qu'il faut pour sa carte la plus exigeante. Seul le manque est un défaut ; quand
+  // une couleur manque, la piste : les terrains d'une seule couleur qu'une autre a en trop, sans passer sous son seuil.
   const ids = coul.map((k) => k.x);
   const demande = (c) => c.symboles + c.symbolesCmd;
   const totD = coul.reduce((s, c) => s + demande(c), 0) || 1;
   const monoDe = (x) => S.terrains.filter((t) => { const p = (t.info.produit || []).filter((y) => ids.includes(y)); return p.length === 1 && p[0] === x; });
-  const totMono = coul.reduce((s, c) => s + nbCartes(monoDe(c.x)), 0);
   const lanceurs = [...S.sorts, ...S.jeu.filter((c) => c.cat === "Commander")];
+  const sources = sourcesKarsten(S, ids);
   const baseMana = coul.map((c) => {
-    const pd = demande(c) / totD, src = nbCartes(c.sources) + nbCartes(c.autres), mono = monoDe(c.x);
-    const conf = confortCouleur(lanceurs, N, c.x, src);
-    let cederait = Math.floor(nbCartes(mono) - totMono * pd + 1e-9);
-    while (cederait > 0 && conf && confortCouleur(lanceurs, N, c.x, src - cederait).p < 0.9) cederait--;
-    return { c, pd, src, mono, conf, cederait };
+    const b = besoinCouleur(lanceurs, L, c.x, sources[c.x]), mono = monoDe(c.x);
+    const marge = b.lignes.length ? (b.pire ? -b.pire.ecart : 0) : Infinity;
+    return { c, pd: demande(c) / totD, b, mono, cederait: Math.max(0, Math.min(nbCartes(mono), Math.floor(marge + 1e-9))) };
   });
-  return `<div class="defile"><table class="tableau petit">
-        <thead><tr><th>Couleur</th><th class="num">Cartes</th><th class="num">Symboles</th><th class="num">Terrains</th><th class="num">Autres sources</th><th>Confort</th></tr></thead>
-        <tbody>${baseMana.map(({ c, pd, src, conf }) => {
-          if (!conf) return `<tr><td>${symbole(c.x)} ${c.nom}</td><td class="num">0</td><td class="num">0</td>
-            <td class="num">${nbCartes(c.sources)}</td><td class="num">${nbCartes(c.autres)}</td><td class="muet">—</td></tr>`;
-          const niv = niveauMana(conf.p), manque = conf.p < 0.9;
-          const pistes = manque ? baseMana.filter((m) => m.conf && m.conf.p >= 0.9 && m.cederait >= 1)
-            .map((m) => `${m.cederait} terrain${m.cederait > 1 ? "s" : ""} ${m.c.nom.toLowerCase()}${m.cederait > 1 ? "s" : ""} (${[...new Set(m.mono.map(nomAffiche))].join(", ")})`) : [];
-          const detail = `${c.nom} : ${Math.floor(conf.p * 100)} % de chances en moyenne d'avoir assez de sources au tour où tu lances le sort`
-            + ` (${src} sources sur ${N} cartes)\nLe plus dur : ${nomAffiche(conf.pire.c)} ${conf.pire.c.info.cout || ""}, ${Math.floor(conf.pire.p * 100)} %`
+  const nomsW = (l) => l.map((e) => `${e.c.n > 1 ? e.c.n + "× " : ""}${nomAffiche(e.c)}${e.w < 1 ? ` (${poidsSource(e.w)})` : ""}`);
+  const liste = (titre, l) => `${titre}${l.length ? "\n" + l.slice(0, 30).join("\n") + (l.length > 30 ? `\n… et ${l.length - 30} autres` : "") : ""}`;
+  return `<div class="defile"><table class="tableau petit base-mana">
+        <thead><tr><th>Couleur</th><th class="num">Cartes</th><th class="num">Symboles</th><th class="num">Terrains</th><th class="num">Autres sources</th><th>Sources</th></tr></thead>
+        <tbody>${baseMana.map((e) => {
+          const { c, pd, b } = e;
+          const p0 = sourcesPour(sources[c.x], 2);
+          if (!b.pire) return `<tr><td>${symbole(c.x)} <span class="bm-nom">${c.nom}</span></td><td class="num">${nbCartes(c.cartes)}</td><td class="num">${demande(c)}</td>
+            <td class="num" data-bulle="${esc(liste(`Terrains qui produisent du ${c.nom.toLowerCase()} : ${fracSources(p0.t)}`, nomsW(p0.terrains)))}">${fracSources(p0.t)}</td>
+            <td class="num">${fracSources(p0.a)}</td><td class="muet">${b.horsPortee.length ? "hors de portée" : "—"}</td></tr>`;
+          const { pire } = b, p = pire.p, niv = niveauMana(pire.ecart), tot = p.t + p.a, mv = Math.max(1, Math.ceil(pire.c.info.mv || 0));
+          const pistes = pire.ecart > 0.05 ? baseMana.filter((m) => m !== e && m.cederait >= 1)
+            .map((m) => { const k = Math.min(m.cederait, Math.ceil(pire.ecart - 1e-9));
+              return `${k} terrain${k > 1 ? "s" : ""} ${m.c.nom.toLowerCase()}${k > 1 ? "s" : ""} (${[...new Set(m.mono.map(nomAffiche))].join(", ")})`; }) : [];
+          const autresSous = b.sous.filter((l) => l !== pire).map((l) => nomAffiche(l.c));
+          const detail = `${c.nom} : ${fracSources(tot)} sources pour un sort à ${mv} mana${mv > 1 ? "s" : ""}, il en faut ${pire.besoin}`
+            + `\nLa plus exigeante : ${nomAffiche(pire.c)} ${pire.c.info.cout || ""}, à lancer au tour ${mv}`
+            + (autresSous.length ? `\nAussi sous leur seuil : ${autresSous.slice(0, 8).join(", ")}${autresSous.length > 8 ? ` et ${autresSous.length - 8} autres` : ""}` : "")
+            + (b.horsPortee.length ? `\nHors de portée à leur tour : ${b.horsPortee.map((l) => nomAffiche(l.c)).join(", ")}` : "")
             + (pistes.length ? `\nPiste : remplacer ${pistes.join(" ou ")} par des terrains ${c.nom.toLowerCase()}s` : "");
-          const eq = `<span class="jauge"><span class="jauge-piste"><span class="jauge-barre jauge-${niv[2]}" style="width:${Math.max(0.03, Math.min(1, (conf.p - 0.5) / 0.5)) * 100}%"></span>`
-            + `<span class="jauge-cible"></span></span><span class="jauge-val">${Math.floor(conf.p * 100)} %</span><span class="badge badge-${niv[2] === "bon" ? "ok" : niv[2]}">${niv[1]}</span></span>`;
-          return `<tr><td>${symbole(c.x)} ${c.nom}</td>
+          const eq = `<span class="jauge"><span class="jauge-piste"><span class="jauge-barre jauge-${niv[2]}" style="width:${Math.max(0.03, Math.min(1, 0.8 * tot / pire.besoin)) * 100}%"></span>`
+            + `<span class="jauge-cible"></span></span><span class="jauge-val">${fracSources(tot)} / ${pire.besoin}</span><span class="badge badge-${niv[2] === "bon" ? "ok" : niv[2]}">${niv[1]}</span></span>`;
+          return `<tr><td>${symbole(c.x)} <span class="bm-nom">${c.nom}</span></td>
             <td class="num" data-bulle="${esc(nomsBulle(`${c.nom} : ${nbCartes(c.cartes)} cartes`, c.cartes))}">${nbCartes(c.cartes)}</td>
             <td class="num" data-bulle="${esc(`${c.symboles} dans les sorts, ${c.symbolesCmd} dans les commandants`)}">${demande(c)} · ${pct(pd, 0)}</td>
-            <td class="num" data-bulle="${esc(nomsBulle(`Terrains qui produisent du ${c.nom.toLowerCase()} : ${nbCartes(c.sources)}`, c.sources))}">${nbCartes(c.sources)}</td>
-            <td class="num" data-bulle="${esc(nomsBulle(`Autres sources (cailloux, créatures) : ${nbCartes(c.autres)}`, c.autres))}">${nbCartes(c.autres)}</td>
+            <td class="num" data-bulle="${esc(liste(`Terrains qui produisent du ${c.nom.toLowerCase()} : ${fracSources(p.t)}`, nomsW(p.terrains)))}">${fracSources(p.t)}</td>
+            <td class="num" data-bulle="${esc(liste(`Autres sources (cailloux, créatures, ramp) : ${fracSources(p.a)}`, nomsW(p.autres)))}">${fracSources(p.a)}</td>
             <td data-bulle="${esc(detail)}">${eq}</td></tr>`;
         }).join("")}</tbody>
       </table></div>`;
@@ -4468,11 +4563,13 @@ function ongletStats(el, d) {
   const S = calculStats(d);
   if (!S.bib.length) { el.innerHTML = `<p class="muet">Aucune carte.</p>`; return; }
   const N = nbCartes(S.bib), K = nbCartes(S.terrains);
-  const p24 = N >= 7 ? [2, 3, 4].reduce((s, k) => s + hyper(N, K, 7, k), 0) : null;
+  const t4 = K >= 30 && K <= 44 ? TERRAINS_TOUR4[K - 30] : null, rep = repereTerrains(S);
+  const repTerrains = rep ? String(Math.round(rep.val)) : "";
   const tags = {};
   for (const c of S.jeu) for (const t of c.tags) if (t !== "Commander" && t !== "Maybeboard") (tags[t] ||= []).push(c);
   const lignesTags = Object.entries(tags).sort((a, b) => nbCartes(b[1]) - nbCartes(a[1]))
-    .map(([t, l]) => ({ label: esc(t), valeur: nbCartes(l), bulle: nomsBulle(`${t} : ${nbCartes(l)}`, l), repere: repere(t) }));
+    .map(([t, l]) => ({ label: esc(t), valeur: nbCartes(l), bulle: nomsBulle(`${t} : ${nbCartes(l)}`, l),
+      repere: repTerrains && /^(lands?|terrains?)$/i.test(t.trim()) ? repTerrains : repere(t) }));
   // fonctions des sorts des 99 (une carte compte dans chacune des siennes), comparées au gabarit
   const lignesFonctions = ORDRE_FONCTIONS.filter((f) => f !== "Terrains")
     .map((f) => [f, S.sorts.filter((c) => (f === "Autres" ? !(c.fonctions || []).length : (c.fonctions || []).includes(f)))])
@@ -4482,9 +4579,11 @@ function ongletStats(el, d) {
   el.innerHTML = `
     <div class="tuiles">
       ${tuile("Cartes", `${d.total} / 100`, `${N - K} sorts · ${K} terrains`)}
-      ${tuile("Terrains", K, S.mdfc.length ? `+ ${esc(S.mdfc.map(nomAffiche).join(", "))} (verso terrain)` : "")}
+      ${tuile("Terrains", K, [repTerrains ? `repère ${repTerrains}` : "", S.mdfc.length ? `+ ${esc(S.mdfc.map(nomAffiche).join(", "))} (verso terrain)` : ""].filter(Boolean).join(" · "),
+        rep ? `31,42 + 3,13 × ${virgule(S.mvMoy, 2)} (coût moyen) − 0,28 × ${rep.pasChers} (pioche ou ramp à 2 manas ou moins) = ${virgule(rep.val, 1)}`
+          + (rep.mdfc ? `\nCartes modales sort // terrain : + ${virgule(rep.mdfc, 2)} terrain` : "") : "")}
       ${tuile("Coût moyen", virgule(S.mvMoy, 2))}
-      ${p24 == null ? "" : tuile("Main de départ", pct(p24, 0), "2 à 4 terrains")}
+      ${t4 == null ? "" : tuile("Au tour 4", pct(t4, 0), "4 terrains, mulligans compris")}
       ${tuile("Prix", euros(d.prix_total))}
       ${tuile("Game Changers", d.gc.length, esc(d.gc.join(", ")))}
     </div>

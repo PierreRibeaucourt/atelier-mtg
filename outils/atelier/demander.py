@@ -28,7 +28,7 @@ AIDE = """Ce que montre l'Atelier, en texte. <deck> : nom du dossier (« Deck Ke
   decks                                   tous les decks : commandant, cartes, prix, bracket
   deck <deck> [--texte]                   la liste par catégorie (Maybeboard compris), prix, fonctions ; --texte : textes Oracle
   stats <deck>                            onglet Statistiques : courbe, types, fonctions et tags comparés aux repères,
-                                          base de mana (confort de chaque couleur), main de départ, cartes les plus chères
+                                          base de mana (sources de chaque couleur, à la Karsten), main de départ, cartes les plus chères
   suggestions <deck> [theme|combos|classeur|tout] [--n 20] [--type Créatures] [--fonction Ramp] [--prixmax 2] [--texte]
                                           onglet Suggestions : cartes à ajouter, déjà filtrées (couleurs, légalité, budget,
                                           hors deck et Maybeboard), triées par intérêt ; sans groupe : les trois groupes
@@ -78,7 +78,6 @@ REPERES = [(r"^(ramp|acc[eé]l[eé]ration)$", "≈ 10"), (r"^(draw|card draw|pio
            (r"^(lands?|terrains?)$", "37-38")]
 COULEURS = [("W", "Blanc"), ("U", "Bleu"), ("B", "Noir"), ("R", "Rouge"), ("G", "Vert")]
 BASIQUES = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
-NIVEAUX_MANA = [(0.95, "très confortable"), (0.9, "confortable"), (0.8, "juste"), (0, "insuffisant")]
 GROUPES = {"theme": "Thème", "combos": "Combos", "classeur": "Classeur", "tout": "Tout"}
 SOURCES = {"mtgpics": "MTGPics", "spellbook": "Commander Spellbook", "claude": "synergie trouvée par Claude"}
 
@@ -248,32 +247,152 @@ def _pips(c, x):
     return sum(1 for s in re.findall(r"\{[^}]+\}", (c.get("info") or {}).get("cout") or "") if x in s)
 
 
-def _hyper(N, K, n, k):
-    if k < 0 or k > n or k > K or n - k > N - K:
-        return 0.0
-    return math.comb(K, k) * math.comb(N - K, n - k) / math.comb(N, n)
+# base de mana, à la manière de Frank Karsten (2022) : comme sourcesKarsten, besoinCouleur et repereTerrains (app.js),
+# tous les terrains comptés, même engagés et même pour un sort à 1 mana (en Commander, le tour 1 compte peu),
+# avec les mêmes tables (SEUILS_SOURCES : pour 30 à 44 terrains, valeur de mana 1 à 7 puis 1 à 5 symboles ; 0 : hors de
+# portée ; TERRAINS_TOUR4 : 4 terrains au tour 4, mulligans compris)
+SEUILS_SOURCES = [
+  [16, 0, 0, 0, 0, 16, 25, 0, 0, 0, 14, 22, 28, 0, 0, 13, 20, 25, 29, 0, 12, 18, 23, 27, 30, 11, 16, 21, 25, 28, 10, 15, 19, 23, 26],
+  [17, 0, 0, 0, 0, 16, 25, 0, 0, 0, 15, 23, 29, 0, 0, 13, 20, 26, 30, 0, 12, 18, 24, 28, 31, 11, 17, 21, 25, 29, 10, 16, 20, 23, 27],
+  [17, 0, 0, 0, 0, 16, 26, 0, 0, 0, 15, 23, 30, 0, 0, 14, 21, 27, 31, 0, 12, 19, 24, 28, 32, 11, 17, 22, 26, 30, 11, 16, 20, 24, 28],
+  [17, 0, 0, 0, 0, 17, 26, 0, 0, 0, 15, 24, 31, 0, 0, 14, 22, 28, 32, 0, 13, 19, 25, 29, 33, 12, 18, 23, 27, 30, 11, 17, 21, 25, 28],
+  [17, 0, 0, 0, 0, 17, 27, 0, 0, 0, 16, 25, 31, 0, 0, 14, 22, 28, 33, 0, 13, 20, 26, 30, 34, 12, 18, 23, 28, 31, 11, 17, 22, 26, 29],
+  [18, 0, 0, 0, 0, 17, 27, 0, 0, 0, 16, 25, 32, 0, 0, 15, 23, 29, 34, 0, 13, 21, 26, 31, 35, 12, 19, 24, 28, 32, 12, 17, 22, 26, 30],
+  [18, 0, 0, 0, 0, 17, 28, 0, 0, 0, 16, 26, 33, 0, 0, 15, 23, 30, 35, 0, 14, 21, 27, 32, 36, 13, 19, 25, 29, 33, 12, 18, 23, 27, 31],
+  [18, 0, 0, 0, 0, 18, 28, 0, 0, 0, 17, 26, 33, 0, 0, 15, 24, 30, 36, 0, 14, 22, 28, 33, 36, 13, 20, 25, 30, 34, 12, 18, 23, 28, 32],
+  [19, 0, 0, 0, 0, 18, 28, 0, 0, 0, 17, 26, 34, 0, 0, 16, 24, 31, 36, 0, 14, 22, 28, 33, 37, 13, 20, 26, 31, 35, 13, 19, 24, 29, 33],
+  [19, 0, 0, 0, 0, 18, 29, 0, 0, 0, 17, 27, 35, 0, 0, 16, 25, 32, 37, 0, 15, 23, 29, 34, 38, 14, 21, 27, 32, 36, 13, 19, 25, 29, 33],
+  [19, 0, 0, 0, 0, 18, 29, 0, 0, 0, 17, 27, 35, 0, 0, 16, 25, 32, 38, 0, 15, 23, 29, 35, 39, 14, 21, 27, 32, 37, 13, 20, 25, 30, 34],
+  [19, 0, 0, 0, 0, 19, 30, 0, 0, 0, 18, 28, 36, 0, 0, 16, 26, 33, 39, 0, 15, 23, 30, 36, 40, 14, 22, 28, 33, 37, 14, 20, 26, 31, 35],
+  [20, 0, 0, 0, 0, 19, 30, 0, 0, 0, 18, 28, 37, 0, 0, 17, 26, 34, 40, 0, 16, 24, 31, 36, 41, 15, 22, 28, 34, 38, 14, 21, 27, 31, 36],
+  [20, 0, 0, 0, 0, 19, 30, 0, 0, 0, 18, 29, 37, 0, 0, 17, 26, 34, 41, 0, 16, 24, 31, 37, 42, 15, 23, 29, 34, 39, 14, 21, 27, 32, 37],
+  [20, 0, 0, 0, 0, 19, 31, 0, 0, 0, 18, 29, 38, 0, 0, 17, 27, 35, 41, 0, 16, 25, 32, 38, 43, 15, 23, 30, 35, 40, 14, 22, 28, 33, 37]]
+TERRAINS_TOUR4 = [0.678, 0.705, 0.731, 0.755, 0.778, 0.799, 0.819, 0.836, 0.853, 0.869, 0.883, 0.896, 0.906, 0.919, 0.927]
+MDFC_MYTHIQUES = {"Agadeem's Awakening", "Emeria's Call", "Sea Gate Restoration", "Shatterskull Smashing", "Turntimber Symbiosis"}
 
 
-def _au_moins(N, K, n, k):
-    n = min(n, N)
-    return max(0.0, 1 - sum(_hyper(N, K, n, i) for i in range(k)))
+def _borner(L):
+    return min(44, max(30, math.floor(L + 0.5))) - 30
 
 
-def _confort(lanceurs, N, x, sources):
-    """Comme confortCouleur (app.js) : pour chaque sort de cette couleur, la chance d'avoir assez de sources au tour où on
-    le lance (on a vu 7 + N cartes au tour N, en multijoueur) ; moyenne sur les sorts, le plus dur à part."""
-    tot = poids = 0
-    pire = None
+def seuil_sources(L, mv, k):
+    m = min(7, max(1, math.ceil(mv or 0)))
+    n = min(5, m, k)
+    return SEUILS_SOURCES[_borner(L)][(m - 1) * 5 + n - 1] or math.inf
+
+
+def _pips_purs(c, x):
+    return len(re.findall(r"\{" + x + r"\}", (c["info"].get("cout") or "").split(" // ")[0]))
+
+
+def _sans_rappels(s):
+    return re.sub(r"\([^)]*\)", "", s or "")
+
+
+def _mdfc_terrain(c):
+    return bool(re.search(r"\bLand\b", ((c["info"].get("dos") or {}).get("type") or "")))
+
+
+def _couleurs_cherchees(s, basiques):
+    m = re.search(r"search your library for ([^.]*)", s, re.I)
+    if not m:
+        return []
+    nommes = [x for x, t in BASIQUES.items() if re.search(rf"\b{t}\b", m.group(1))]
+    return nommes or (basiques if re.search(r"\bbasic land|land card with a basic land type", m.group(1), re.I) else [])
+
+
+def _sources_karsten(terrains, sorts, ids):
+    basiques = [x for x in BASIQUES if any(re.search(r"\bBasic\b", t["info"].get("type") or "")
+                                           and re.search(rf"\b{BASIQUES[x]}\b", t["info"].get("type") or "") for t in terrains)]
+    choix = 2 / 3 if len(ids) >= 3 else 1
+    res = {x: dict(terrains=[], autres=[]) for x in ids}
+    for t in terrains:
+        s = _sans_rappels(t["info"].get("texte"))
+        cherche = _couleurs_cherchees(s, basiques)
+        parmi = bool(re.search(r"search your library for [^.]*\bbasic land", s, re.I)) or _mdfc_terrain(t)
+        w = 0.75 if t["nom"] == "Exotic Orchard" else choix if parmi else 1
+        for x in ids:
+            if x in (t["info"].get("produit") or []) or x in cherche:
+                res[x]["terrains"].append(dict(c=t, w=w))
+    for c in sorts:
+        ty, s, mv, produit = c["info"].get("type") or "", _sans_rappels(c["info"].get("texte")), c["info"].get("mv") or 0, c["info"].get("produit") or []
+        for x in ids:
+            src = None
+            if _mdfc_terrain(c):
+                if x in produit:
+                    src = dict(w=1 if c["nom"].split(" // ")[0] in MDFC_MYTHIQUES else 0.8, mv_min=0)
+            elif x in produit and not re.search(r"\b(Instant|Sorcery)\b", ty) and (
+                    re.search(r"\{T\}(?:(?!sacrifice)[^:])*: add", s, re.I)
+                    or re.search(r"\bEnchantment\b", ty) and re.search(r"\badds? (an additional|one mana|\{)", s, re.I)):
+                src = dict(w=0.5 if re.search(r"\bCreature\b", ty) or c["nom"] == "Fellwar Stone" else 0.75, mv_min=mv + 1)
+            elif re.search(r"onto the battlefield", s, re.I) and x in _couleurs_cherchees(s, basiques):
+                src = dict(w=0.75, mv_min=mv + 1) if mv <= 2 else dict(w=0.5, mv_min=mv + 2)
+            if src:
+                res[x]["autres"].append(dict(c=c, **src))
+    return res
+
+
+def _somme_w(l):
+    return sum(e["w"] * e["c"]["n"] for e in l)
+
+
+def _frac(x):
+    """Comme fracSources (app.js) : un entier, sinon un chiffre après la virgule, arrondi au plus proche (0,25 → 0,3)."""
+    return str(round(x)) if abs(x - round(x)) < 0.05 else f"{math.floor(x * 10 + 0.5) / 10:.1f}".replace(".", ",")
+
+
+def _poids(w):
+    return next((t for v, t in ((0.75, "3/4"), (0.5, "1/2"), (2 / 3, "2/3")) if abs(v - w) < 0.01), f"{w:.1f}".replace(".", ","))
+
+
+def _sources_pour(src, mv):
+    terrains = src["terrains"]
+    autres = [e for e in src["autres"] if mv >= e["mv_min"]]
+    return dict(terrains=terrains, autres=autres, t=_somme_w(terrains), a=_somme_w(autres))
+
+
+def _besoin_couleur(lanceurs, L, x, src):
+    lignes = []
     for c in lanceurs:
-        k = _pips(c, x)
+        k = _pips_purs(c, x)
         if not k:
             continue
-        p = _au_moins(N, sources, 7 + max(1, math.ceil((c["info"].get("mv") or 0))), k)
-        tot += p * c["n"]
-        poids += c["n"]
-        if pire is None or p < pire[1]:
-            pire = (c, p)
-    return (tot / poids, pire) if poids else None
+        multi = sum(1 for y, _ in COULEURS if _pips_purs(c, y)) >= 2
+        besoin = seuil_sources(L, c["info"].get("mv"), k) + (1 if multi else 0)
+        p = _sources_pour(src, c["info"].get("mv") or 0)
+        lignes.append(dict(c=c, besoin=besoin, p=p, ecart=besoin - p["t"] - p["a"], cmd=c["cat"] == "Commander"))
+    atteignables = [l for l in lignes if l["besoin"] < math.inf]
+    pire = max(atteignables, key=lambda l: (l["ecart"], l["cmd"], l["besoin"]), default=None)
+    return dict(lignes=lignes, pire=pire, hors_portee=[l for l in lignes if l["besoin"] == math.inf],
+                sous=[l for l in atteignables if l["ecart"] > 0.05])
+
+
+def _niveau_mana(ecart):
+    return "confortable" if ecart < 0.05 else "juste" if ecart < 2.05 else "insuffisant"
+
+
+def _pas_cher(c):
+    """Sort de pioche ou de ramp à 2 manas ou moins, selon les définitions de Karsten (texte Oracle)."""
+    if (c["info"].get("mv") or 0) > 2:
+        return False
+    o = _sans_rappels(c["info"].get("texte")).lower()
+    crea = bool(re.search(r"\bCreature\b", c["info"].get("type") or ""))
+    pioche = ((re.search(r"draw a card|draw two cards|draw three cards|draws cards|draws two cards|draws three cards", o)
+               and not re.search(r"\{4\}|blood token|investigate", o) and (not crea or ("when" in o and "enters" in o)))
+              or (not crea and all(m in o for m in ("look", "library", "put", "your hand")) and not re.search(r"pay |pays", o))
+              or re.search(r"cycling (\{1\}|\{[wubrgc]\})(?!\{)", o))
+    return bool(pioche or ("add " in o and not re.search(r"add its ability|add a lore counter", o) and not (crea and "dies" in o))
+                or ("search" in o and "your library" in o and re.search(r"land|basic", o) and "sacrifice" not in o)
+                or ("enchanted land is tapped" in o and "adds an additional" in o)
+                or ("put a creature card with" in o and "from your hand onto the battlefield" in o))
+
+
+def _repere_terrains(sorts, mdfc, mv_moy):
+    if not sorts:
+        return None
+    pas_chers = sum(c["n"] for c in sorts if _pas_cher(c))
+    m = sum(c["n"] * (0.74 if c["nom"].split(" // ")[0] in MDFC_MYTHIQUES else 0.38) for c in mdfc)
+    return dict(val=31.42 + 3.13 * mv_moy - 0.28 * pas_chers, pas_chers=pas_chers, mdfc=m)
 
 
 def c_stats(args):
@@ -292,11 +411,16 @@ def c_stats(args):
     if not N:
         sortir("Aucune carte.")
     mv_moy = sum((c["info"].get("mv") or 0) * c["n"] for c in sorts) / (nb(sorts) or 1)
-    p24 = sum(_hyper(N, K, 7, k) for k in (2, 3, 4)) if N >= 7 else None
-    print(f"{d['id']} : {d['total']}/100 cartes · {N - K} sorts · {K} terrains (repère 37-38)"
+    t4 = TERRAINS_TOUR4[K - 30] if 30 <= K <= 44 else None
+    rep = _repere_terrains(sorts, mdfc, mv_moy)
+    rep_terrains = str(math.floor(rep["val"] + 0.5)) if rep else ""
+    print(f"{d['id']} : {d['total']}/100 cartes · {N - K} sorts · {K} terrains"
+          + (f" (repère {rep_terrains}, formule de Karsten : 31,42 + 3,13 × coût moyen − 0,28 × {rep['pas_chers']} sorts de pioche"
+             f" ou de ramp à 2 manas ou moins" + (f", cartes modales + {rep['mdfc']:.2f} terrain".replace(".", ",") if rep["mdfc"] else "")
+             + ")" if rep else "")
           + (f" + {', '.join(c['nom'] for c in mdfc)} (verso terrain)" if mdfc else "")
           + f" · coût moyen {mv_moy:.2f}".replace(".", ",")
-          + (f" · main de départ avec 2 à 4 terrains : {round(p24 * 100)} %" if p24 is not None else "")
+          + (f" · 4 terrains au tour 4 : {round(t4 * 100)} % (mulligans compris)" if t4 is not None else "")
           + f" · prix {euros(d.get('prix_total'))} · Game Changers : {', '.join(d.get('gc') or []) or 'aucun'}")
     courbe = [[c for c in sorts if min(7, math.floor(c["info"].get("mv") or 0)) == k] for k in range(8)]
     print("\nCourbe de mana (sorts des 99) : " + " · ".join(f"{'7+' if k == 7 else k} : {nb(l)}" for k, l in enumerate(courbe)))
@@ -316,18 +440,9 @@ def c_stats(args):
     if tags:
         print("\nTags de l'utilisateur :")
         for t, l in sorted(tags.items(), key=lambda x: -nb(x[1])):
-            r = repere(t)
+            r = rep_terrains if rep_terrains and re.match(r"^(lands?|terrains?)$", t.strip(), re.I) else repere(t)
             print(f"  {t} : {nb(l)}{f' (repère {r})' if r else ''}")
     # base de mana : comme tableauBaseMana (app.js) ; seul le manque est un défaut
-    basiques = [x for x in BASIQUES if any(re.search(r"\bBasic\b", t["info"].get("type") or "")
-                                             and re.search(rf"\b{BASIQUES[x]}\b", t["info"].get("type") or "") for t in terrains)]
-
-    def trouve(t):
-        s = t["info"].get("texte") or ""
-        if not re.search("search your library for", s, re.I):
-            return []
-        nommes = [x for x in BASIQUES if re.search(rf"\b{BASIQUES[x]}\b", s)]
-        return nommes or (basiques if re.search("basic land", s, re.I) else [])
     ident = d.get("identite") or []
     coul = []
     for x, nom in COULEURS:
@@ -335,9 +450,7 @@ def c_stats(args):
         if not (x in ident if ident else cartes):
             continue
         coul.append(dict(x=x, nom=nom, cartes=cartes, symboles=sum(_pips(c, x) * c["n"] for c in sorts),
-                         cmd=sum(_pips(c, x) for c in cmds),
-                         sources=[t for t in terrains if x in (t["info"].get("produit") or []) or x in trouve(t)],
-                         autres=[c for c in sorts if x in (c["info"].get("produit") or [])]))
+                         cmd=sum(_pips(c, x) for c in cmds)))
     if not coul:
         return
     ids = [k["x"] for k in coul]
@@ -345,28 +458,46 @@ def c_stats(args):
 
     def mono(x):
         return [t for t in terrains if [y for y in (t["info"].get("produit") or []) if y in ids] == [x]]
-    tot_mono = sum(nb(mono(k["x"])) for k in coul)
+    sources = _sources_karsten(terrains, sorts, ids)
     lanceurs = sorts + cmds
     base = []
     for k in coul:
-        pd, src = (k["symboles"] + k["cmd"]) / tot_d, nb(k["sources"]) + nb(k["autres"])
-        conf = _confort(lanceurs, N, k["x"], src)
-        cede = math.floor(nb(mono(k["x"])) - tot_mono * pd + 1e-9)
-        while cede > 0 and conf and _confort(lanceurs, N, k["x"], src - cede)[0] < 0.9:
-            cede -= 1
-        base.append((k, pd, src, conf, cede))
-    print("\nBase de mana (confort : chance moyenne d'avoir assez de sources au tour où on lance chaque sort ; objectif 90 %) :")
-    for k, pd, src, conf, _ in base:
-        if not conf:
-            print(f"  {k['nom']} : aucun sort ne demande cette couleur · {nb(k['sources'])} terrains, {nb(k['autres'])} autres sources")
+        b = _besoin_couleur(lanceurs, K, k["x"], sources[k["x"]])
+        if not b["lignes"]:
+            cede = nb(mono(k["x"]))
+        else:
+            cede = max(0, min(nb(mono(k["x"])), math.floor((-b["pire"]["ecart"] if b["pire"] else 0) + 1e-9)))
+        base.append((k, (k["symboles"] + k["cmd"]) / tot_d, b, cede))
+    poids = lambda l: ", ".join(f"{e['c']['nom']}{'' if e['w'] >= 1 else ' ' + _poids(e['w'])}" for e in l)     # noqa: E731
+    print(f"\nBase de mana (à la manière de Karsten : les sources qu'il faut pour lancer chaque sort à son tour 9 fois sur 10,"
+          f" avec {K} terrains ; seul le manque compte) :")
+    for k, pd, b, _ in base:
+        if not b["pire"]:
+            p0 = _sources_pour(sources[k["x"]], 2)
+            quoi = ("hors de portée à leur tour : " + ", ".join(l["c"]["nom"] for l in b["hors_portee"])) if b["lignes"] \
+                else "aucun sort ne demande cette couleur"
+            print(f"  {k['nom']} : {quoi} · {_frac(p0['t'])} terrains, {_frac(p0['a'])} autres sources")
             continue
-        niv = next(lib for s, lib in NIVEAUX_MANA if conf[0] >= s)
+        pire = b["pire"]
+        p, mv = pire["p"], max(1, math.ceil(pire["c"]["info"].get("mv") or 0))
         print(f"  {k['nom']} : {nb(k['cartes'])} cartes, {k['symboles'] + k['cmd']} symboles ({round(pd * 100)} % de la demande)"
-              f" · {nb(k['sources'])} terrains + {nb(k['autres'])} autres sources · confort {pct(conf[0])} ({niv})"
-              f" · le plus dur : {conf[1][0]['nom']} {conf[1][0]['info'].get('cout') or ''} ({pct(conf[1][1])})")
-        if conf[0] < 0.9:
-            pistes = [f"{m[4]} terrain(s) {m[0]['nom'].lower()} ({', '.join(sorted({t['nom'] for t in mono(m[0]['x'])}))})"
-                      for m in base if m[3] and m[3][0] >= 0.9 and m[4] >= 1]
+              f" · {_frac(p['t'] + p['a'])} sources pour un sort à {mv} mana{'s' if mv > 1 else ''}"
+              f" ({_frac(p['t'])} terrains + {_frac(p['a'])} autres) · il en faut {pire['besoin']} pour la plus exigeante,"
+              f" {pire['c']['nom']} {pire['c']['info'].get('cout') or ''} · {_niveau_mana(pire['ecart'])}"
+              + (f" (il en manque {_frac(pire['ecart'])})" if pire["ecart"] > 0.05 else ""))
+        if p["autres"]:
+            print(f"    autres sources : {poids(p['autres'])}")
+        fractions = [e for e in p["terrains"] if e["w"] < 1]
+        if fractions:
+            print(f"    terrains comptés en partie : {poids(fractions)}")
+        sous = [l for l in b["sous"] if l is not pire]
+        if sous:
+            print(f"    aussi sous leur seuil : {', '.join(l['c']['nom'] + ' (' + str(l['besoin']) + ')' for l in sous)}")
+        if b["hors_portee"]:
+            print(f"    hors de portée à leur tour : {', '.join(l['c']['nom'] for l in b['hors_portee'])}")
+        if pire["ecart"] > 0.05:
+            pistes = [f"{min(m[3], math.ceil(pire['ecart'] - 1e-9))} terrain(s) {m[0]['nom'].lower()} "
+                      f"({', '.join(sorted({t['nom'] for t in mono(m[0]['x'])}))})" for m in base if m[0] is not k and m[3] >= 1]
             if pistes:
                 print(f"    piste : remplacer {' ou '.join(pistes)} par des terrains {k['nom'].lower()}s")
     chers = sorted([c for c in jeu if c["info"].get("prix")], key=lambda c: -c["info"]["prix"])[:10]

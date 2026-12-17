@@ -508,13 +508,20 @@ select.champ.champ-petit, .moteur select.champ.champ-petit { padding-right: 1.8r
 .tableau tr:last-child td { border-bottom: 0; }
 .defile { overflow-x: auto; }                         /* tableau trop large pour l'écran : il défile, la page non */
 .defile > .tableau { min-width: 40rem; }
-/* jauge de confort d'une couleur (base de mana) : 50 à 100 %, repère à 90 % (l'objectif de Karsten) */
+/* jauge d'une couleur (base de mana) : ses sources face au seuil de Karsten (le repère, à 80 % de la piste) */
 .jauge { display: flex; align-items: center; gap: .6rem; white-space: nowrap; }
 .jauge-piste { position: relative; width: 7rem; height: 8px; border-radius: 4px; background: var(--surface-2); flex: none; }
 .jauge-barre { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
 .jauge-bon { background: var(--bon); } .jauge-juste { background: var(--juste); } .jauge-alerte { background: var(--alerte); }
 .jauge-cible { position: absolute; left: 80%; top: -3px; bottom: -3px; border-left: 2px solid var(--texte); opacity: .45; }
-.jauge-val { min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+.jauge-val { min-width: 4.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+/* au téléphone : la couleur (son symbole), ses sources et le verdict ; le détail reste dans les bulles */
+@media (max-width: 600px) {
+  .base-mana th:nth-child(n+2):nth-child(-n+5), .base-mana td:nth-child(n+2):nth-child(-n+5), .base-mana .bm-nom { display: none; }
+  .base-mana th:first-child, .base-mana td:first-child { width: 1%; }
+  .base-mana .jauge-piste { display: none; }
+  .base-mana .jauge-val { min-width: 0; }
+}
 .diff-plus { color: var(--bon); }
 .diff-moins { color: var(--alerte); }
 .panneau { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 1rem 1.1rem; margin-top: 1rem; }

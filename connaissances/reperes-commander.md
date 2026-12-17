@@ -162,9 +162,13 @@ Comment compter ses sources (Karsten) :
 Pour un sort du premier tour, seules comptent les sources qui arrivent dégagées. Dès le tour 2, Karsten compte tous
 les terrains, engagés ou non, tant qu'ils restent en nombre raisonnable.
 
-L'Atelier mesure le confort de chaque couleur, à la manière de Frank Karsten : la chance d'avoir assez de sources au
-tour où on lance chaque sort, avec un objectif de 90 %. Il compte les artefacts et les créatures de mana comme des
-sources.
+L'Atelier fait ce calcul pour chaque couleur (onglet Statistiques, `demander.py stats`), avec le nombre de terrains du
+deck (tableaux de 30 à 44 terrains) : le seuil de chaque carte qui demande la couleur (commandants compris, une source
+de plus pour une carte multicolore ; les symboles hybrides et phyrexians ne comptent pas), les sources comptées avec
+les poids ci-dessus (sans les Trésors), et la carte la plus exigeante. Confortable : la couleur atteint son seuil ;
+juste : il manque 2 sources au plus ; insuffisant au-delà. Il compte tous les terrains, même engagés, y compris pour
+les sorts à 1 mana : en Commander, le tour 1 compte peu. Il donne aussi le repère de la formule de Karsten et la chance
+d'avoir 4 terrains au tour 4, mulligans compris.
 
 ## Garder ou refaire sa main de départ
 
@@ -200,8 +204,8 @@ ramp, ses tuteurs et sa pioche, sort de ce cadre : ses chiffres ne se transposen
   en vigueur peut changer le nombre de terrains idéal.
 - **Les quatre raisons de refaire sa main** : pas assez de mana, trop de mana, pas les bonnes couleurs, ou une main
   qui n'aura rien à faire dans les premiers tours. Le nombre et le type des terrains passent en premier.
-- **Avoir 2 à 4 terrains dans sa main de 7** est un des objectifs qu'il étudie ; c'est celui que mesure l'Atelier
-  (onglet Statistiques). En multijoueur, chacun pioche dès son premier tour.
+- **Avoir 2 à 4 terrains dans sa main de 7** est un des objectifs qu'il étudie. L'Atelier mesure plutôt la chance
+  d'avoir 4 terrains au tour 4, mulligans compris (onglet Statistiques). En multijoueur, chacun pioche dès son premier tour.
 - **Le tour fondamental.** C'est le tour où le deck gagne en théorie : où l'aggro tue, où la combo est réunie, où le
   contrôle prend un avantage décisif. C'est sur les tours qui y mènent que la courbe de mana compte.
 - **N'optimiser que les premiers tours pousse à jouer trop de terrains**, parce qu'on oublie les tours suivants, où
