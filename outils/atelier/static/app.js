@@ -8041,7 +8041,7 @@ function besoinsTerrains(d) {
   const tot = [...d.ident].filter((c) => d.tot1[c] >= 2).sort((a, b) => d.tot1[b] - d.tot1[a]);
   if (tot.length) {
     const n = tot.reduce((s, c) => s + d.tot1[c], 0);
-    l.push(`<b>${tot.map(symbole).join(" et ")} dès le tour 2</b> : ${n} cartes à 1 ou 2 mana`);
+    l.push(`<b>${tot.map(symbole).join(" et ")} dès le tour 2</b> : ${n} cartes à 1 ou 2 manas`);
   }
   const cyc = d.trouveurs.filter((y) => y.cyc), autres = d.trouveurs.filter((y) => !y.cyc && !d.terrains.some((t) => t.nom === y.nom));
   const typesDe = (l) => couleursMasque(l.reduce((m, y) => m | y.m, 0));
