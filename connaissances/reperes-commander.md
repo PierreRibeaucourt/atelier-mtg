@@ -8,11 +8,12 @@ joueur passent avant.
 
 - **Commandant** : 1, ou 2 avec Partenaire (98 cartes + 2 commandants, identité de couleur = celle des deux réunis).
 - **Plan de jeu** (synergies, moteur, conditions de victoire) : une trentaine de cartes.
-- **Ramp** : une dizaine, en plus des terrains : le ramp ne remplace pas un terrain.
+- **Ramp** : une dizaine, en plus des terrains, surtout à 2 manas ou moins (voir Ramp).
 - **Pioche** (avantage de cartes) : une dizaine, de préférence répétable.
 - **Removal** ciblé : 5 à 10, contresorts compris.
 - **Balayages** : environ 5. Plus en contrôle ou avec peu de créatures, moins dans un deck qui remplit la table.
-- **Terrains** : 36 à 42. 37-38 par défaut, 34-36 en aggro, 40-42 en contrôle ou avec beaucoup de cartes chères.
+- **Terrains** : 37 par défaut (36 à 38). Moins (34-36) pour un deck rapide aux sorts bon marché, 38-39 pour un
+  commandant cher ou des parties longues (voir Nombre de terrains).
 - **Le reste** : tuteurs, protection, conditions de victoire supplémentaires.
 
 L'onglet Statistiques compare les fonctions des cartes du deck à ces repères (`python outils/atelier/demander.py stats <deck>`).
@@ -43,10 +44,43 @@ créatures à sacrifier.
 
 ## Ramp
 
-Du plus solide au plus fragile :
-1. les sorts qui vont chercher des terrains (surtout en vert ; les terrains sont rarement détruits) ;
-2. les artefacts de mana, idéalement à 2 manas (sensibles aux destructions d'artefacts et aux renvois en main) ;
-3. les créatures de mana (elles meurent aux balayages, mais peuvent bloquer).
+Ce qui aide vraiment à gagner, d'après Playgroup (près de 67 000 parties : joueurs qui avaient la carte dans leurs onze
+premières cartes, comparés aux autres) : l'Anneau solaire (Sol Ring) +3,8 points de victoire, une carte de ramp à
+2 manas +1 point, un terrain +0,5 point, une carte de ramp à 3 manas ou plus : rien de mesurable. Karsten trouve la
+même chose : son optimiseur ne garde aucun artefact à 3 manas (Sphère du commandant). Dans l'ordre, donc :
+1. l'Anneau solaire, dans tous les decks ;
+2. les artefacts de mana à 2 manas (Arcane Signet, Talismans, Mind Stone) ;
+3. les sorts verts à 2 manas qui mettent un terrain en jeu (Rampant Growth, Farseek, Nature's Lore) ;
+4. les créatures de mana à 1 mana (Llanowar Elves, Birds of Paradise) : Karsten les juge excellentes, au point qu'un
+   deck vert peut en jouer une dizaine avec 38 terrains.
+
+Les cartes à 3 manas (Cultivate, Kodama's Reach) restent utiles à 3 couleurs ou plus, parce qu'elles corrigent les
+couleurs, mais ne remplacent pas un terrain. Solidité : les terrains sont rarement détruits, les artefacts craignent les
+destructions d'artefacts, les créatures meurent aux balayages.
+
+Ramp et terrains : un artefact de mana seul ne remplace pas un terrain (sans terrain au tour 2, on ne le lance pas).
+Il faut 2 ou 3 artefacts de mana, ou 3 ou 4 cartes de ramp ou de pioche à 1 ou 2 manas, pour retirer un terrain.
+Un deck qui joue moins de 38 terrains et plus de neuf artefacts de mana gagnerait sans doute à échanger un artefact
+contre un terrain (Karsten).
+
+## Nombre de terrains
+
+- **Ce que jouent les joueurs** (Playgroup, 43 721 decks) : 36 terrains en médiane, la moitié des decks entre 34 et 37,
+  5 % à 40 ou plus. Médiane 34 sous 2,5 de coût moyen, 37 au-dessus de 3,5.
+- **Ce que disent les calculs** (Karsten 2022, des millions de parties simulées) : un commandant à 2-3 manas, 42 terrains
+  + Anneau solaire ; à 4 manas, 39 terrains + Anneau solaire + 7 artefacts à 2 manas ; à 5 manas, 39 + 8 ; à 6 manas,
+  38 + 9. Parties qui finissent vers le tour 5 : 35 à 38 terrains ; parties au-delà du tour 9 : 38-39 terrains et 13-14
+  artefacts de mana.
+- **Pourquoi les vraies parties pardonnent** : les mulligans et la pioche en plus. Avec 36 terrains, les joueurs ont
+  4 terrains au tour 4 dans 75 % des parties, quand le calcul brut (hypergéométrique) annonce 62 %. Avec 37 terrains et
+  la règle de mulligan ci-dessous : 3 terrains au tour 3 dans 96 % des parties, 4 au tour 4 dans 84 %, 5 au tour 5
+  dans 66 %.
+- **Aucun nombre ne fait gagner davantage** : chez un même joueur, un terrain de plus va avec 0,2 point de victoire en
+  moins, trop peu pour en faire une règle. Entre 36 et 39, aucun choix n'est mauvais ; dans le doute, Karsten préfère
+  le terrain au sort.
+- **La formule de Karsten**, le repère d'un deck : terrains = 31,42 + 3,13 × coût moyen des sorts des 99 − 0,28 × nombre
+  de sorts de pioche ou de ramp à 2 manas ou moins. Une carte modale sort // terrain compte pour 0,38 terrain, 0,74 si
+  elle est mythique. Un terrain qui ne produit pas de mana ne compte pas.
 
 ## Pioche
 
@@ -75,11 +109,77 @@ Du plus solide au plus fragile :
 - Ce que coûte un terrain engagé, mesuré par zombie33 en mana disponible sur les premiers tours : parmi les terrains
   bicolores, les fastlands donnent le plus de mana aux tours 1 à 3 et les checklands aux tours 4 et 5 ; les battlelands
   font mieux que les terrains qui demandent de révéler un terrain.
-- Répartition : la part des sources d'une couleur suit à peu près la part de cette couleur dans les coûts, avec plus de
-  sources dégagées pour les couleurs des premiers tours.
-- Seul le manque compte : avoir trop de sources d'une couleur secondaire n'est pas un défaut. L'Atelier mesure le confort
-  de chaque couleur, à la manière de Frank Karsten : la chance d'avoir assez de sources au tour où on lance chaque sort,
-  avec un objectif de 90 %. Il compte les artefacts et les créatures de mana comme des sources.
+- Terrains engagés : au plus 5 environ pour un deck rapide qui joue des sorts à 1 mana, au plus 15 pour un deck plus
+  lent (Karsten, ramené de 60 à 99 cartes). Avec 10 terrains engagés sur 37, environ un des quatre premiers terrains
+  arrive engagé. Un checkland, presque toujours dégagé, compte pour un quart de terrain engagé.
+- Terrains incolores (utilitaires) : chacun prend la place d'une source de couleur. Plusieurs passent à 1 ou 2 couleurs ;
+  à 4 ou 5 couleurs, ils deviennent un luxe.
+
+### Combien de sources pour chaque couleur (Karsten)
+
+Le nombre de sources d'une couleur ne suit PAS la part de cette couleur dans les coûts : c'est la carte la plus
+exigeante qu'on veut lancer à son tour qui le fixe. Karsten vise 90 % des parties pour un sort à 3 manas au tour 3
+(89 % + 1 point par mana : 95 % pour un sort à 6 manas), en supposant qu'on a assez de terrains. Pour 37 terrains, en
+multijoueur (calcul refait par l'Atelier ; ses chiffres publiés, pour 41 terrains, sont d'une à trois sources plus haut) :
+
+| Coût du sort | 1 symbole de la couleur | 2 symboles | 3 symboles |
+|---|---|---|---|
+| 1 mana | 18 | — | — |
+| 2 manas | 18 | 28 | — |
+| 3 manas | 17 | 26 | 33 |
+| 4 manas | 15 | 24 | 30 |
+| 5 manas | 14 | 22 | 28 |
+| 6 manas | 13 | 20 | 25 |
+
+- Le commandant passe en premier : on veut le lancer dans presque toutes les parties.
+- Carte multicolore : une source de plus pour chaque couleur (Lathril {2}{B}{G} : 16 noires et 16 vertes). Symbole
+  hybride : les sources de l'une ou l'autre couleur comptent. Les symboles phyrexians se paient en points de vie.
+- Lancer un sort plus tard économise peu : {G}{G} au tour 4 plutôt qu'au tour 2, 25 sources au lieu de 28.
+- Seul le manque compte : une couleur qui a plus de sources que son seuil n'est pas un défaut.
+- À 3 couleurs et plus, il faut choisir : 3 couleurs à 18 sources = 54 sources sur 37 terrains, donc au moins 17 de plus
+  apportées par les terrains multicolores. Garder les symboles doubles pour la couleur principale (celle du commandant),
+  préférer dans les autres les sorts à un symbole et chers, choisir du ramp qui corrige les couleurs.
+- Un exemple : un deck d'elfes de Lathril (37 terrains) avec Llanowar Elves {G} (18 vertes dégagées), Elvish Archdruid
+  {1}{G}{G} (26 vertes), Shaman of the Pack {1}{B}{G} (18 de chaque) et Lathril (16 de chaque) : 26 vertes, 18 noires.
+
+Comment compter ses sources (Karsten) :
+
+| Carte | Compte pour |
+|---|---|
+| Terrain de base, bicolore, tricolore | 1 source de chaque couleur qu'il produit |
+| Command Tower | 1 source de chacune de ses couleurs |
+| Fetchland qui va chercher des terrains bicolores (Polluted Delta) | 1 source de chaque couleur qu'il peut chercher |
+| Fabled Passage, Evolving Wilds, pathways | 1 dans un deck à 2 couleurs, 2/3 de chaque couleur au-delà |
+| Exotic Orchard | 3/4 de chaque couleur |
+| Carte modale sort // terrain | 0,8 ; 1 si mythique |
+| Artefact de mana à 2 manas (Arcane Signet) | 3/4, pour les sorts de 3 manas ou plus |
+| Fellwar Stone | 1/2 de chaque couleur |
+| Créature de mana (Birds of Paradise) | 1/2, pour les sorts de 2 manas ou plus |
+| Sort à 2 manas qui met un terrain en jeu (Rampant Growth) | 3/4, pour les sorts de 3 manas ou plus |
+| Sort à 3 manas qui met des terrains en jeu (Cultivate) | 1/2, pour les sorts de 5 manas ou plus |
+| Trésor | 1/4 par Trésor, pour les sorts de 3 manas ou plus |
+
+Pour un sort du premier tour, seules comptent les sources qui arrivent dégagées. Dès le tour 2, Karsten compte tous
+les terrains, engagés ou non, tant qu'ils restent en nombre raisonnable.
+
+L'Atelier mesure le confort de chaque couleur, à la manière de Frank Karsten : la chance d'avoir assez de sources au
+tour où on lance chaque sort, avec un objectif de 90 %. Il compte les artefacts et les créatures de mana comme des
+sources.
+
+## Garder ou refaire sa main de départ
+
+En multijoueur, le premier mulligan est gratuit (on remélange et on repioche 7 cartes, sans en mettre dessous).
+Playgroup (344 774 mains gardées) : les joueurs gardent le plus souvent 3 terrains (41 %), puis 2 (27 %) et 4 (21 %).
+Victoires selon les terrains de la main gardée (parties de 4 à 6 joueurs) : 0 terrain 18 %, 1 terrain 25 %, 2 à
+5 terrains 28 %, 6 terrains 24 %, 7 terrains 25 %. D'où la règle :
+- avec le mulligan gratuit, refaire toute main de 0, 1, 6 ou 7 terrains, et une main de 2 terrains sans ramp ni sort à
+  1 ou 2 manas ;
+- ensuite, garder toute main de 2 à 5 terrains : chaque nouveau mulligan coûte une carte ;
+- une main d'un seul terrain se refait presque toujours ; Karsten ne fait une exception qu'avec l'Anneau solaire.
+
+En duel (pas de mulligan gratuit, pas de pioche au premier tour pour celui qui commence), il faut plus de sources :
+pour un sort à 3 manas, 18 avec un symbole et 28 avec deux, contre 17 et 26 en multijoueur (37 terrains). Le joueur
+qui commence a 3 terrains au tour 3 dans 86 % des parties.
 
 ## Optimiser par le calcul : main de départ, mulligan, courbe (d'après zombie33)
 
@@ -169,3 +269,9 @@ La liste des Game Changers change régulièrement : l'Atelier la relit chaque jo
 - zombie33, « L'Art d'optimiser les decks », Magic-Ville, en 4 parties :
   https://www.magic-ville.com/fr/gazette/show_article?ref=594 (puis ref=596, 597 et 598)
 - Wizards of the Coast, « Introducing Commander Brackets Beta » (11 février 2025) : https://magic.wizards.com/en/news/announcements/introducing-commander-brackets-beta
+- Frank Karsten, sur TCGplayer (en anglais) :
+  - « What's an Optimal Mana Curve and Land/Ramp Count for Commander? » (juillet 2022) : https://www.tcgplayer.com/content/article/What-s-an-Optimal-Mana-Curve-and-Land-Ramp-Count-for-Commander/e22caad1-b04b-4f8a-951b-a41e9f08da14/
+  - « How to Build Commander Mana Curves: Game Length, Ramp Cost and Competitiveness » (août 2023) : https://www.tcgplayer.com/content/article/How-to-Build-Commander-Mana-Curves-Game-Length-Ramp-Cost-and-Competitiveness/50566e8d-bc0b-457a-bffb-dbb1d5872b7c/
+  - « How Many Sources Do You Need to Consistently Cast Your Spells? A 2022 Update » (août 2022) : https://www.tcgplayer.com/content/article/How-Many-Sources-Do-You-Need-to-Consistently-Cast-Your-Spells-A-2022-Update/dc23a7d2-0a16-4c0b-ad36-586fcca03ad8/
+  - « How Many Lands Do You Need in Your Deck? An Updated Analysis » (juillet 2022) : https://www.tcgplayer.com/content/article/How-Many-Lands-Do-You-Need-in-Your-Deck-An-Updated-Analysis/cd1c1a24-d439-4a8e-b369-b936edb0b38a/
+- Playgroup, « How Many Lands Should a Commander Deck Run? » (données de décembre 2026) : https://playgroup.gg/commander/how-many-lands
