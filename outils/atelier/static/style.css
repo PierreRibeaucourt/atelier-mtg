@@ -1935,6 +1935,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-carte-desc { margin: .35rem 0 0 !important; font-size: .88rem; line-height: 1.5; color: var(--texte-2); }
 .art-index .art-liste { grid-template-columns: 1fr; }
 @media (min-width: 640px) { .art-index .art-carte.avec-image { flex-direction: row; } .art-index .art-carte-img { width: 240px; aspect-ratio: 16 / 10; border: 0; border-right: 1px solid var(--bord); } }
+.art-autres { max-width: calc(760px + 2rem); margin: 2.5rem auto 0; padding: 0 1rem; }     /* dans la colonne du texte */
 .art-autres h2 { font-size: 1.2rem; }
 .ap-articles:empty { display: none; }
 .ap-articles .art-liste { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }     /* un seul article : toute la largeur */
