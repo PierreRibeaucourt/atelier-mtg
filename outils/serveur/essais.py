@@ -705,6 +705,49 @@ class EssaisArticles(unittest.TestCase):
         self.assertIn('<div class="bloc" data-bloc="gabarit"></div>', page)
         self.assertNotIn("pirate", page)
 
+    def test_apercu(self):
+        racine = "https://atelier-mtg.com/fr/"
+        lire = lambda u, f="index.html": self.lire(*u[len(racine):].split("/"), f)       # noqa: E731
+        # pas encore enregistré : la page telle qu'elle sera publiée, à une adresse secrète, non indexée, rien en base
+        corps = {"titre": "Terrains", "contenu": '<p>Texte</p><div class="bloc" data-bloc="gabarit"></div>'}
+        r = self.c.post("/articles/apercu", json=corps, headers=self.h)
+        self.assertEqual(r.status_code, 200, r.json)
+        url = r.json["url"]
+        self.assertRegex(url, r"^https://atelier-mtg\.com/fr/articles/apercu/nouveau-[0-9a-f]{24}/$")
+        page = lire(url)
+        self.assertIn('<meta name="robots" content="noindex, nofollow">', page)
+        self.assertIn('<span class="bo-etat art-apercu">Aperçu</span>', page)
+        self.assertNotIn("pour-redacteur", page)
+        self.assertIn('<div class="bloc" data-bloc="gabarit"></div>', page)
+        self.assertIn('<link rel="canonical" href="https://atelier-mtg.com/fr/articles/terrains/">', page)
+        self.assertNotIn("@@", page)
+        self.assertIn('"page":"article"', lire(url, "donnees.js"))
+        self.assertEqual(self.c.get("/articles", headers=self.h).json["articles"], [])
+        self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", "terrains")))
+        # un brouillon : ce qui n'est pas enregistré se voit ; la même adresse d'un aperçu à l'autre
+        a = self.poster(titre="Terrains").json["article"]
+        u1 = self.c.post("/articles/apercu", json={**corps, "id": a["id"]}, headers=self.h).json["url"]
+        u2 = self.c.post("/articles/apercu", json={**corps, "id": a["id"], "contenu": "<p>Nouveau texte</p>"}, headers=self.h).json["url"]
+        self.assertEqual(u1, u2)
+        self.assertNotEqual(u1, url)
+        self.assertIn("Nouveau texte", lire(u2))
+        self.assertEqual(self.c.get(f"/articles/{a['id']}", headers=self.h).json["article"]["contenu"], "<p>Bonjour</p>\n")
+        # nettoyé comme à l'enregistrement ; réservé aux rédacteurs ; un titre est demandé
+        r = self.c.post("/articles/apercu", json={**corps, "id": a["id"], "contenu": "<p>x</p><script>alert(1)</script>"}, headers=self.h)
+        self.assertNotIn("alert(1)", lire(r.json["url"]))
+        h2, _ = self.connecter("autre@exemple.fr")
+        self.assertEqual(self.c.post("/articles/apercu", json=corps, headers=h2).status_code, 403)
+        self.assertEqual(self.c.post("/articles/apercu", json={"contenu": "<p>x</p>"}, headers=self.h).status_code, 400)
+        # les vieux aperçus partent ; supprimé, l'article emporte le sien
+        vieux = os.path.join(self.fr, "articles", "apercu", "99-abc")
+        os.makedirs(vieux)
+        os.utime(vieux, (0, 0))
+        self.c.post("/articles/apercu", json=corps, headers=self.h)
+        self.assertFalse(os.path.exists(vieux))
+        self.assertEqual(self.c.delete(f"/articles/{a['id']}", headers=self.h).status_code, 200)
+        self.assertFalse(os.path.exists(os.path.join(self.fr, *u2[len(racine):].split("/"))))
+        self.assertEqual(self.poster(adresse="apercu").status_code, 400)                    # réservée
+
     def test_refaire_pages(self):
         a = self.poster(etat="publie").json["article"]
         chemin = os.path.join(self.fr, "articles", a["adresse"], "index.html")

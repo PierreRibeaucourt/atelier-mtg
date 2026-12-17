@@ -8,7 +8,7 @@ des comptes), gardés en base par le serveur des comptes, qui écrit à chaque p
 - <dossier>/sitemap.xml ;
 - la section « Actus et guides » de la page d'accueil (fr/index.html), réécrite à sa place (app.js › vueAPropos la
   garde telle quelle) ;
-et garde dans <dossier>/medias/ les images envoyées depuis le BO.
+et garde dans <dossier>/medias/ les images envoyées depuis le BO, dans <dossier>/apercu/ les aperçus (ecrire_apercu).
 
 Le HTML venu du BO est nettoyé (nettoyer) : quelques balises seulement, sans style ni script. Une carte citée est un
 <span class="nc" data-apercu="nom anglais">, avec son aperçu (image, nom français, prix) calculé par le BO : la page la
@@ -22,6 +22,7 @@ import html
 import json
 import os
 import re
+import secrets
 import shutil
 import struct
 import time
@@ -37,6 +38,8 @@ RECENTS = 3                          # sur l'accueil et sous chaque article
 MEDIA_MAX = 4 * 2**20
 MEDIAS = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg", b"GIF87a": "gif", b"GIF89a": "gif"}
 SECTION = re.compile(r'<section id="articles" class="ap-articles">.*?</section>', re.S)
+APERCUS = "apercu"                   # <dossier>/apercu/<n>-<jeton>/ : les aperçus du BO (une adresse réservée)
+APERCU_DUREE = 7 * 86400
 
 
 class Reglages:
@@ -545,8 +548,9 @@ def _ld(objet):
             + json.dumps(objet, ensure_ascii=False, indent=2).replace("</", "<\\/") + "\n  </script>")
 
 
-def ecrire_article(cfg, a, recents):
-    """La page d'un article publié. a : l'article (champs de la base) ; recents : les derniers publiés."""
+def ecrire_article(cfg, a, recents, apercu=None):
+    """La page d'un article publié. a : l'article (champs de la base) ; recents : les derniers publiés ; apercu : le nom
+    du dossier de l'aperçu (ecrire_apercu), pour l'y écrire à la place, non indexée et marquée « Aperçu »."""
     base = json.loads(_modele(cfg, "article.json"))
     site = base["site"]
     url = cfg.url + a["adresse"] + "/"
@@ -565,7 +569,9 @@ def ecrire_article(cfg, a, recents):
     corps = (f'<article class="a-propos art">'
              f'<nav class="fil" aria-label="Fil d\'Ariane"><a href="{_e(site["accueil"])}">Atelier MTG</a><span aria-hidden="true">›</span>'
              f'<a href="{cfg.chemin}">Actus et guides</a>'
-             f'<a class="btn btn-petit pour-redacteur" href="{_e(site["appli"])}#/articles/{a["id"]}">Modifier</a></nav>'
+             + ('<span class="bo-etat art-apercu">Aperçu</span>' if apercu else
+                f'<a class="btn btn-petit pour-redacteur" href="{_e(site["appli"])}#/articles/{a["id"]}">Modifier</a>')
+             + '</nav>'
              f'<h1>{_e(_typo(a["titre"]))}</h1><p class="art-meta">{meta}</p>{une}'
              f'<div class="art-grille">{_sommaire(titres)}<div class="art-corps">{contenu}</div></div></article>'
              + (f'<section class="art-autres"><h2>À lire aussi</h2><div class="art-liste">{"".join(_carte(cfg, x) for x in autres)}</div></section>'
@@ -588,11 +594,40 @@ def ecrire_article(cfg, a, recents):
     if a.get("categorie"):
         tete.append(f'<meta property="article:section" content="{_e(a["categorie"])}">')
     tete.append(_ld(ld))
+    if apercu:
+        tete.insert(0, '<meta name="robots" content="noindex, nofollow">')
     noms = cartes_citees(a["contenu"])
     apercus = json.loads(a.get("apercus") or "{}")
     api = {f"/api/apercu-carte?nom={n}": apercus[n] for n in noms if n in apercus}
-    _page(cfg, _dans(cfg, a["adresse"]), dict(page="article", api=api), tete, corps, titre + " | Atelier MTG", titre,
-          a.get("description") or "", url, og)
+    _page(cfg, _dans(cfg, APERCUS, apercu) if apercu else _dans(cfg, a["adresse"]), dict(page="article", api=api), tete, corps,
+          titre + " | Atelier MTG", titre, a.get("description") or "", url, og)
+
+
+def ecrire_apercu(cfg, a, recents):
+    """L'aperçu d'un article tel qu'il est dans le BO (brouillon, modifications pas encore publiées) : sa page comme une
+    fois publiée, blocs interactifs compris, à une adresse secrète et non indexée, <dossier>/apercu/<n>-<jeton>/. Un
+    article garde la même adresse d'un aperçu à l'autre (l'onglet de l'aperçu se recharge) ; ceux qui ont plus de 7 jours
+    partent. a : comme pour ecrire_article (id None : pas encore enregistré). Renvoie l'adresse (depuis la racine du site)."""
+    racine = _dans(cfg, APERCUS)
+    os.makedirs(racine, exist_ok=True)
+    cle, nom, limite = str(a.get("id") or "nouveau"), None, time.time() - APERCU_DUREE
+    for x in sorted(os.listdir(racine)):
+        p = os.path.join(racine, x)
+        if nom is None and x.split("-", 1)[0] == cle and os.path.isdir(p):
+            nom = x
+        elif os.path.getmtime(p) < limite:
+            shutil.rmtree(p, ignore_errors=True)
+    nom = nom or f"{cle}-{secrets.token_hex(12)}"
+    ecrire_article(cfg, a, recents, apercu=nom)
+    return f"{cfg.chemin}{APERCUS}/{nom}/"
+
+
+def retirer_apercu(cfg, ident):
+    racine = _dans(cfg, APERCUS)
+    if os.path.isdir(racine):
+        for x in os.listdir(racine):
+            if x.split("-", 1)[0] == str(ident):
+                shutil.rmtree(os.path.join(racine, x), ignore_errors=True)
 
 
 def ecrire_liste(cfg, publies):

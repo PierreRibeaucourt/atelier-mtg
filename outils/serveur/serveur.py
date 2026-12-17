@@ -540,6 +540,19 @@ def creer(reglages):
     def court(x, n):
         return CONTROLES.sub("", str(x or "")).strip()[:n]
 
+    def champs_article(d):
+        """Les champs d'un article venus du BO, vérifiés et nettoyés (sans l'adresse ni l'état)."""
+        titre = court(d.get("titre"), 200)
+        if not titre:
+            raise Refus("Donne un titre à l'article.")
+        contenu = articles.nettoyer(d.get("contenu"), cfg_articles)
+        if len(contenu) > ARTICLE_MAX:
+            raise Refus("Article trop long.", 413)
+        apercus = articles.apercus_valides(d.get("apercus"), articles.cartes_citees(contenu))
+        return dict(titre=titre, titre_seo=court(d.get("titre_seo"), 200), description=court(d.get("description"), 400),
+                    categorie=court(d.get("categorie"), 40), image=articles._src(d.get("image"), cfg_articles), contenu=contenu,
+                    apercus=json.dumps(apercus, ensure_ascii=False))
+
     @app.get("/articles")
     @connecte
     @redacteur
@@ -572,17 +585,8 @@ def creer(reglages):
         etat = d.get("etat") or "brouillon"
         if etat not in ("brouillon", "publie"):
             raise Refus("État invalide.")
-        titre = court(d.get("titre"), 200)
-        if not titre:
-            raise Refus("Donne un titre à l'article.")
-        contenu = articles.nettoyer(d.get("contenu"), cfg_articles)
-        if len(contenu) > ARTICLE_MAX:
-            raise Refus("Article trop long.", 413)
-        apercus = articles.apercus_valides(d.get("apercus"), articles.cartes_citees(contenu))
-        image = articles._src(d.get("image"), cfg_articles)
-        champs = dict(titre=titre, titre_seo=court(d.get("titre_seo"), 200), description=court(d.get("description"), 400),
-                      categorie=court(d.get("categorie"), 40), image=image, contenu=contenu,
-                      apercus=json.dumps(apercus, ensure_ascii=False), etat=etat)
+        champs = dict(champs_article(d), etat=etat)
+        titre = champs["titre"]
         ident, voulue, t = d.get("id"), str(d.get("adresse") or "").strip(), maintenant()
         with base.session() as s:
             a = article_de(s, int(ident)) if ident else None
@@ -622,6 +626,28 @@ def creer(reglages):
                 ecrire_site(s)
             return jsonify(article=pour_bo(article_de(s, ident)))
 
+    @app.post("/articles/apercu")
+    @connecte
+    @redacteur
+    def apercu_article():
+        """{id (absent : pas encore enregistré), titre, adresse, categorie, titre_seo, description, image, contenu, apercus}
+        -> {url} : la page de l'article telle qu'elle sera publiée, avec ce qui n'est pas encore enregistré, à une adresse
+        secrète et non indexée (articles.ecrire_apercu). Rien n'est enregistré."""
+        articles_prets()
+        d = corps()
+        champs, ident, t = champs_article(d), d.get("id"), maintenant()
+        with base.session() as s:
+            a = article_de(s, int(ident)) if ident else None
+            adresse = a["adresse"] if a and a["publie"] else str(d.get("adresse") or "").strip()
+            if not articles.adresse_valide(adresse):
+                adresse = articles.adresse_de(champs["titre"])
+            x = dict(champs, id=a["id"] if a else None, adresse=adresse, publie=(a["publie"] if a else 0) or t, modifie=t)
+            try:
+                url = articles.ecrire_apercu(cfg_articles, x, articles_publies(s))
+            except (OSError, RuntimeError, ValueError) as e:
+                raise Refus(f"Aperçu non écrit : {e}", 500) from None
+        return jsonify(url=cfg_articles.origine + url)
+
     @app.delete("/articles/<int:ident>")
     @connecte
     @redacteur
@@ -631,6 +657,7 @@ def creer(reglages):
             a = article_de(s, ident)
             s.faire("DELETE FROM articles WHERE id = ?", ident)
             s.faire("DELETE FROM articles_versions WHERE article = ?", ident)
+            articles.retirer_apercu(cfg_articles, ident)
             if a["etat"] == "publie":
                 articles.retirer(cfg_articles, a["adresse"])
                 ecrire_site(s)

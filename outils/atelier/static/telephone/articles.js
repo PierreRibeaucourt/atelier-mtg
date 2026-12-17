@@ -8,6 +8,7 @@
 // <span class="nc" data-apercu="nom anglais"> : son aperçu (image, nom français, prix) part avec l'article, et sa page
 // la montre au survol comme partout dans l'Atelier. Les images sont réduites ici (1600 px de large, WebP) puis envoyées
 // au serveur. Ce qui n'est pas encore enregistré est gardé dans ce navigateur (localStorage) et revient à la réouverture.
+// « Aperçu » montre l'article tel qu'il sera publié, blocs interactifs compris, sans rien enregistrer (apercu).
 (() => {
   const T = window.TELEPHONE;
   const LARGEUR_IMAGE = 1600;
@@ -21,6 +22,7 @@
     tableau: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 10h18M3 15h18M9.5 4.5v15M15 4.5v15"/>',
     carte: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7.5h6M9 17h6"/><circle cx="12" cy="12" r="2.2"/>',
     bloc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/>',
+    oeil: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   };
   // les blocs interactifs qu'un article peut contenir (serveur/articles.py › BLOCS_INTERACTIFS, app.js › BLOCS_ARTICLE)
   const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"]];
@@ -72,6 +74,7 @@
         <nav class="fil" aria-label="Fil d'Ariane"><a href="#/articles">Articles</a><span aria-hidden="true">›</span><span aria-current="page" id="bo-fil"></span></nav>
         <span id="bo-etat" class="bo-etat"></span>
         <div class="bo-actions">
+          <button type="button" class="btn btn-discret" id="bo-apercu" aria-label="Aperçu" title="Aperçu">${icone("oeil")}<span class="bo-apercu-txt">Aperçu</span></button>
           <button type="button" class="btn" id="bo-enregistrer">Enregistrer</button>
           <button type="button" class="btn btn-accent" id="bo-publier">Publier</button>
           <button type="button" class="btn btn-discret btn-icone btn-menu" id="bo-plus" aria-label="Plus d'actions" title="Plus d'actions">${ico("plus_de")}</button>
@@ -281,6 +284,7 @@
       $("#bo-fichier").click();
       $("#bo-fichier").multiple = true;
     });
+    $("#bo-apercu").onclick = apercu;
     $("#bo-enregistrer").onclick = () => enregistrer("brouillon");
     $("#bo-publier").onclick = () => enregistrer("publie");
     $("#bo-plus").onclick = () => ouvrirMenu($("#bo-plus"), [
@@ -640,6 +644,29 @@
     } finally {
       if (ed) ed.enCours = false;
       for (const b of ["#bo-enregistrer", "#bo-publier"]) if ($(b)) $(b).disabled = false;
+    }
+  }
+
+  // l'aperçu : la page de l'article telle qu'elle sera publiée, avec ce qui n'est pas encore enregistré, écrite par le
+  // serveur à une adresse secrète (serveur/articles.py › ecrire_apercu) ; toujours dans le même onglet, qui se recharge
+  async function apercu() {
+    if (!ed || ed.apercuEnCours) return;
+    const c = champs();
+    if (!c.titre) { $("#bo-titre").focus(); return toast("Donne un titre à l'article."); }
+    const nom = "apercu-" + (ed.a.id || "nouveau");
+    const w = open("", nom);                  // ouvert pendant le clic : après l'attente, le navigateur le bloquerait
+    try { if (w.location.href === "about:blank") { w.document.write('<!doctype html><meta name="color-scheme" content="light dark"><title>Aperçu…</title>'); w.document.close(); } } catch (_) {}
+    ed.apercuEnCours = true;
+    try {
+      const { apercus } = await apercusCites();
+      const r = await T.serveur("/articles/apercu", "POST", { ...c, ...(ed.a.id ? { id: ed.a.id } : {}), apercus });
+      const u = r.url + "?v=" + Date.now();                // la page change sous la même adresse : jamais celle du cache
+      if (w && !w.closed) w.location.replace(u); else open(u, nom);
+    } catch (e) {
+      try { if (w && w.location.href === "about:blank") w.close(); } catch (_) {}
+      erreur(e);
+    } finally {
+      if (ed) ed.apercuEnCours = false;
     }
   }
 
