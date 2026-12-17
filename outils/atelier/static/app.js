@@ -682,9 +682,10 @@ document.addEventListener("mouseover", (ev) => {
   if (!b || !b.dataset.bulle) bu.hidden = true;
   else { bu.textContent = b.dataset.bulle; bu.hidden = false; }
 });
-// au doigt : toucher un nom de carte cité montre la carte ; le toucher suivant, ailleurs, la cache (survol ci-dessus)
+// au doigt : toucher un nom de carte cité (ou un exemple du gabarit d'un article) montre la carte ; le toucher suivant,
+// ailleurs, la cache (survol ci-dessus)
 document.addEventListener("click", (ev) => {
-  const el = auDoigt() && ev.target.closest(".nc[data-apercu]");
+  const el = auDoigt() && ev.target.closest(".nc[data-apercu], .gab-carte[data-image]");
   if (!el || el.closest("a, button")) return;
   souris.x = ev.clientX;
   souris.y = ev.clientY;
@@ -7315,14 +7316,52 @@ function blocCouleurs(el) {
   document.addEventListener("pref-article", dessiner);
 }
 
-// le gabarit des 100 cartes : une case par carte, coloriée par rôle
+// la base de cartes de l'appli en ligne (base_telephone.py) : son index, puis ses fichiers pour les articles
+const BASE_ARTICLE = () => PARTAGE.base || "https://app.atelier-mtg.com/base/";
+let indexBaseArticle = null;
+const indexBase = () => indexBaseArticle || (indexBaseArticle = fetch(BASE_ARTICLE() + "index.json", { cache: "no-store" })
+  .then((r) => { if (!r.ok) throw new Error("index"); return r.json(); }).catch((e) => { indexBaseArticle = null; throw e; }));
+async function fichierBase(nom) {
+  const r = await fetch(BASE_ARTICLE() + nom);
+  if (!r.ok) throw new Error("Les cartes n'ont pas pu être chargées : réessayez dans un moment.");
+  const oct = new Uint8Array(await r.arrayBuffer());
+  const flux = new Blob([oct]).stream();
+  return new Response(oct[0] === 0x1f && oct[1] === 0x8b ? flux.pipeThrough(new DecompressionStream("gzip")) : flux).json();
+}
+const imageScryfall = (u, taille = "normal") => (u ? `https://cards.scryfall.io/${taille}/front/${u[0]}/${u[1]}/${u}.jpg` : "");
+
+// les exemples du gabarit (base_telephone.py › exemples) : par identité de couleur, 4 cartes de chaque rôle
+let exemplesGabarit = null;
+const chargerExemples = () => exemplesGabarit || (exemplesGabarit = indexBase()
+  .then((idx) => { if (!idx.exemples) throw new Error("exemples"); return fichierBase(idx.exemples); })
+  .catch((e) => { exemplesGabarit = null; throw e; }));
+const ROLES_EXEMPLES = ["commandant", "terrains", "ramp", "pioche", "reponses", "balayages"];
+
+// le gabarit des 100 cartes : une case par carte, coloriée par rôle ; sous la grille, 4 cartes du rôle choisi, dans les
+// couleurs choisies (le commandant d'abord)
 function blocGabarit(el) {
   let vu = "";                                       // le rôle montré (survol, toucher) : les autres s'effacent
+  let choisi = "commandant", ex = null;              // le rôle des exemples ; les exemples, une fois chargés
+  const majExemples = () => {
+    const z = $(".gab-ex", el);
+    if (!z) return;
+    const ids = ex ? (ex.e[couleursArticle()] || {})[choisi] || [] : [];
+    z.className = `gab-ex ex-${choisi}`;
+    z.innerHTML = [0, 1, 2, 3].map((i) => {
+      const c = ex && ids[i] != null ? ex.c[ids[i]] : null;
+      if (!c) return `<span class="gab-carte ${ex ? "vide" : ""}"></span>`;
+      const img = imageScryfall(c[2]);
+      return `<span class="gab-carte" data-image="${esc(img)}"><img src="${esc(img)}" alt="${esc(c[1] || c[0])}" width="488" height="680"></span>`;
+    }).join("");
+    for (const li of $$("[data-role]", el)) li.classList.toggle("choisi", li.dataset.role === choisi);
+  };
+  const choisir = (k) => { if (ROLES_EXEMPLES.includes(k) && k !== choisi) { choisi = k; majExemples(); } };
+  chargerExemples().then((d) => { ex = d; majExemples(); }).catch(() => {});
   const dessiner = () => {
     const st = styleArticle(), cib = GABARIT_CIBLES[st];
     const roles = GABARIT_ROLES.map(([k, lib, , crit]) => ({ k, lib, crit, n: Math.round((cib[k][0] + cib[k][1]) / 2), de: cib[k] }));
     const plan = 99 - roles.reduce((s, r) => s + r.n, 0);
-    const lignes = [{ k: "commandant", lib: "Commandant", n: 1 }, ...roles, { k: "plan", lib: "Plan de jeu", n: plan }];
+    const lignes = [{ k: "commandant", lib: "Commandant", n: 1, crit: "cmd=peut" }, ...roles, { k: "plan", lib: "Plan de jeu", n: plan }];
     const cases = lignes.flatMap((r) => Array.from({ length: r.n }, () => `<i class="g-${r.k}"></i>`)).join("");
     el.innerHTML = `${segmentsStyle(st)}
       <div class="gab">
@@ -7330,8 +7369,10 @@ function blocGabarit(el) {
         <ul class="gab-legende">${lignes.map((r) => `<li data-role="${r.k}" tabindex="0"><i class="g-${r.k}"></i><span class="gab-lib">${r.lib}</span>
           <b>${r.n}</b>${r.de ? `<span class="muet petit">${r.de[0]}–${r.de[1]}</span>` : "<span></span>"}
           ${r.crit ? `<a class="petit" href="${esc(lienRechercheArticle(r.crit + "&prixmax=2"))}">Cartes</a>` : "<span></span>"}</li>`).join("")}</ul>
+        <div class="gab-ex"></div>
       </div>`;
     brancherStyles(el);
+    majExemples();
     if (vu) setTimeout(() => montrer(vu));
     const montrer = (k) => {
       vu = k;
@@ -7341,10 +7382,13 @@ function blocGabarit(el) {
     for (const li of $$("[data-role]", el)) {
       li.onmouseenter = li.onfocus = () => montrer(li.dataset.role);
       li.onmouseleave = li.onblur = () => montrer("");
+      li.onclick = (ev) => { if (!ev.target.closest("a")) choisir(li.dataset.role); };
+      li.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choisir(li.dataset.role); } };
     }
     for (const i of $$(".gab-grille i", el)) {
       i.onmouseenter = () => montrer(i.className.split(" ")[0].slice(2));
       i.onmouseleave = () => montrer("");
+      i.onclick = () => choisir(i.className.split(" ")[0].slice(2));
     }
   };
   dessiner();
@@ -7355,14 +7399,9 @@ function blocGabarit(el) {
 let indexGabarit = null;
 function chargerGabarit() {
   return indexGabarit || (indexGabarit = (async () => {
-    const base = PARTAGE.base || "https://app.atelier-mtg.com/base/";
-    const idx = await (await fetch(base + "index.json", { cache: "no-store" })).json();
+    const idx = await indexBase();
     if (!idx.gabarit) throw new Error("L'analyse n'est pas encore disponible : réessayez dans quelques heures.");
-    const r = await fetch(base + idx.gabarit);
-    if (!r.ok) throw new Error("Les cartes n'ont pas pu être chargées : réessayez dans un moment.");
-    const oct = new Uint8Array(await r.arrayBuffer());
-    const flux = new Blob([oct]).stream();
-    const d = await new Response(oct[0] === 0x1f && oct[1] === 0x8b ? flux.pipeThrough(new DecompressionStream("gzip")) : flux).json();
+    const d = await fichierBase(idx.gabarit);
     const parNom = new Map(), cle = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
     for (const c of d.c) {
       const x = { nom: c[0], fr: c[1], d: c[2], prix: c[3] / 100 };
