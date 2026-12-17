@@ -7597,7 +7597,7 @@ const FAMILLES_TERRAINS = {
   snarl: ["Shadowlands", "Dégagé en révélant le bon type de terrain", (x, t) => 24 + 20 * Math.min(1, x.typesPour(t) / 16)],
   tango: ["Battlelands", "Dégagé avec au moins 2 terrains de base", (x) => 22 + 24 * Math.min(1, x.bases / 16)],
   fast: ["Fastlands", "Dégagé jusqu'à votre 3e terrain", 34],
-  manland: ["Manlands", "Devient une créature", 32],
+  manland: ["Manlands", "Engagé, devient une créature", 30, 1],
   bounce: ["Bouncelands", "Engagé, renvoie un terrain, donne 2 manas", 31, 1],
   temple: ["Temples", "Engagé, regard 1", 28, 1],
   "filtre-odyssey": ["Filtres d'Odyssée", "Dégagé, 2 couleurs contre 1 mana", 28],
