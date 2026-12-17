@@ -340,7 +340,7 @@ def _texte(n):
     return "".join(e if isinstance(e, str) else _texte(e) for e in n.enfants)
 
 
-def _ecrire_noeuds(liste, publier=False, ancres=None):
+def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None):
     out = []
     for x in liste:
         if isinstance(x, str):
@@ -349,6 +349,8 @@ def _ecrire_noeuds(liste, publier=False, ancres=None):
         attrs = dict(x.attrs)
         if publier and x.tag in ("h2", "h3"):
             attrs["id"] = _ancre(_texte(x), ancres)
+            if sommaire is not None and _texte(x).strip():
+                sommaire.append((attrs["id"], _texte(x), int(x.tag[1])))
         if publier and x.tag == "img":
             attrs.update(loading="lazy", decoding="async")
         if publier and x.tag == "a" and attrs.get("href", "").startswith("http") and not attrs["href"].startswith(
@@ -359,7 +361,7 @@ def _ecrire_noeuds(liste, publier=False, ancres=None):
         a = "".join(f' {k}="{html.escape(v, quote=True)}"' for k, v in attrs.items())
         out.append(f"<{x.tag}{a}>")
         if x.tag not in VIDES:
-            out.append(_ecrire_noeuds(x.enfants, publier, ancres))
+            out.append(_ecrire_noeuds(x.enfants, publier, ancres, sommaire))
             out.append(f"</{x.tag}>")
         if publier and x.tag == "table":
             out.append("</div>")
@@ -368,12 +370,29 @@ def _ecrire_noeuds(liste, publier=False, ancres=None):
     return "".join(out)
 
 
-def publiable(texte, cfg):
-    """Le HTML gardé, prêt pour la page : typographie, ancres des titres, images différées, liens sortants."""
+def publiable(texte, cfg, sommaire=None):
+    """Le HTML gardé, prêt pour la page : typographie, ancres des titres, images différées, liens sortants. sommaire : une
+    liste où ranger les titres [(ancre, texte, 2 ou 3)]."""
     lecteur = _Lecteur()
     lecteur.feed(texte)
     lecteur.close()
-    return _ecrire_noeuds(_propre(lecteur.racine, cfg), publier=True, ancres=set())
+    return _ecrire_noeuds(_propre(lecteur.racine, cfg), publier=True, ancres=set(), sommaire=sommaire)
+
+
+def _sommaire(titres):
+    """Le sommaire de l'article, dès deux titres (repris de ribeaucourt.fr) : panneau collant dans la marge de droite sur
+    grand écran, barre repliée collée en haut ailleurs ; app.js › sommaireArticle suit la lecture (section en cours, rail
+    qui se remplit, pourcentage lu). La barre est écrite comme en haut de la page, pour ne rien changer au 1er dessin."""
+    if len(titres) < 2:
+        return ""
+    liste = []
+    for ancre, texte, niveau in titres:
+        libelle = re.sub(r"[\s\u00a0\u202f]*:\s*$", "", texte.strip())     # « Trois règles : » → sans ses deux-points
+        liste.append(f'<li class="som-n{niveau}"><a href="#{_e(ancre)}">{_e(_typo(libelle))}</a></li>')
+    return ('<nav class="art-sommaire" aria-label="Sommaire de l’article">'
+            '<button type="button" class="som-entete" aria-expanded="false" aria-controls="som-liste"><span class="som-titre">Sommaire</span>'
+            '<span class="som-courant">Introduction</span><span class="som-pct">0\u202f%</span></button>'
+            f'<ol class="som-liste" id="som-liste">{"".join(liste)}</ol></nav>')
 
 
 def cartes_citees(texte):
@@ -541,12 +560,14 @@ def ecrire_article(cfg, a, recents):
         f'mis à jour le <time datetime="{iso(maj)}">{date_fr(maj)}</time>' if maj else "",
         _e(site["auteur"]["name"])) if x)
     une = (f'<figure class="art-une"><img src="{_e(a["image"])}" alt="" decoding="async"></figure>' if a.get("image") else "")
+    titres = []
+    contenu = publiable(a["contenu"], cfg, titres)
     corps = (f'<article class="a-propos art">'
              f'<nav class="fil" aria-label="Fil d\'Ariane"><a href="{_e(site["accueil"])}">Atelier MTG</a><span aria-hidden="true">›</span>'
              f'<a href="{cfg.chemin}">Actus et guides</a>'
              f'<a class="btn btn-petit pour-redacteur" href="{_e(site["appli"])}#/articles/{a["id"]}">Modifier</a></nav>'
              f'<h1>{_e(_typo(a["titre"]))}</h1><p class="art-meta">{meta}</p>{une}'
-             f'<div class="art-corps">{publiable(a["contenu"], cfg)}</div></article>'
+             f'<div class="art-grille">{_sommaire(titres)}<div class="art-corps">{contenu}</div></div></article>'
              + (f'<section class="art-autres"><h2>À lire aussi</h2><div class="art-liste">{"".join(_carte(cfg, x) for x in autres)}</div></section>'
                 if autres else ""))
     genre = "NewsArticle" if (a.get("categorie") or "").lower().startswith("actu") else "Article"

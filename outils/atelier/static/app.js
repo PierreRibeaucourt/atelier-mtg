@@ -7555,4 +7555,57 @@ function blocsArticle() {
   lierRecherchesArticle();
   document.addEventListener("pref-article", lierRecherchesArticle);
 }
-if (PAGE_ARTICLE && PARTAGE.page === "article") blocsArticle();
+// le sommaire de l'article (serveur/articles.py › _sommaire, repris de ribeaucourt.fr) : la section en cours, le rail de
+// chaque entrée qui se remplit pendant sa lecture, le pourcentage lu. Sur grand écran, un panneau toujours ouvert dans la
+// marge ; ailleurs, une barre repliée qui s'ouvre au toucher et se referme après un clic.
+function sommaireArticle() {
+  const nav = $(".art-sommaire"), corps = $(".art-corps");
+  if (!nav || !corps) return;
+  const bouton = $(".som-entete", nav), liste = $(".som-liste", nav), pct = $(".som-pct", nav), courant = $(".som-courant", nav);
+  const trouver = (a) => { try { return document.getElementById(decodeURIComponent(a.hash.slice(1))); } catch (_) { return null; } };
+  const paires = $$("a", liste).map((a) => [a, trouver(a)]).filter(([, t]) => t);
+  if (!paires.length) return;
+  const etroit = matchMedia("(max-width: 1279px)");
+  const ouvrir = (o) => { nav.classList.toggle("ouvert", o); bouton.setAttribute("aria-expanded", o); };
+  bouton.onclick = () => { if (etroit.matches) ouvrir(!nav.classList.contains("ouvert")); };
+  for (const [a] of paires) a.addEventListener("click", () => ouvrir(false));
+  document.addEventListener("click", (e) => { if (!nav.contains(e.target)) ouvrir(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") ouvrir(false); });
+  etroit.addEventListener("change", () => ouvrir(false));
+  let actifAvant = -2;
+  const maj = () => {
+    const haut = innerHeight, repere = haut * 0.3;  // une section est « en cours » quand son titre passe au tiers haut de l'écran
+    const tops = paires.map(([, t]) => t.getBoundingClientRect().top), zone = corps.getBoundingClientRect();
+    const finDerniere = zone.bottom - haut + repere; // la dernière finit quand le bas de l'article atteint le bas de l'écran
+    let actif = -1;
+    tops.forEach((t, i) => { if (t <= repere) actif = i; });
+    paires.forEach(([a], i) => {
+      const fin = i + 1 < tops.length ? tops[i + 1] : finDerniere;
+      const lu = i < actif ? 1 : i > actif ? 0 : Math.min(1, Math.max(0, (repere - tops[i]) / Math.max(1, fin - tops[i])));
+      const li = a.parentElement;
+      li.style.setProperty("--som-lu", `${(lu * 100).toFixed(1)}%`);
+      li.classList.toggle("lu", i < actif);
+      li.classList.toggle("actif", i === actif);
+      if (i === actif) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+    });
+    const p = Math.min(1, Math.max(0, -zone.top / Math.max(1, zone.height - haut)));
+    pct.textContent = `${Math.round(p * 100)} %`;
+    nav.style.setProperty("--som-pct", `${(p * 100).toFixed(1)}%`);
+    if (actif === actifAvant) return;
+    actifAvant = actif;
+    courant.textContent = actif >= 0 ? paires[actif][0].textContent : "Introduction";
+    // sur grand écran, la liste peut défiler : la section en cours y reste visible
+    const li = actif >= 0 ? paires[actif][0].parentElement : null;
+    if (li && !etroit.matches && liste.scrollHeight > liste.clientHeight
+      && (li.offsetTop < liste.scrollTop || li.offsetTop + li.offsetHeight > liste.scrollTop + liste.clientHeight)) {
+      liste.scrollTo({ top: li.offsetTop - liste.clientHeight / 3, behavior: "smooth" });
+    }
+  };
+  let attente = false;
+  const demander = () => { if (!attente) { attente = true; requestAnimationFrame(() => { attente = false; maj(); }); } };
+  addEventListener("scroll", demander, { passive: true });
+  addEventListener("resize", demander);
+  addEventListener("load", demander);
+  maj();
+}
+if (PAGE_ARTICLE && PARTAGE.page === "article") { blocsArticle(); sommaireArticle(); }

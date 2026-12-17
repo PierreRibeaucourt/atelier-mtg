@@ -1769,6 +1769,52 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
   .art-corps figure:has(> img ~ img) > img[src*=".scryfall.io/"]:nth-child(n) { width: calc((100% - .7rem) / 2); }
   .art-corps figure > img[src*=".scryfall.io/"]:only-of-type { width: 62%; }
 }
+/* le sommaire d'un article (articles.py › _sommaire, app.js › sommaireArticle), repris de ribeaucourt.fr. Téléphone et
+   écran moyen : une barre repliée, collée sous l'en-tête pendant la lecture (« › Sommaire · section en cours · 42 % », un
+   trait de progression dessous) ; la liste ouverte passe par-dessus le texte. Grand écran : un panneau collant dans la
+   marge de droite ; le rail de chaque entrée se remplit pendant la lecture de sa section (--som-lu). */
+@media (prefers-reduced-motion: no-preference) { html:has(.art-sommaire) { scroll-behavior: smooth; } }
+.art-corps :is(h2, h3)[id] { scroll-margin-top: calc(var(--haut-barre, 54px) + 4.5rem); }
+.art-sommaire { position: sticky; top: calc(var(--haut-barre, 54px) + .5rem); z-index: 4; margin: 0 0 1.6rem; }
+.som-entete { position: relative; display: flex; align-items: baseline; gap: .6rem; width: 100%; margin: 0; padding: .7rem 1rem;
+  font: inherit; font-size: .88rem; line-height: 1.4; text-align: left; color: var(--texte-2); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--bord); border-radius: 10px; box-shadow: var(--ombre); }
+.som-entete::before { content: "›"; font-weight: 700; color: var(--accent); transition: transform .15s; }
+.ouvert > .som-entete::before { transform: rotate(90deg); }
+.som-entete::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: var(--som-pct, 0%);
+  background: var(--accent); border-radius: 2px; transition: width .1s linear; }
+.som-titre { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--texte); }
+.som-courant { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte); }
+.som-courant::before { content: "· "; color: var(--texte-2); }
+.som-pct { margin-left: auto; font-variant-numeric: tabular-nums; }
+.som-liste { display: none; position: absolute; top: calc(100% + .4rem); left: 0; right: 0; max-height: 60vh;
+  margin: 0; padding: .6rem 1rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; list-style: none;
+  background: var(--surface); border: 1px solid var(--bord); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .18); }
+.ouvert > .som-liste { display: block; }
+.som-liste li { margin: 0; padding: 0;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / 2px var(--som-lu, 0%),
+              linear-gradient(var(--bord), var(--bord)) no-repeat .5px 0 / 1px 100%; }
+.art-sommaire .som-liste li a { display: block; padding: .32rem 0 .32rem .95rem; font-size: .88rem; line-height: 1.4; color: var(--texte-2); text-decoration: none;
+  transition: color .15s; }
+.art-sommaire .som-liste li a:hover, .art-sommaire .som-liste li.lu a { color: var(--texte); }
+.art-sommaire .som-liste li.actif a { color: var(--accent); font-weight: 600; }
+/* un H3 : un cran plus loin, avec son propre guide, comme une arborescence */
+.art-sommaire .som-liste li.som-n3 a { padding: .22rem 0 .22rem 1.85rem; font-size: .82rem;
+  background: linear-gradient(var(--bord), var(--bord)) no-repeat .95rem 0 / 1px 100%; }
+@media (min-width: 1280px) {
+  .art-grille { display: grid; grid-template-columns: 100% 0; }
+  .art-grille > .art-corps { grid-column: 1; grid-row: 1; }
+  .art-sommaire { grid-column: 2; grid-row: 1; align-self: start; top: calc(var(--haut-barre, 54px) + 1.5rem);
+    width: min(250px, calc((100vw - 760px) / 2 - 4rem)); margin: .4rem 0 0 2.5rem; }
+  .art-corps :is(h2, h3)[id] { scroll-margin-top: calc(var(--haut-barre, 54px) + 1.5rem); }
+  .som-entete { padding: 0 0 .6rem; margin-bottom: .5rem; cursor: default; pointer-events: none; background: none; border: 0;
+    border-bottom: 1px dashed var(--bord); border-radius: 0; box-shadow: none; }
+  .som-entete::before, .som-entete::after, .som-courant { display: none; }
+  .som-liste { display: block; position: relative; top: auto; max-height: calc(100vh - var(--haut-barre, 54px) - 6rem);
+    padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .art-sommaire .som-liste li a { font-size: .82rem; }
+  .art-sommaire .som-liste li.som-n3 a { font-size: .78rem; }
+}
 /* les blocs interactifs des articles (app.js › blocsArticle) ; vides, ils gardent leur place (pas de saut à l'affichage).
    Le gabarit : palette catégorielle validée (script dataviz) en clair sur blanc et en sombre sur la surface sombre. */
 :root { --g-terrains: #257de0; --g-ramp: #f47230; --g-pioche: #00b894; --g-reponses: #f2a600; --g-balayages: #ee7fac; --g-plan: #cfc9bf; }
