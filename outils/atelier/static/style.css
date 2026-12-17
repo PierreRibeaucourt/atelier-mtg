@@ -1777,9 +1777,9 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 :root[data-theme="dark"] { --g-terrains: #338ced; --g-ramp: #e76624; --g-pioche: #00a888; --g-reponses: #d28e05; --g-balayages: #e24d8b; --g-plan: #4a4640; }
 .art-corps .bloc { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--bord); border-radius: var(--rayon); background: var(--surface); line-height: 1.5; }
 .art-corps .bloc[data-bloc="couleurs"]:empty { min-height: 4.7rem; }
-.art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 49.5rem; }
+.art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 55rem; }
 .art-corps .bloc[data-bloc="analyse"]:empty { min-height: 14.5rem; }
-@media (min-width: 640px) { .art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 34rem; } }
+@media (min-width: 640px) { .art-corps .bloc[data-bloc="gabarit"]:empty { min-height: 37.5rem; } }
 .bloc-titre { display: block; font-weight: 700; margin-bottom: .5rem; }
 .bloc-couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
 .bloc-couleurs .bloc-titre { margin: 0; }
@@ -1806,9 +1806,12 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-corps .gab-legende { max-width: 27rem; }
 .art-corps .gab-legende li[data-role]:not([data-role="plan"]) { cursor: pointer; }
 .art-corps .gab-legende li.choisi { background: var(--surface-2); }
-/* sous la grille, 4 cartes du rôle choisi (app.js › blocGabarit), sous un trait de sa couleur */
-.gab-ex { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; max-width: 34rem;
-  padding-top: .9rem; border-top: 3px solid var(--ex, var(--bord)); }
+/* sous la grille, sous un trait de la couleur du rôle choisi (app.js › blocGabarit) : les couleurs du deck, puis 4 cartes
+   du rôle dans ces couleurs */
+.gab-ex-zone { grid-column: 1 / -1; max-width: 34rem; padding-top: .9rem; border-top: 3px solid var(--ex, var(--bord)); }
+.gab-couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-bottom: .8rem; }
+.gab-couleurs .bloc-titre { margin: 0; }
+.gab-ex { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
 .ex-commandant { --ex: var(--texte); } .ex-terrains { --ex: var(--g-terrains); } .ex-ramp { --ex: var(--g-ramp); }
 .ex-pioche { --ex: var(--g-pioche); } .ex-reponses { --ex: var(--g-reponses); } .ex-balayages { --ex: var(--g-balayages); }
 .gab-carte { display: block; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.5%; overflow: hidden; background: var(--surface-2); }

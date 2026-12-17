@@ -7302,16 +7302,20 @@ function brancherStyles(el) {
   for (const b of $$("[data-style]", el)) b.onclick = () => majPrefArticle({ style: b.dataset.style });
 }
 
-function blocCouleurs(el) {
-  const dessiner = () => {
-    const c = couleursArticle();
-    el.innerHTML = `<span class="bloc-titre">Vos couleurs</span><div class="couleurs-choix" role="group" aria-label="Vos couleurs">${[..."WUBRG"]
-      .map((k) => `<button type="button" data-k="${k}" class="${c.includes(k) ? "actif" : ""}" aria-pressed="${c.includes(k)}" title="${NOMS_COULEURS[k]}">${symbole(k)}</button>`).join("")}</div>`;
-    for (const b of $$("[data-k]", el)) b.onclick = () => {
-      const k = b.dataset.k, now = couleursArticle();
-      majPrefArticle({ couleurs: [..."WUBRG"].filter((x) => (x === k ? !now.includes(x) : now.includes(x))).join("") });
-    };
+// les couleurs du deck : seules dans le bloc « couleurs », et dans le gabarit juste au-dessus de ses cartes
+const choixCouleurs = () => {
+  const c = couleursArticle();
+  return `<span class="bloc-titre">Vos couleurs</span><div class="couleurs-choix" role="group" aria-label="Vos couleurs">${[..."WUBRG"]
+    .map((k) => `<button type="button" data-k="${k}" class="${c.includes(k) ? "actif" : ""}" aria-pressed="${c.includes(k)}" title="${NOMS_COULEURS[k]}">${symbole(k)}</button>`).join("")}</div>`;
+};
+function brancherCouleurs(el) {
+  for (const b of $$(".couleurs-choix [data-k]", el)) b.onclick = () => {
+    const k = b.dataset.k, now = couleursArticle();
+    majPrefArticle({ couleurs: [..."WUBRG"].filter((x) => (x === k ? !now.includes(x) : now.includes(x))).join("") });
   };
+}
+function blocCouleurs(el) {
+  const dessiner = () => { el.innerHTML = choixCouleurs(); brancherCouleurs(el); };
   dessiner();
   document.addEventListener("pref-article", dessiner);
 }
@@ -7337,8 +7341,8 @@ const chargerExemples = () => exemplesGabarit || (exemplesGabarit = indexBase()
   .catch((e) => { exemplesGabarit = null; throw e; }));
 const ROLES_EXEMPLES = ["commandant", "terrains", "ramp", "pioche", "reponses", "balayages"];
 
-// le gabarit des 100 cartes : une case par carte, coloriée par rôle ; sous la grille, 4 cartes du rôle choisi, dans les
-// couleurs choisies (le commandant d'abord)
+// le gabarit des 100 cartes : une case par carte, coloriée par rôle ; sous la grille, les couleurs du deck et, juste
+// dessous, 4 cartes du rôle choisi dans ces couleurs (le commandant d'abord) : on voit tout de suite ce qu'elles changent
 function blocGabarit(el) {
   let vu = "";                                       // le rôle montré (survol, toucher) : les autres s'effacent
   let choisi = "commandant", ex = null;              // le rôle des exemples ; les exemples, une fois chargés
@@ -7346,7 +7350,7 @@ function blocGabarit(el) {
     const z = $(".gab-ex", el);
     if (!z) return;
     const ids = ex ? (ex.e[couleursArticle()] || {})[choisi] || [] : [];
-    z.className = `gab-ex ex-${choisi}`;
+    z.parentElement.className = `gab-ex-zone ex-${choisi}`;
     z.innerHTML = [0, 1, 2, 3].map((i) => {
       const c = ex && ids[i] != null ? ex.c[ids[i]] : null;
       if (!c) return `<span class="gab-carte ${ex ? "vide" : ""}"></span>`;
@@ -7369,9 +7373,10 @@ function blocGabarit(el) {
         <ul class="gab-legende">${lignes.map((r) => `<li data-role="${r.k}" tabindex="0"><i class="g-${r.k}"></i><span class="gab-lib">${r.lib}</span>
           <b>${r.n}</b>${r.de ? `<span class="muet petit">${r.de[0]}–${r.de[1]}</span>` : "<span></span>"}
           ${r.crit ? `<a class="petit" href="${esc(lienRechercheArticle(r.crit + "&prixmax=2"))}">Cartes</a>` : "<span></span>"}</li>`).join("")}</ul>
-        <div class="gab-ex"></div>
+        <div class="gab-ex-zone"><div class="gab-couleurs">${choixCouleurs()}</div><div class="gab-ex"></div></div>
       </div>`;
     brancherStyles(el);
+    brancherCouleurs(el);
     majExemples();
     if (vu) setTimeout(() => montrer(vu));
     const montrer = (k) => {
