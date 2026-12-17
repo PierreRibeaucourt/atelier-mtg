@@ -6,7 +6,7 @@ Il s'utilise **en ligne**, avec un compte gratuit, sur https://atelier-mtg.com/m
 
 **Claude** (discussion, synergies, « Affiner avec Claude ») passe par le **module Claude** : l'Atelier installé sur un PC Windows, avec Claude Code et un abonnement Claude Pro ou plus. Le site ne propose de le télécharger que dans ses fenêtres Claude (depuis la 2.4.0) ; sur téléphone, rien de Claude n'apparaît, et Options › Claude le masque sur ordinateur. Une fois associé au compte, le module se lance avec Windows, se synchronise tout seul et ouvre atelier-mtg.com : son interface locale (http://127.0.0.1:5000) reste là, hors ligne.
 
-Gratuit et libre, sous licence MIT.
+Gratuit, et son code est libre, sous licence MIT.
 
 Présentation et téléchargement : https://atelier-mtg.com/fr/
 
@@ -163,4 +163,10 @@ Magic: The Gathering est une marque de Wizards of the Coast. Ce projet n'est ni 
 
 ## Licence
 
-Le code est sous licence MIT ([LICENSE](LICENSE)) : chacun peut l'utiliser gratuitement, le modifier et le redistribuer, même pour un usage commercial, en gardant la mention de l'auteur et la licence. Elle ne couvre que le code : les textes et images des cartes appartiennent à Wizards of the Coast, et les données viennent des sources ci-dessus, avec leurs propres conditions.
+Le code est sous licence MIT ([LICENSE](LICENSE)) : chacun peut l'utiliser gratuitement, le modifier et le redistribuer, même pour un usage commercial, en gardant la mention de l'auteur et la licence.
+
+La licence MIT couvre le code. Les textes du site, les articles, les images et le nom « Atelier MTG » n'en font pas partie :
+
+- les textes d'atelier-mtg.com (accueil, articles, pages légales), ceux de `connaissances/`, les images faites pour le site et le nom « Atelier MTG » restent à l'auteur, tous droits réservés ;
+- les textes et images des cartes appartiennent à Wizards of the Coast ;
+- les données viennent des sources ci-dessus, avec leurs propres conditions.
