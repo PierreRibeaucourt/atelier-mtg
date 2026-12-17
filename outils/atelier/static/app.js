@@ -7588,14 +7588,14 @@ const FAMILLES_TERRAINS = {
   fetch: ["Fetchlands", "Va chercher un terrain du bon type, 1 PV", 46],
   verge: ["Verges", "Dégagé ; la 2e couleur avec le bon type de terrain", 46],
   rassemblement: ["Terrains Marvel", "Dégagé, 2 couleurs avec un terrain de base", (x) => 30 + 16 * Math.min(1, x.bases / 6)],
-  turbulent: ["Turbulents", "Dégagé quand vos adversaires ont 8 terrains", 44],
+  turbulent: ["Turbulents", "Dégagé si vos adversaires ont 8 terrains ou plus", 44],
   horizon: ["Horizon lands", "Dégagé, 1 PV par mana", 43],
   pain: ["Painlands", "Dégagé, 1 blessure par mana coloré", 42],
   slow: ["Slowlands", "Dégagé à partir de votre 3e terrain", 42],
   check: ["Checklands", "Dégagé avec le bon type de terrain", (x, t) => 26 + 20 * Math.min(1, x.typesPour(t) / 14)],
   filtre: ["Filtres hybrides", "Dégagé, change 1 mana en 2", 38],
-  snarl: ["Shadowlands", "Dégagé en montrant le bon type de terrain", (x, t) => 24 + 20 * Math.min(1, x.typesPour(t) / 16)],
-  tango: ["Battlelands", "Dégagé avec 2 terrains de base", (x) => 22 + 24 * Math.min(1, x.bases / 16)],
+  snarl: ["Shadowlands", "Dégagé en révélant le bon type de terrain", (x, t) => 24 + 20 * Math.min(1, x.typesPour(t) / 16)],
+  tango: ["Battlelands", "Dégagé avec au moins 2 terrains de base", (x) => 22 + 24 * Math.min(1, x.bases / 16)],
   fast: ["Fastlands", "Dégagé jusqu'à votre 3e terrain", 34],
   manland: ["Manlands", "Devient une créature", 32],
   bounce: ["Bouncelands", "Engagé, renvoie un terrain, donne 2 manas", 31, 1],
@@ -7605,18 +7605,18 @@ const FAMILLES_TERRAINS = {
   surveil: ["Surveil lands", "Engagé, surveillance 1", 27, 1],
   "mirage-fetch": ["Fetchs de Mirage", "Engagé, va chercher un terrain du bon type", 22, 1],
   cycling: ["Cycling lands", "Engagé, se recycle pour 2", 25, 1],
-  thriving: ["Prospères", "Engagé, une couleur au choix", 25, 1],
+  thriving: ["Prospères", "Engagé, une 2e couleur au choix", 25, 1],
   gain: ["Gainlands", "Engagé, +1 PV", 25, 1],
-  horreur: ["Terrains de Duskmourn", "Engagé, sauf si un joueur a 13 PV ou moins", 25, 1],
+  horreur: ["Terrains de Duskmourn", "Dégagé si un joueur a 13 PV ou moins", 25, 1],
   "tap-bonus": ["Engagés à capacité", "Engagé, avec une capacité", 25, 1],
   tri: ["Tricolores", "Engagé, 3 couleurs", 24, 1],
   neige: ["Enneigés", "Engagé", 23, 1],
   "tap-type": ["Typés engagés", "Engagé", 23, 1],
   desert: ["Déserts", "Engagé, 1 blessure à un adversaire", 23, 1],
   tap: ["Engagés", "Engagé", 22, 1],
-  tainted: ["Tainted lands", "Les couleurs avec le bon type de terrain", (x, t) => 22 + 14 * Math.min(1, x.typesPour(t) / 14)],
-  pont: ["Ponts", "Engagé, artefact", 22, 1],
-  annexe: ["Annexes", "Engagé sans planeswalker", 20, 1],
+  tainted: ["Tainted lands", "Incolore sans le bon type de terrain", (x, t) => 22 + 14 * Math.min(1, x.typesPour(t) / 14)],
+  pont: ["Ponts", "Engagé, artefact, indestructible", 22, 1],
+  annexe: ["Annexes", "Dégagé avec un planeswalker", 20, 1],
   "cherche-base": ["Fetchs de base", "Va chercher un terrain de base", 24, 1],
   toutes: ["Toutes couleurs", "N'importe quelle couleur", 24],
   autre: ["Autres", "", 20],
@@ -7983,14 +7983,14 @@ function blocDeckTerrains(el) {
     if (!res) zone.innerHTML = `<p class="muet">Calcul…</p>`;
     try {
       const [G, T] = await Promise.all([chargerGabarit(), chargerTerrains()]);
-      if (G.date !== T.date) { indexGabarit = null; donneesTerrains = null; throw new Error("Les cartes viennent d'être mises à jour : relancez le calcul."); }
+      if (G.date !== T.date) { indexGabarit = null; donneesTerrains = null; throw new Error("Les cartes ont été mises à jour : relancez le calcul."); }
       const cartes = [], inconnues = [];
       for (const e of lus) { const x = G.trouver(e.nom); if (x) cartes.push({ ...e, x }); else inconnues.push(e.nom); }
       const p = prefTerrains(), avec = p.onglet === "avec";
       const d = lireDeckTerrains(cartes, T);
       const possedees = p.possedees && appli ? appli.possedees : new Set();
       res = { d, avec, inconnues, lus, cartes };
-      if (d.ident.length < 2) { zone.innerHTML = besoinsTerrains(d) + `<p class="muet">Un deck d'une seule couleur joue des terrains de base (et des terrains à effet) : rien à proposer ici.</p>`; return; }
+      if (d.ident.length < 2) { zone.innerHTML = besoinsTerrains(d) + `<p class="muet">Un deck d'une seule couleur n'a besoin que de terrains de base (et de terrains à effet) : rien à proposer ici.</p>`; return; }
       if (avec && !d.terrains.length && !Object.values(d.bases).some(Boolean)) {
         zone.innerHTML = `<p class="muet">Ce deck n'a pas de terrains : passez à l'onglet « Deck sans terrains ».</p>`; return;
       }
@@ -8021,7 +8021,7 @@ function besoinsTerrains(d) {
   }
   const cyc = d.trouveurs.filter((y) => y.cyc), autres = d.trouveurs.filter((y) => !y.cyc && !d.terrains.some((t) => t.nom === y.nom));
   const typesDe = (l) => couleursMasque(l.reduce((m, y) => m | y.m, 0));
-  const doubles = (cs) => `l'outil privilégie les terrains doubles qui sont aussi des ${typesEnClair(cs, true)}`;
+  const doubles = (cs) => `priorité aux terrains doubles qui sont aussi des ${typesEnClair(cs, true)}`;
   if (cyc.length) l.push(`<b>${cyc.length === 1 ? `${esc(cyc[0].fr)} va` : `Vos ${cyc.reduce((s, y) => s + y.n, 0)} recycleurs de terrain vont`} chercher ${typesEnClair(typesDe(cyc))}</b> : ${doubles(typesDe(cyc))}`);
   if (autres.length) l.push(`<b>${autres.length === 1 ? `${esc(autres[0].fr)} va` : `${autres.length} de vos cartes vont`} chercher ${typesEnClair(typesDe(autres))}</b>, même non basique : ${doubles(typesDe(autres))}`);
   if (d.chercheBase) l.push(`<b>${d.chercheBase} carte${d.chercheBase > 1 ? "s vont" : " va"} chercher un terrain de base</b> : l'outil en garde assez`);
