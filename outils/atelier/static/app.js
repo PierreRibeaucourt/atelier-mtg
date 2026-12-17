@@ -7445,13 +7445,13 @@ function chargerGabarit() {
     if (!idx.gabarit) throw new Error("L'analyse n'est pas encore disponible : réessayez dans quelques heures.");
     const d = await fichierBase(idx.gabarit);
     const parNom = new Map(), cle = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
-    for (const c of d.c) {
-      const x = { nom: c[0], fr: c[1], d: c[2], prix: c[3] / 100, img: c[4] || "" };
+    for (const [i, c] of d.c.entries()) {              // i : sa place, la même dans le fichier des terrains (terrains.py)
+      const x = { nom: c[0], fr: c[1], d: c[2], prix: c[3] / 100, img: c[4] || "", i };
       for (const n of [c[0], c[1], ...c[0].split(" // ").slice(0, 1), ...(c[1] ? c[1].split(" // ").slice(0, 1) : [])]) {
         if (n && !parNom.has(cle(n))) parNom.set(cle(n), x);
       }
     }
-    return { trouver: (n) => parNom.get(cle(n)) || null };
+    return { trouver: (n) => parNom.get(cle(n)) || null, date: d.date };
   })().catch((e) => { indexGabarit = null; throw e; }));
 }
 // une liste de Moxfield, Archidekt, MTG Arena, MTGO… : [{n, nom, cmd}] (les sections « Sideboard », « Maybeboard » écartées).
@@ -7561,7 +7561,531 @@ function blocAnalyse(el) {
   document.addEventListener("pref-article", dessiner);
 }
 
-const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse };
+// ---- les terrains d'un deck Commander : les deux outils de l'article « Quels terrains jouer » (terrains.py)
+// « terrains » (explorer) : les familles de terrains dans les couleurs choisies, de la meilleure à la moins bonne, avec
+// 3 de leurs cartes et leur prix. « deck-terrains » (optimiser) : un deck collé ; sans ses terrains, la liste à mettre ;
+// avec, les échanges qui l'améliorent ; dans un budget. La valeur d'un terrain dans un deck : ce qu'il vaut en arrivant
+// (sa famille, sur 50 : dégagé sans contrepartie) + la part des symboles de mana du deck qu'il paie (sur 50), + ses
+// synergies (les cartes du deck qui peuvent aller le chercher). Un terrain n'est proposé que s'il vaut mieux que le
+// meilleur terrain de base du deck.
+const TYPES_TERRAIN = { W: ["Plains", "Plaine", "une Plaine", "Plaines"], U: ["Island", "Île", "une Île", "Îles"],
+  B: ["Swamp", "Marais", "un Marais", "Marais"], R: ["Mountain", "Montagne", "une Montagne", "Montagnes"],
+  G: ["Forest", "Forêt", "une Forêt", "Forêts"] };
+const couleursMasque = (m) => [..."WUBRG"].filter((c, i) => m >> i & 1).join("");        // Plains 1, Island 2… (terrains.py)
+const masqueCouleurs = (cs) => [...cs].reduce((m, c) => m | (1 << "WUBRG".indexOf(c)), 0);
+const NOMS_BASES = new Map();                                                             // un terrain de base → sa couleur
+for (const [c, [en, fr]] of Object.entries(TYPES_TERRAIN)) {
+  for (const n of [en, fr, `Snow-Covered ${en}`, `${fr} enneigée`, `${fr} enneigé`]) NOMS_BASES.set(n.toLowerCase(), c);
+}
+// [nom, comment il arrive, valeur en arrivant (sur 50 ; une fonction : selon le deck), toujours engagé]
+const FAMILLES_TERRAINS = {
+  dual: ["Dual lands", "Dégagé, sans contrepartie", 50],
+  pathway: ["Pathways", "Dégagé, une seule des deux couleurs", 50],
+  bond: ["Bondlands", "Dégagé en multijoueur", 49],
+  shock: ["Shocklands", "Dégagé contre 2 PV", 47],
+  fetch: ["Fetchlands", "Va chercher un terrain du bon type, 1 PV", 46],
+  verge: ["Verges", "Dégagé ; la 2e couleur avec le bon type de terrain", 46],
+  rassemblement: ["Terrains Marvel", "Dégagé, 2 couleurs avec un terrain de base", (x) => 30 + 16 * Math.min(1, x.bases / 6)],
+  turbulent: ["Turbulents", "Dégagé quand vos adversaires ont 8 terrains", 44],
+  horizon: ["Horizon lands", "Dégagé, 1 PV par mana", 43],
+  pain: ["Painlands", "Dégagé, 1 blessure par mana coloré", 42],
+  slow: ["Slowlands", "Dégagé à partir de votre 3e terrain", 42],
+  check: ["Checklands", "Dégagé avec le bon type de terrain", (x, t) => 26 + 20 * Math.min(1, x.typesPour(t) / 14)],
+  filtre: ["Filtres hybrides", "Dégagé, change 1 mana en 2", 38],
+  snarl: ["Shadowlands", "Dégagé en montrant le bon type de terrain", (x, t) => 24 + 20 * Math.min(1, x.typesPour(t) / 16)],
+  tango: ["Battlelands", "Dégagé avec 2 terrains de base", (x) => 22 + 24 * Math.min(1, x.bases / 16)],
+  fast: ["Fastlands", "Dégagé jusqu'à votre 3e terrain", 34],
+  manland: ["Manlands", "Devient une créature", 32],
+  bounce: ["Bouncelands", "Engagé, renvoie un terrain, donne 2 manas", 31, 1],
+  temple: ["Temples", "Engagé, regard 1", 28, 1],
+  "filtre-odyssey": ["Filtres d'Odyssée", "Dégagé, 2 couleurs contre 1 mana", 28],
+  triome: ["Triomes", "Engagé, 3 couleurs", 27, 1],
+  surveil: ["Surveil lands", "Engagé, surveillance 1", 27, 1],
+  "mirage-fetch": ["Fetchs de Mirage", "Engagé, va chercher un terrain du bon type", 22, 1],
+  cycling: ["Cycling lands", "Engagé, se recycle pour 2", 25, 1],
+  thriving: ["Prospères", "Engagé, une couleur au choix", 25, 1],
+  gain: ["Gainlands", "Engagé, +1 PV", 25, 1],
+  horreur: ["Terrains de Duskmourn", "Engagé, sauf si un joueur a 13 PV ou moins", 25, 1],
+  "tap-bonus": ["Engagés à capacité", "Engagé, avec une capacité", 25, 1],
+  tri: ["Tricolores", "Engagé, 3 couleurs", 24, 1],
+  neige: ["Enneigés", "Engagé", 23, 1],
+  "tap-type": ["Typés engagés", "Engagé", 23, 1],
+  desert: ["Déserts", "Engagé, 1 blessure à un adversaire", 23, 1],
+  tap: ["Engagés", "Engagé", 22, 1],
+  tainted: ["Tainted lands", "Les couleurs avec le bon type de terrain", (x, t) => 22 + 14 * Math.min(1, x.typesPour(t) / 14)],
+  pont: ["Ponts", "Engagé, artefact", 22, 1],
+  annexe: ["Annexes", "Engagé sans planeswalker", 20, 1],
+  "cherche-base": ["Fetchs de base", "Va chercher un terrain de base", 24, 1],
+  toutes: ["Toutes couleurs", "N'importe quelle couleur", 24],
+  autre: ["Autres", "", 20],
+};
+// les terrains qui valent autre chose que leur famille ; parmi « toutes couleurs » et « fetchs de base », seuls ceux-ci
+// sont proposés (les autres ont une condition : sorts de créature, artefacts…)
+const VALEUR_TERRAIN = { "Command Tower": 50, "Exotic Orchard": 40, "Mana Confluence": 40, "City of Brass": 36,
+  "Forbidden Orchard": 40, "Reflecting Pool": 34, "Path of Ancestry": 28,
+  "Prismatic Vista": 42, "Fabled Passage": 34, "Ash Barrens": 30, "Evolving Wilds": 28, "Terramorphic Expanse": 28,
+  "Myriad Landscape": 28, "Grove of the Burnwillows": 44 };
+const DEGAGES = new Set(["Prismatic Vista", "Ash Barrens", "Exotic Orchard", "Command Tower", "Mana Confluence", "City of Brass",
+  "Forbidden Orchard", "Reflecting Pool", "Grove of the Burnwillows"]);
+const engageTerrain = (t) => !DEGAGES.has(t.nom) && !!(FAMILLES_TERRAINS[t.fam] || [])[3] || t.nom === "Path of Ancestry";
+const familleTerrain = (t) => FAMILLES_TERRAINS[t.fam] || FAMILLES_TERRAINS.autre;
+const proposable = (t) => !["toutes", "cherche-base", "autre"].includes(t.fam) || t.nom in VALEUR_TERRAIN
+  || (t.fam === "cherche-base" && t.cols !== "*");                    // les panoramas : un terrain de base de leurs couleurs
+const nomTerrain = (t) => t.fr || t.nom;
+
+let donneesTerrains = null;
+const chargerTerrains = () => donneesTerrains || (donneesTerrains = (async () => {
+  const idx = await indexBase();
+  if (!idx.terrains) throw new Error("L'outil n'est pas encore disponible : réessayez dans quelques heures.");
+  const d = await fichierBase(idx.terrains);
+  const liste = d.t.map(([nom, fr, fam, cols, types, prix, img, drap, rk]) =>
+    ({ nom, fr, fam, cols, types, prix: prix < 0 ? null : prix / 100, img, ub: !!(drap & 1), rk: rk || 1e7 }));
+  return { liste, parNom: new Map(liste.map((t) => [t.nom, t])), k: d.k, s: d.s, date: d.date };
+})().catch((e) => { donneesTerrains = null; throw e; }));
+
+// les couleurs qu'un terrain donne vraiment dans ce deck : une fetchland, aussi celles des terrains typés qu'elle peut
+// aller chercher ; un Prospère, sa couleur et la meilleure autre
+function couleursTerrain(t, x) {
+  if (t.cols === "*") return [...x.ident];
+  if (t.fam === "thriving") {
+    const autre = [...x.ident].filter((c) => !t.cols.includes(c)).sort((a, b) => x.part[b] - x.part[a])[0];
+    return [...t.cols, ...(autre ? [autre] : [])];
+  }
+  if (t.fam === "fetch" || t.fam === "mirage-fetch") {
+    const m = masqueCouleurs(t.cols), cs = new Set(t.cols);
+    for (const y of x.types) if (y.types & m) for (const c of y.cols) cs.add(c);
+    return [...cs].filter((c) => x.ident.includes(c));
+  }
+  return [...t.cols].filter((c) => x.ident.includes(c));
+}
+const pluriel = (n, s, p) => (n > 1 ? p : s);
+const typesEnClair = (cols, pl = false) => [...cols].map((c) => TYPES_TERRAIN[c][pl ? 3 : 2]).join(" ou ").replace(/^(.*) ou (.*) ou /, "$1, $2 ou ");
+// {v : sa valeur, raisons : ce qui la fait monter, en clair}
+function valeurTerrain(t, x) {
+  const f = familleTerrain(t);
+  const arrivee = VALEUR_TERRAIN[t.nom] ?? (typeof f[2] === "function" ? f[2](x, t) : f[2]);
+  const cs = couleursTerrain(t, x), parts = cs.map((c) => x.part[c] || 0).sort((a, b) => b - a);
+  let couleurs = t.fam === "pathway" ? parts[0] + .35 * (parts[1] || 0) : parts.reduce((s, p) => s + p, 0);
+  if (t.cols === "*") couleurs = 1;
+  if (t.fam === "cherche-base") couleurs *= .8;       // un tour de retard, et seulement un terrain de base
+  const raisons = [];
+  let bonus = 0;
+  const trouveurs = t.types ? x.trouveurs.filter((y) => y.m & t.types && y.nom !== t.nom) : [];
+  if (trouveurs.length) {
+    bonus += Math.min(6, 1.5 * trouveurs.length);
+    const cyc = trouveurs.every((y) => y.cyc), n = trouveurs.length;
+    raisons.push(n === 1 ? `${trouveurs[0].fr} peut aller le chercher`
+      : cyc ? `Vos ${n} recycleurs de terrain peuvent aller le chercher` : `${n} de vos cartes peuvent aller le chercher`);
+  }
+  if (t.fam === "triome") bonus += 2;
+  if (t.fam === "check" || t.fam === "snarl" || t.fam === "tainted") {
+    const n = x.typesPour(t);
+    if (n) raisons.push(`${n} de vos terrains sont des ${typesEnClair(t.cols, true)}`);
+  }
+  if (t.fam === "tango" && x.bases) raisons.push(`Vous jouez ${x.bases} terrains de base`);
+  if (t.fam === "fetch" || t.fam === "mirage-fetch") {
+    const m = masqueCouleurs(t.cols), typés = x.types.filter((y) => y.types & m && y.nom !== t.nom && [...y.cols].some((c) => !t.cols.includes(c)));
+    if (typés.length) raisons.push(`Peut aller chercher ${typés.length === 1 ? `votre ${typés[0].fr}` : `${typés.length} de vos terrains à deux couleurs`}`);
+  }
+  return { v: arrivee + 50 * Math.min(1, couleurs) + bonus, raisons };
+}
+
+// ce que demande un deck : ses couleurs (la part de chacune dans ses coûts, les sorts à 1 ou 2 mana comptant plus,
+// le commandant trois fois), ses cartes qui vont chercher un terrain, ses terrains
+function lireDeckTerrains(cartes, T) {
+  const w = { W: 0, U: 0, B: 0, R: 0, G: 0 }, lourds = { W: 0, U: 0, B: 0, R: 0, G: 0 }, tot = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const tot1 = { W: 0, U: 0, B: 0, R: 0, G: 0 }, max = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const trouveurs = [], terrains = [], bases = { W: 0, U: 0, B: 0, R: 0, G: 0 }, autres = [];
+  let sorts = 0, chercheBase = 0, chercheBaseTerrains = 0;
+  for (const e of cartes) {
+    const base = NOMS_BASES.get(e.nom.toLowerCase()) || NOMS_BASES.get(String(e.x.nom).toLowerCase());
+    const s = T.s[e.x.i];
+    if (s) {
+      if (s[0] || s[1]) trouveurs.push({ nom: e.x.nom, fr: e.x.fr || e.x.nom, m: s[0] | s[1], cyc: !!s[0] && !s[1], n: e.n });
+      if (s[2]) { if (e.x.d & 1) chercheBaseTerrains += e.n; else chercheBase += e.n; }
+    }
+    if (base) { bases[base] += e.n; continue; }
+    if (e.x.d & 1) {                                   // un terrain à effet (Cavern of Souls…) : on n'y touche pas
+      const t = T.parNom.get(e.x.nom), garde = t && proposable(t);
+      for (let k = 0; k < e.n; k++) (garde ? terrains : autres).push(garde ? t : e.x);
+      continue;
+    }
+    sorts += e.n;
+    const m = /^(\d+)([WUBRG]*)$/.exec(T.k[e.x.i] || "");
+    if (!m) continue;
+    const mv = +m[1], poids = e.n * (e.cmd ? 3 : 1) * (mv <= 2 ? 1.5 : 1), parC = {};
+    for (const c of m[2]) { w[c] += poids; parC[c] = (parC[c] || 0) + 1; }
+    for (const [c, k] of Object.entries(parC)) {
+      tot[c] += e.n;
+      if (mv <= 2) tot1[c] += e.n;
+      if (k >= 2) lourds[c] += e.n;
+      max[c] = Math.max(max[c], k);
+    }
+  }
+  const ident = [..."WUBRG"].filter((c) => w[c] > 0).join("");
+  const somme = Object.values(w).reduce((s, v) => s + v, 0) || 1;
+  const part = {};
+  for (const c of ident) part[c] = Math.max(.08, w[c] / somme);
+  const s2 = Object.values(part).reduce((s, v) => s + v, 0) || 1;
+  for (const c of ident) part[c] /= s2;
+  const places = Math.max(0, 100 - sorts);
+  return { ident, part, lourds, tot, tot1, max, trouveurs, chercheBase, chercheBaseTerrains, terrains, bases, autres, sorts, places, cartes };
+}
+
+// le meilleur choix dans le budget : la plus grande somme des gains, au plus « places » terrains. Pour chaque nombre de
+// terrains, les choix qui ne coûtent pas plus cher qu'un autre pour un gain moindre (au centime près, par pas de 10 c)
+function sacTerrains(items, budget, places) {
+  const pas = 0.1, W = Math.floor(budget / pas + 1e-6);
+  let etats = [{ n: 0, w: 0, s: 0, choix: null }];
+  for (const [i, it] of items.entries()) {
+    const wi = Math.max(0, Math.round(it.prix / pas));
+    const nouveaux = [];
+    for (const e of etats) {
+      if (e.n + 1 > places || e.w + wi > W) continue;
+      nouveaux.push({ n: e.n + 1, w: e.w + wi, s: e.s + it.g, choix: { i, suite: e.choix } });
+    }
+    const tous = etats.concat(nouveaux), parN = new Map();
+    for (const e of tous) (parN.get(e.n) || parN.set(e.n, []).get(e.n)).push(e);
+    etats = [];
+    for (const l of parN.values()) {
+      l.sort((a, b) => a.w - b.w || b.s - a.s);
+      let meilleur = -Infinity;
+      for (const e of l) if (e.s > meilleur + 1e-9) { etats.push(e); meilleur = e.s; }
+    }
+  }
+  let fin = etats[0];
+  for (const e of etats) if (e.s > fin.s + 1e-9 || (Math.abs(e.s - fin.s) < 1e-9 && e.w < fin.w)) fin = e;
+  const res = [];
+  for (let c = fin.choix; c; c = c.suite) res.push(items[c.i]);
+  return res;
+}
+
+// les sources de chaque couleur : les terrains qui la donnent
+function sourcesTerrains(terrains, bases, ident) {
+  const s = {};
+  for (const c of ident) s[c] = bases[c] || 0;
+  for (const t of terrains) for (const c of ident) if (t.cols === "*" || t.cols.includes(c)) s[c]++;
+  return s;
+}
+// les terrains de base qui complètent : un à un, à la couleur la moins bien servie pour sa part dans le deck
+function repartirBases(n, terrains, ident, part, depart = null) {
+  const b = {};
+  for (const c of ident) b[c] = depart ? depart[c] || 0 : 0;
+  let reste = n - Object.values(b).reduce((s, k) => s + k, 0);
+  const sources = () => sourcesTerrains(terrains, b, ident);
+  while (reste > 0 && ident) {
+    const s = sources(), c = [...ident].sort((x, y) => part[y] / (s[y] + 1) - part[x] / (s[x] + 1))[0];
+    b[c]++; reste--;
+  }
+  while (reste < 0) {                                  // trop de terrains de base : on retire là où il y en a le plus pour sa part
+    const s = sources(), c = [...ident].filter((k) => b[k] > 0).sort((x, y) => s[y] / part[y] - s[x] / part[x])[0];
+    if (!c) break;
+    b[c]--; reste++;
+  }
+  return b;
+}
+
+// les terrains d'un deck : deck (lireDeckTerrains), avec ou sans ses terrains actuels ; budget en euros ; ub : les
+// cartes Universes Beyond aussi ; possedees : les noms des cartes qu'on a (elles ne coûtent rien)
+function composerTerrains(d, T, { avec, budget, ub, possedees }) {
+  const ident = d.ident, actuels = avec ? d.terrains : [];
+  const utilitaires = d.autres.length;                 // les terrains d'une couleur, à effet : on n'y touche pas
+  const places = Math.max(0, d.places - utilitaires);
+  // assez de terrains de base pour les cartes qui vont en chercher un (celles du deck, et les terrains choisis)
+  const minBases = () => Math.min(places, 6 + 2 * Math.min(5, d.chercheBase + choisis.filter((t) => t.fam === "cherche-base").length));
+  const dedans = new Set(actuels.map((t) => t.nom));
+  const cands = T.liste.filter((t) => dedans.has(t.nom) || (proposable(t) && (ub || !t.ub) && (t.prix != null || possedees.has(t.nom))
+    && (t.cols === "*" ? ident.length >= 2 : [...t.cols].every((c) => ident.includes(c))
+      && (t.fam === "thriving" ? ident.length >= 2 : t.cols.length >= 2))));
+  const prixDe = (t) => (dedans.has(t.nom) || possedees.has(t.nom) ? 0 : t.prix);
+  let choisis = actuels.slice(), bases = avec ? { ...d.bases } : repartirBases(places - actuels.length, actuels, ident, d.part);
+  // le contexte d'un choix : ses terrains typés, ses terrains de base, les cartes qui vont chercher un type
+  const contexte = () => {
+    const typés = choisis.filter((t) => t.types).map((t) => ({ nom: t.nom, fr: nomTerrain(t), types: t.types, cols: t.cols }));
+    const b = { ...bases }, nbBases = Object.values(b).reduce((s, k) => s + k, 0);
+    const trouveurs = d.trouveurs.filter((y) => !T.parNom.has(y.nom) || choisis.some((t) => t.nom === y.nom));
+    return { ident, part: d.part, bases: nbBases, types: typés, trouveurs,
+      typesPour: (t) => { const m = masqueCouleurs(t.cols); return [...t.cols].reduce((s, c) => s + (b[c] || 0), 0)
+        + typés.filter((y) => y.nom !== t.nom && y.types & m).length; } };
+  };
+  for (let passe = 0; passe < 3; passe++) {
+    const x = contexte();
+    const vBase = 50 + 50 * [...ident].reduce((s, c) => s + d.part[c] ** 2, 0);    // un terrain de base, en moyenne
+    const items = [];
+    for (const t of cands) {
+      const { v } = valeurTerrain(t, x);
+      // un terrain de base a aussi ses atouts (cartes qui cherchent un terrain de base, battlelands…) : un autre terrain
+      // n'est proposé que s'il vaut nettement mieux, et un échange doit valoir la peine
+      const g = v - vBase - (dedans.has(t.nom) ? 0 : avec ? 8 : 6);
+      if (g > 0) items.push({ t, g, prix: prixDe(t) });
+    }
+    items.sort((a, b) => b.g - a.g);
+    choisis = sacTerrains(items, budget, places - minBases()).map((it) => it.t);
+    bases = avec ? repartirBases(places - choisis.length, choisis, ident, d.part, d.bases) : repartirBases(places - choisis.length, choisis, ident, d.part);
+  }
+  const x = contexte();
+  const lignes = choisis.map((t) => ({ t, ...valeurTerrain(t, x), prix: prixDe(t), a: possedees.has(t.nom) && !dedans.has(t.nom) }));
+  return { lignes, bases, x, places, utilitaires, sources: sourcesTerrains(choisis, bases, ident) };
+}
+
+// les decks et la collection de l'appli en ligne (telephone.js : IndexedDB « atelier-telephone »), sur le même domaine.
+// Rien n'est créé si l'appli n'y a jamais été ouverte (la base vide est abandonnée : l'appli la créera elle-même).
+function lireAppli(cle) {
+  return new Promise((ok) => {
+    if (!document.documentElement.classList.contains("connecte") || !window.indexedDB) { ok(null); return; }
+    let r;
+    try { r = indexedDB.open("atelier-telephone"); } catch (_) { ok(null); return; }
+    r.onupgradeneeded = () => r.transaction.abort();
+    r.onerror = r.onblocked = () => ok(null);
+    r.onsuccess = () => {
+      const db = r.result, fin = (v) => { ok(v); db.close(); };
+      try {
+        const q = db.transaction("fichiers", "readonly").objectStore("fichiers").get(cle);
+        q.onsuccess = () => fin(q.result || null);
+        q.onerror = () => fin(null);
+      } catch (_) { fin(null); }
+    };
+  });
+}
+async function mesDecksAppli() {
+  const idx = await lireAppli("index.json.gz"), api = idx && idx.donnees && idx.donnees.api;
+  if (!api) return null;
+  const decks = (api["/api/decks"] || []).filter((x) => x && x.id && !String(x.id).startsWith("Corbeille"));
+  const possedees = new Set();
+  for (const [nom, v] of Object.entries(api["/api/ou-sont"] || {})) {
+    if ((v.classeur || 0) + (v.decks || []).reduce((s, y) => s + (y[2] || 0), 0) > 0) possedees.add(nom);
+  }
+  return { decks: decks.map((x) => ({ id: x.id, titre: x.titre || x.id })), possedees };
+}
+async function listeDeckAppli(id) {
+  const dep = await lireAppli("@depot");
+  return (dep && dep.fichiers && dep.fichiers[`${id}/archidekt.txt`]) || "";
+}
+
+const prefTerrains = () => ({ ub: false, max: 5, budget: 30, onglet: "sans", possedees: true, ...(prefArticle().terrains || {}) });
+const majPrefTerrains = (m) => majPrefArticle({ terrains: { ...prefTerrains(), ...m } });
+const miniTerrain = (t) => `<span class="ter-mini">${t.img ? `<img src="${esc(imageScryfall(t.img, "small"))}" alt="" width="146" height="204">` : ""}</span>`;
+const nomCarteTerrain = (t) => `<span class="nc" data-apercu="${esc(t.nom)}"${t.img ? ` data-image="${esc(imageScryfall(t.img))}"` : ""}>${esc(nomTerrain(t))}</span>`;
+const pipsCouleurs = (cs) => [...cs].map(symbole).join("");
+const caseUB = (ub) => `<label class="ter-coche"><input type="checkbox" data-ub${ub ? " checked" : ""}> Universes Beyond</label>`;
+
+// ---- « terrains » : les familles dans vos couleurs
+const MAX_PRIX_TERRAINS = [[0.5, "0,50 €"], [2, "2 €"], [5, "5 €"], [15, "15 €"], [0, "Tout"]];
+function blocTerrains(el) {
+  let T = null, tout = false;
+  el.innerHTML = `<div class="gab-barre ter-barre"><div class="gab-couleurs">${choixCouleurs()}</div>
+    <div class="ter-max"><span class="bloc-titre">Prix max par terrain</span><div class="segments" role="group" aria-label="Prix max par terrain"></div></div>
+    <span class="ter-ub"></span></div><div class="ter-familles" aria-live="polite"><p class="muet">Chargement…</p></div>`;
+  const barre = $(".gab-barre", el), zone = $(".ter-familles", el);
+  brancherCouleurs(barre);
+  const dessiner = () => {
+    const c = couleursArticle(), p = prefTerrains();
+    for (const b of $$("[data-k]", barre)) { b.classList.toggle("actif", c.includes(b.dataset.k)); b.setAttribute("aria-pressed", c.includes(b.dataset.k)); }
+    $(".segments", barre).innerHTML = MAX_PRIX_TERRAINS.map(([v, lib]) =>
+      `<button type="button" data-max="${v}" class="${v === p.max ? "actif" : ""}" aria-pressed="${v === p.max}">${lib}</button>`).join("");
+    for (const b of $$("[data-max]", barre)) b.onclick = () => majPrefTerrains({ max: +b.dataset.max });
+    $(".ter-ub", barre).innerHTML = caseUB(p.ub);
+    $("[data-ub]", barre).onchange = (ev) => majPrefTerrains({ ub: ev.target.checked });
+    if (!T) return;
+    if (c.length < 2) { zone.innerHTML = `<p class="muet">Choisissez au moins deux couleurs.</p>`; return; }
+    const part = {};
+    for (const k of c) part[k] = 1 / c.length;
+    const x = { ident: c, part, bases: 12, types: [], trouveurs: [], typesPour: () => 10 };
+    const fams = new Map();
+    for (const t of T.liste) {
+      if (!proposable(t) || (t.ub && !p.ub) || t.fam === "autre") continue;
+      const ok = t.cols === "*" || ([...t.cols].every((k) => c.includes(k)) && (t.fam === "thriving" || t.cols.length >= 2));
+      if (!ok) continue;
+      if (!fams.has(t.fam)) fams.set(t.fam, { k: t.fam, v: 0, l: [] });
+      fams.get(t.fam).l.push(t);
+    }
+    // la note d'une famille : celle de son meilleur terrain dans le budget (sinon, de son meilleur tout court)
+    const max = p.max || Infinity, AFFICHEES = 12;
+    for (const f of fams.values()) {
+      const dans = f.l.filter((t) => t.prix != null && t.prix <= max);
+      f.v = Math.max(...(dans.length ? dans : f.l).map((t) => valeurTerrain(t, x).v));
+    }
+    const liste = [...fams.values()].sort((a, b) => b.v - a.v);
+    zone.innerHTML = `<ul class="ter-fams">${liste.slice(0, tout ? liste.length : AFFICHEES).map((f) => {
+      const [nom, comment] = FAMILLES_TERRAINS[f.k];
+      const prix = f.l.map((t) => t.prix).filter((v) => v != null).sort((a, b) => a - b);
+      const dans = f.l.filter((t) => t.prix != null && t.prix <= max).sort((a, b) => a.rk - b.rk);
+      const hors = f.l.filter((t) => !(t.prix != null && t.prix <= max)).sort((a, b) => (a.prix ?? 1e9) - (b.prix ?? 1e9));
+      const ex = [...dans, ...hors].slice(0, 3), typé = f.l.some((t) => t.types);
+      const fourchette = prix.length ? (prix[0] === prix[prix.length - 1] ? euros(prix[0]) : `${euros(prix[0])} à ${euros(prix[prix.length - 1])}`) : "";
+      const note = `<span class="ter-note">${virgule(Math.min(10, f.v / 10))}/10</span>`;
+      if (!dans.length) return `<li class="ter-fam hors"><b>${esc(nom)}</b><span>${esc(comment)}</span><span class="ter-prix">${fourchette}</span></li>`;
+      return `<li class="ter-fam"><div class="ter-fam-t"><b>${esc(nom)}</b><span>${esc(comment)}${typé ? ` · <span class="ter-type">typés</span>` : ""}</span>${note}</div>
+        <div class="ter-cartes">${ex.map((t) => `<div class="ter-carte${t.prix != null && t.prix <= max ? "" : " trop"}">
+          <span class="gab-carte" data-image="${esc(imageScryfall(t.img))}">${t.img ? `<img src="${esc(imageScryfall(t.img))}" alt="${esc(nomTerrain(t))}" width="488" height="680" loading="lazy">` : ""}</span>
+          <span>${esc(nomTerrain(t))}</span><span class="ter-prix">${euros(t.prix)}</span></div>`).join("")}</div></li>`;
+    }).join("")}</ul>${!tout && liste.length > AFFICHEES ? `<div class="ter-actions"><button type="button" class="btn ter-tout">Voir les ${liste.length - AFFICHEES} autres familles</button></div>` : ""}`;
+    const b = $(".ter-tout", zone);
+    if (b) b.onclick = () => { tout = true; dessiner(); };
+  };
+  dessiner();
+  chargerTerrains().then((d) => { T = d; dessiner(); }).catch((e) => { zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`; });
+  document.addEventListener("pref-article", dessiner);
+}
+
+// ---- « deck-terrains » : les terrains de votre deck (deux onglets : sans ses terrains, avec)
+const ONGLETS_TERRAINS = [["sans", "Deck sans terrains"], ["avec", "Deck avec terrains"]];
+function blocDeckTerrains(el) {
+  let res = null, appli = null;
+  const p0 = prefTerrains();
+  el.innerHTML = `<div class="segments ter-onglets" role="tablist" aria-label="Votre deck">${ONGLETS_TERRAINS.map(([k, lib]) =>
+    `<button type="button" role="tab" data-onglet="${k}">${lib}</button>`).join("")}</div>
+    <div class="ter-deck">
+      <div class="ter-deck-l"><label class="bloc-titre" for="ter-liste">Votre deck</label><span class="ter-mes-decks"></span></div>
+      <textarea id="ter-liste" class="champ" rows="5" spellcheck="false" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;…"></textarea>
+      <div class="ter-reglages"><label class="ter-budget"><span>Budget</span><input class="champ" type="number" inputmode="decimal" min="0" step="1" value="${esc(p0.budget)}"><span>€</span></label>
+        <span class="ter-poss"></span><span class="ter-ub"></span>
+        <button type="button" class="btn btn-accent ter-go"></button></div>
+    </div><div class="ter-res" aria-live="polite"></div>`;
+  const champ = $("textarea", el), zone = $(".ter-res", el), bouton = $(".ter-go", el), budget = $(".ter-budget input", el);
+  const majOnglets = () => {
+    const o = prefTerrains().onglet;
+    for (const b of $$("[data-onglet]", el)) { b.classList.toggle("actif", b.dataset.onglet === o); b.setAttribute("aria-selected", b.dataset.onglet === o); }
+    bouton.textContent = o === "avec" ? "Améliorer mes terrains" : "Trouver mes terrains";
+    $(".ter-ub", el).innerHTML = caseUB(prefTerrains().ub);
+    $("[data-ub]", el).onchange = (ev) => { majPrefTerrains({ ub: ev.target.checked }); if (res) calculer(); };
+  };
+  for (const b of $$("[data-onglet]", el)) b.onclick = () => { majPrefTerrains({ onglet: b.dataset.onglet }); majOnglets(); if (res) calculer(); };
+  budget.onchange = () => { majPrefTerrains({ budget: Math.max(0, +budget.value || 0) }); if (res) calculer(); };
+  majOnglets();
+  // connecté : ses decks, et la case « Mes cartes comptent 0 € »
+  mesDecksAppli().then((a) => {
+    appli = a;
+    if (!a) return;
+    if (a.decks.length) {
+      const s = document.createElement("select");
+      s.className = "champ ter-choix-deck";
+      s.innerHTML = `<option value="">Prendre un de mes decks</option>${a.decks.map((x) => `<option value="${esc(x.id)}">${esc(x.titre)}</option>`).join("")}`;
+      s.onchange = async () => { if (!s.value) return; champ.value = await listeDeckAppli(s.value); s.value = ""; if (champ.value) calculer(); };
+      $(".ter-mes-decks", el).append(s);
+    }
+    if (a.possedees.size) {
+      $(".ter-poss", el).innerHTML = `<label class="ter-coche"><input type="checkbox" data-poss${prefTerrains().possedees ? " checked" : ""}> Mes cartes comptent 0 €</label>`;
+      $("[data-poss]", el).onchange = (ev) => { majPrefTerrains({ possedees: ev.target.checked }); if (res) calculer(); };
+    }
+  }).catch(() => {});
+
+  const calculer = async () => {
+    const lus = lireListeArticle(champ.value);
+    if (!lus.length) { zone.innerHTML = `<p class="muet">Collez d'abord votre deck, une carte par ligne.</p>`; return; }
+    bouton.disabled = true;
+    if (!res) zone.innerHTML = `<p class="muet">Calcul…</p>`;
+    try {
+      const [G, T] = await Promise.all([chargerGabarit(), chargerTerrains()]);
+      if (G.date !== T.date) { indexGabarit = null; donneesTerrains = null; throw new Error("Les cartes viennent d'être mises à jour : relancez le calcul."); }
+      const cartes = [], inconnues = [];
+      for (const e of lus) { const x = G.trouver(e.nom); if (x) cartes.push({ ...e, x }); else inconnues.push(e.nom); }
+      const p = prefTerrains(), avec = p.onglet === "avec";
+      const d = lireDeckTerrains(cartes, T);
+      const possedees = p.possedees && appli ? appli.possedees : new Set();
+      res = { d, avec, inconnues, lus, cartes };
+      if (d.ident.length < 2) { zone.innerHTML = besoinsTerrains(d) + `<p class="muet">Un deck d'une seule couleur joue des terrains de base (et des terrains à effet) : rien à proposer ici.</p>`; return; }
+      if (avec && !d.terrains.length && !Object.values(d.bases).some(Boolean)) {
+        zone.innerHTML = `<p class="muet">Ce deck n'a pas de terrains : passez à l'onglet « Deck sans terrains ».</p>`; return;
+      }
+      const r = composerTerrains(d, T, { avec, budget: Math.max(0, +budget.value || 0), ub: p.ub, possedees });
+      zone.innerHTML = besoinsTerrains(d) + (avec ? echangesTerrains(d, r) : listeTerrains(d, r))
+        + (inconnues.length ? `<p class="muet">Non reconnue${inconnues.length > 1 ? "s" : ""} : ${inconnues.map(esc).join(", ")}</p>` : "");
+      const copier = $(".ter-copier", zone);
+      if (copier) copier.onclick = async () => {
+        try { await navigator.clipboard.writeText(copier.dataset.texte || ""); toast("Liste copiée."); } catch (e) { erreur(e); }
+      };
+    } catch (e) {
+      zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`;
+    } finally { bouton.disabled = false; }
+  };
+  bouton.onclick = calculer;
+}
+// « Ce que demande votre deck », en clair
+function besoinsTerrains(d) {
+  const l = [], nomC = (c) => NOMS_COULEURS[c];
+  const princ = [...d.ident].sort((a, b) => d.part[b] - d.part[a])[0];
+  if (d.ident.length >= 2 && d.lourds[princ] >= 3) {
+    l.push(`<b>Surtout du ${nomC(princ)}</b> : ${d.lourds[princ]} cartes à ${symbole(princ).repeat(2)} ou plus${d.max[princ] >= 3 ? `, jusqu'à ${symbole(princ).repeat(d.max[princ])}` : ""}`);
+  }
+  const tot = [...d.ident].filter((c) => d.tot1[c] >= 2).sort((a, b) => d.tot1[b] - d.tot1[a]);
+  if (tot.length) {
+    const n = tot.reduce((s, c) => s + d.tot1[c], 0);
+    l.push(`<b>${tot.map(symbole).join(" et ")} dès le tour 2</b> : ${n} cartes à 1 ou 2 mana`);
+  }
+  const cyc = d.trouveurs.filter((y) => y.cyc), autres = d.trouveurs.filter((y) => !y.cyc && !d.terrains.some((t) => t.nom === y.nom));
+  const typesDe = (l) => couleursMasque(l.reduce((m, y) => m | y.m, 0));
+  const doubles = (cs) => `l'outil privilégie les terrains doubles qui sont aussi des ${typesEnClair(cs, true)}`;
+  if (cyc.length) l.push(`<b>${cyc.length === 1 ? `${esc(cyc[0].fr)} va` : `Vos ${cyc.reduce((s, y) => s + y.n, 0)} recycleurs de terrain vont`} chercher ${typesEnClair(typesDe(cyc))}</b> : ${doubles(typesDe(cyc))}`);
+  if (autres.length) l.push(`<b>${autres.length === 1 ? `${esc(autres[0].fr)} va` : `${autres.length} de vos cartes vont`} chercher ${typesEnClair(typesDe(autres))}</b>, même non basique : ${doubles(typesDe(autres))}`);
+  if (d.chercheBase) l.push(`<b>${d.chercheBase} carte${d.chercheBase > 1 ? "s vont" : " va"} chercher un terrain de base</b> : l'outil en garde assez`);
+  l.push(`<b>${d.places} places</b> pour les terrains (${d.sorts} autres cartes)`);
+  return `<ul class="ter-besoins"><li class="ter-besoins-t">Ce que demande votre deck</li>${l.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+}
+const basesEnClair = (b) => Object.entries(b).filter(([, n]) => n).sort((a, b2) => b2[1] - a[1])
+  .map(([c, n]) => `${n} ${n > 1 ? TYPES_TERRAIN[c][3] : TYPES_TERRAIN[c][1]}`).join(", ");
+const sourcesEnClair = (s) => Object.entries(s).map(([c, n]) => `${symbole(c)} ${n}`).join(" &nbsp;");
+const ligneTerrain = (y) => `<li>${miniTerrain(y.t)}<span class="ter-nom">${nomCarteTerrain(y.t)}${y.t.types
+  ? `<small>${[..."WUBRG"].filter((c, i) => y.t.types >> i & 1).map((c) => `<span class="ter-type">${TYPES_TERRAIN[c][1]}</span>`).join("")}</small>` : ""}${y.raisons.length
+  ? `<span class="ter-pq">${esc(y.raisons.join(" · "))}</span>` : ""}</span><span class="ter-prix">${y.a ? "J'en ai" : euros(y.prix)}</span></li>`;
+// sans ses terrains : la liste à mettre, par famille
+function listeTerrains(d, r) {
+  const parFam = new Map();
+  for (const y of r.lignes.sort((a, b) => b.v - a.v)) (parFam.get(y.t.fam) || parFam.set(y.t.fam, []).get(y.t.fam)).push(y);
+  const fams = [...parFam.entries()].sort((a, b) => b[1][0].v - a[1][0].v);
+  const total = r.lignes.reduce((s, y) => s + (y.prix || 0), 0), aAcheter = r.lignes.filter((y) => y.prix).length;
+  const nbBases = Object.values(r.bases).reduce((s, k) => s + k, 0);
+  const texte = [...r.lignes.map((y) => `1 ${y.t.nom}`), ...Object.entries(r.bases).filter(([, n]) => n).map(([c, n]) => `${n} ${TYPES_TERRAIN[c][0]}`)].join("\n") + "\n";
+  return `<div class="ter-chiffres"><div><b>${euros(total)}</b><span>${aAcheter} terrain${aAcheter > 1 ? "s" : ""} à acheter</span></div>
+    <div><b>${nbBases}</b><span>de base : ${basesEnClair(r.bases)}</span></div>
+    <div class="ter-src"><b>${sourcesEnClair(r.sources)}</b><span>sources par couleur</span></div></div>
+    ${fams.map(([k, l]) => { const [nom, comment] = FAMILLES_TERRAINS[k] || FAMILLES_TERRAINS.autre;
+      return `<div class="ter-groupe"><p class="ter-groupe-t"><b>${esc(nom)}</b><span>${esc(comment)}</span></p><ul class="ter-liste">${l.map(ligneTerrain).join("")}</ul></div>`; }).join("")}
+    <div class="ter-actions"><button type="button" class="btn btn-accent ter-copier" data-texte="${esc(texte)}">Copier la liste</button></div>`;
+}
+// avec ses terrains : les échanges, du plus utile au moins utile
+function echangesTerrains(d, r) {
+  const avant = d.terrains, apres = r.lignes.map((y) => y.t);
+  const restent = new Map();
+  for (const t of apres) restent.set(t.nom, (restent.get(t.nom) || 0) + 1);
+  const sortent = [];
+  for (const t of avant) { if (restent.get(t.nom)) restent.set(t.nom, restent.get(t.nom) - 1); else sortent.push({ t, ...valeurTerrain(t, r.x) }); }
+  const noms = new Set(avant.map((t) => t.nom)), entrent = r.lignes.filter((y) => !noms.has(y.t.nom)).sort((a, b) => b.v - a.v);
+  for (const c of d.ident) for (let k = (d.bases[c] || 0) - (r.bases[c] || 0); k > 0; k--) {
+    sortent.push({ t: { nom: TYPES_TERRAIN[c][0], fr: TYPES_TERRAIN[c][1], cols: c, types: 1 << "WUBRG".indexOf(c), fam: "base", img: "" }, v: 50 + 50 * d.part[c], base: c });
+  }
+  const basesAjoutees = [...d.ident].flatMap((c) => Array(Math.max(0, (r.bases[c] || 0) - (d.bases[c] || 0))).fill(c)), ajout = basesAjoutees.slice();
+  sortent.sort((a, b) => a.v - b.v);
+  const paires = [];
+  for (let i = 0; i < Math.max(sortent.length, entrent.length); i++) paires.push([sortent[i] || null, entrent[i] || null]);
+  if (!paires.length) return `<p class="ter-rien">Vos terrains sont déjà les meilleurs pour ce budget.</p>`;
+  const engages = (l) => l.filter(engageTerrain).length;
+  const srcAvant = sourcesTerrains(avant, d.bases, d.ident), srcApres = r.sources;
+  const total = entrent.reduce((s, y) => s + (y.prix || 0), 0), aAcheter = entrent.filter((y) => y.prix).length;
+  const principal = [...d.ident].sort((a, b) => (srcApres[b] - srcAvant[b]) - (srcApres[a] - srcAvant[a]))[0];
+  const autresSrc = [...d.ident].filter((c) => c !== principal).map((c) => `${symbole(c)} ${srcAvant[c]} → ${srcApres[c]}`).join(", ");
+  // la nouvelle liste : la collée, sans les terrains qui sortent, avec ceux qui entrent
+  const moins = new Map();
+  for (const s of sortent) moins.set(s.t.nom, (moins.get(s.t.nom) || 0) + 1);
+  const lignes = [];
+  for (const e of d.cartes) {
+    const k = Math.min(e.n, moins.get(e.x.nom) || 0);
+    if (k) moins.set(e.x.nom, moins.get(e.x.nom) - k);
+    if (e.n - k > 0) lignes.push(`${e.n - k} ${e.x.nom}${e.cmd ? " *CMDR*" : ""}`);
+  }
+  for (const y of entrent) lignes.push(`1 ${y.t.nom}`);
+  for (const c of basesAjoutees) lignes.push(`1 ${TYPES_TERRAIN[c][0]}`);
+  return `<div class="ter-avant"><div><b>${engages(avant)} → ${engages(apres)}</b><span>terrains qui arrivent engagés</span></div>
+    <div><b>${symbole(principal)} ${srcAvant[principal]} → ${srcApres[principal]}</b><span>sources de ${NOMS_COULEURS[principal]}${autresSrc ? ` (${autresSrc})` : ""}</span></div>
+    <div><b>${euros(total)}</b><span>${aAcheter} terrain${aAcheter > 1 ? "s" : ""} à acheter</span></div></div>
+    <ul class="ter-echanges">${paires.map(([s, e]) => `<li><span class="ter-de">${s ? `${s.base ? `<span class="ter-mini ter-base">${symbole(s.base)}</span>` : miniTerrain(s.t)}<span class="ter-nom ter-sort">${s.base ? esc(s.t.fr) : nomCarteTerrain(s.t)}</span>` : `<span class="ter-mini ter-base"></span><span class="ter-nom ter-sort muet">—</span>`}</span>
+      <span class="ter-fl" aria-hidden="true">→</span>
+      <span class="ter-vers">${e ? `${miniTerrain(e.t)}<span class="ter-nom">${nomCarteTerrain(e.t)}<span class="ter-pourquoi">${esc([familleTerrain(e.t)[1], ...e.raisons].filter(Boolean).join(". "))}</span></span><span class="ter-prix">${e.a ? "J'en ai" : euros(e.prix)}</span>`
+        : `<span class="ter-mini ter-base">${symbole(ajout[0] || d.ident[0])}</span><span class="ter-nom">${esc(TYPES_TERRAIN[ajout.shift() || d.ident[0]][1])}</span><span class="ter-prix"></span>`}</span></li>`).join("")}</ul>
+    <div class="ter-actions"><button type="button" class="btn btn-accent ter-copier" data-texte="${esc(lignes.join("\n") + "\n")}">Copier la nouvelle liste</button></div>`;
+}
+
+const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];

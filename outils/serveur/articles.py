@@ -122,7 +122,7 @@ def media(cfg, octets):
 BLOCS = {"p", "h2", "h3", "ul", "ol", "li", "blockquote", "figure", "figcaption", "table", "thead", "tbody", "tr", "th",
          "td", "hr", "div"}
 # les blocs interactifs (<div class="bloc" data-bloc="…">, vides) que app.js › blocsArticle dessine dans la page
-BLOCS_INTERACTIFS = {"couleurs", "gabarit", "analyse"}
+BLOCS_INTERACTIFS = {"couleurs", "gabarit", "analyse", "terrains", "deck-terrains"}
 EN_LIGNE = {"strong", "em", "a", "span", "br", "img", "s"}
 RENOMMER = {"b": "strong", "i": "em", "h1": "h2", "h4": "h3", "h5": "h3", "h6": "h3", "strike": "s", "del": "s"}
 VIDES = {"br", "img", "hr"}

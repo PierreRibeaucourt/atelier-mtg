@@ -1,0 +1,182 @@
+"""Les terrains d'un deck Commander, pour l'article « Quels terrains jouer » (app.js › blocs « terrains » et
+« deck-terrains ») : chaque terrain qui donne plusieurs couleurs rangé dans sa famille (shocklands, checklands…),
+d'après son texte Oracle, et ce qu'il faut savoir des autres cartes pour lire un deck collé (leur coût, les cartes qui
+vont chercher un terrain).
+
+Publié avec la base de cartes du site (base_telephone.py › ecrire : terrains-<empreinte>.json.gz, environ 60 Ko) :
+    {v, date,
+     t: [[nom, nom français ou "", famille, couleurs, types, prix en centimes (-1 : inconnu), image, drapeaux, rang]],
+     k: [coût de chaque carte du gabarit (même ordre que son c), "" pour un terrain : "3BB" = valeur de mana 3, {B}{B}],
+     s: {indice dans le gabarit: [recyclage de type, recherche de type, recherche de base]}}
+couleurs : "WU"… ce que le terrain donne (une fetchland : les types qu'elle va chercher ; Thriving : sa couleur, l'autre
+est au choix), "*" : n'importe laquelle ;
+types et recherches : masques des types de base (Plains 1, Island 2, Swamp 4, Mountain 8, Forest 16) ;
+drapeaux : 1 = seulement dans des éditions Universes Beyond ; rang : popularité EDHREC (0 : inconnue).
+Les familles sont nommées et notées dans app.js (TERRAINS_FAMILLES) : ici, seulement le classement.
+"""
+import re
+
+TYPES_BASE = ("Plains", "Island", "Swamp", "Mountain", "Forest")
+MASQUE = {t: 1 << i for i, t in enumerate(TYPES_BASE)}
+COULEUR_TYPE = dict(zip(TYPES_BASE, "WUBRG"))
+UB = 1
+_T = r"(?:Plains|Island|Swamp|Mountain|Forest)"
+
+
+def types_base(x):
+    """Les types de base de la face avant : ["Plains", "Island"] pour Hallowed Fountain."""
+    t = (x.get("t") or "").split(" // ")[0]
+    return [b for b in TYPES_BASE if "—" in t and b in t.split("—", 1)[1].split()]
+
+
+def masque(types):
+    return sum(MASQUE[t] for t in set(types))
+
+
+def couleurs_produites(o):
+    """{"W", "U", …, "*"} : les couleurs que donnent ses capacités de mana (« Add … »)."""
+    cols = set()
+    for a in re.findall(r"Add [^.\n]*", o):
+        cols |= set(re.findall(r"\{([WUBRG])\}", a))
+        if re.search(r"any (one )?colou?r|any combination of colou?rs|in your commander's colou?r identity", a):
+            cols.add("*")
+    return cols
+
+
+# (famille, test sur le texte Oracle o, où le nom de la carte est « ~ », et n, son nombre de types de base), dans l'ordre :
+# la première qui convient. Pathways et cartes sort // terrain se reconnaissent à leur disposition (_famille).
+REGLES = [
+    ("dual", lambda x, o, n: n == 2 and re.fullmatch(r"\(\{T\}: Add \{.\} or \{.\}\.\)", o.strip())),
+    ("shock", lambda x, o, n: "you may pay 2 life. If you don't, it enters tapped" in o),
+    ("fetch", lambda x, o, n: re.search(rf"Pay 1 life, Sacrifice this land: Search your library for an? {_T} or (?:an? )?{_T} card", o)),
+    ("mirage-fetch", lambda x, o, n: re.search(rf"\{{T\}}, Sacrifice this land: Search your library for an? {_T} or (?:an? )?{_T} card", o)),
+    ("check", lambda x, o, n: re.search(rf"enters tapped unless you control an? {_T} or (?:an? )?{_T}", o)),
+    ("snarl", lambda x, o, n: re.search(rf"you may reveal an? {_T} or (?:an? )?{_T} card from your hand", o)),
+    ("tango", lambda x, o, n: "unless you control two or more basic lands" in o),
+    ("fast", lambda x, o, n: "two or fewer other lands" in o),
+    ("slow", lambda x, o, n: "two or more other lands" in o),
+    ("bond", lambda x, o, n: "two or more opponents" in o),
+    ("turbulent", lambda x, o, n: "your opponents control eight or more lands" in o),
+    ("horreur", lambda x, o, n: "a player has 13 or less life" in o),
+    ("annexe", lambda x, o, n: "unless you control a planeswalker" in o),
+    ("tainted", lambda x, o, n: "{T}: Add {C}." in o and re.search(rf"Activate only if you control an? {_T}", o)),
+    ("verge", lambda x, o, n: re.search(rf"Activate only if you control an? {_T}", o)),
+    ("rassemblement", lambda x, o, n: "entered this turn or if you control a basic land" in o),
+    ("pain", lambda x, o, n: re.search(r"\{T\}: Add \{C\}\.\n\{T\}: Add \{.\} or \{.\}\. (?:~|This land) deals 1 damage to you\.$", o)
+     and "enters tapped" not in o),
+    ("horizon", lambda x, o, n: re.search(r"\{T\}, Pay 1 life: Add \{.\} or \{.\}\.\n\{1\}, \{T\}, Sacrifice this land: Draw a card", o)),
+    ("filtre", lambda x, o, n: re.search(r"\{./.\}, \{T\}: Add", o)),
+    ("filtre-odyssey", lambda x, o, n: re.fullmatch(r"\{1\}, \{T\}: Add \{(.)\}\{(?!\1).\}\.", o.strip())),
+    ("triome", lambda x, o, n: n == 3 and "Cycling {3}" in o),
+    ("surveil", lambda x, o, n: "When this land enters, surveil 1" in o),
+    ("cycling", lambda x, o, n: n == 2 and "Cycling {2}" in o),
+    ("neige", lambda x, o, n: (x.get("t") or "").startswith("Snow Land") and n == 2),
+    ("temple", lambda x, o, n: "When this land enters, scry 1" in o),
+    ("thriving", lambda x, o, n: "choose a color other than" in o),
+    ("bounce", lambda x, o, n: "return a land you control to its owner's hand" in o),
+    ("tri", lambda x, o, n: n == 0 and re.search(r"enters tapped\.\n\{T\}: Add \{.\}, \{.\}, or \{.\}\.$", o)),
+    ("gain", lambda x, o, n: "When this land enters, you gain 1 life" in o),
+    ("pont", lambda x, o, n: (x.get("t") or "").startswith("Artifact Land") and "Indestructible" in o),
+    ("manland", lambda x, o, n: re.search(r"becomes an? .*creature", o)),
+    ("desert", lambda x, o, n: "Desert" in (x.get("t") or "") and "deals 1 damage to target opponent" in o),
+    ("tap-type", lambda x, o, n: n == 2 and re.fullmatch(r"\(\{T\}: Add \{.\} or \{.\}\.\)\nThis land enters tapped\.", o.strip())),
+    ("tap-bonus", lambda x, o, n: "enters tapped" in o and re.search(r"\{T\}: Add \{.\} or \{.\}\.\n.*\{T\}", o)),
+    ("tap", lambda x, o, n: re.fullmatch(r"This land enters tapped\.\n\{T\}: Add \{.\} or \{.\}\.", o.strip())),
+]
+CHERCHE = re.compile(r"Search your library for ([^.]*?)(?:, (?:reveal|put|then)|\.)")      # ce qu'il va chercher
+
+
+def _famille(x):
+    """(famille, couleurs) d'un terrain jouable dans une base de mana, sinon None : il doit donner au moins deux
+    couleurs, ou n'importe laquelle, avoir deux types de base, ou aller chercher un terrain."""
+    t = x.get("t") or ""
+    o = x.get("o") or ""
+    if x.get("lay") == "modal_dfc":
+        faces = t.split(" // ")
+        if len(faces) == 2 and all("Land" in f for f in faces):
+            return "pathway", "".join(sorted(couleurs_produites(o) - {"*"}, key="WUBRG".index))
+        return None                                    # sort // terrain : compté comme un sort
+    if "Land" not in t.split(" // ")[0] or "Basic" in t:
+        return None
+    o = o.split("\n//\n")[0].replace(x["n"], "~")
+    n = len(types_base(x))
+    cols = couleurs_produites(o)
+    m = CHERCHE.search(re.sub(r"\([^)]*\)", "", o))
+    vises = re.findall(_T, m.group(1)) if m else []
+    if m and ("Sacrifice this land" in o or "basic" in m.group(1)) and ("land" in m.group(1) or vises):
+        if "basic land card" in m.group(1) or not vises:
+            return "cherche-base", "*"                 # Evolving Wilds, Fabled Passage : la couleur voulue
+        k = "basic" not in m.group(1) and next((k for k, f in REGLES[:4] if f(x, o, n)), None)
+        return (k or "cherche-base"), "".join(c for c in "WUBRG" if c in {COULEUR_TYPE[v] for v in vises})
+    if "landcycling" in o.lower() and not (cols - {"*"}):
+        return "cherche-base", "*"                     # Ash Barrens : un terrain de base de la couleur voulue
+    if "choose a color other than" in o:              # Thriving : sa couleur, plus une au choix
+        return "thriving", "".join(c for c in "WUBRG" if c in cols)
+    if "*" in cols and len(cols - {"*"}) < 2:
+        return "toutes", "*"
+    if len(cols - {"*"}) < 2 and n < 2:
+        return None
+    k = next((k for k, f in REGLES if f(x, o, n)), None) or "autre"
+    cols |= {COULEUR_TYPE[b] for b in types_base(x)}
+    return k, "".join(c for c in "WUBRG" if c in cols)
+
+
+def _ub_seulement(x):
+    pr = x.get("pr") or []
+    return bool(pr) and all(len(p) > 7 and p[7] for p in pr)
+
+
+def cout(x):
+    """« 3BB » : la valeur de mana de la face avant, puis ses symboles de couleur simples (les hybrides et les
+    phyrexians ne comptent pas : ils se paient autrement) ; "" pour un terrain."""
+    if "Land" in (x.get("t") or "").split(" // ")[0]:
+        return ""
+    c = (x.get("c") or "").split(" // ")[0]
+    mv = x.get("mv") or 0
+    if x.get("lay") in ("modal_dfc", "transform", "flip", "adventure", "split") and c:
+        mv = sum(int(s) if s.isdigit() else 0 if s in ("X", "Y") else 1 for s in re.findall(r"\{([^}]+)\}", c))
+    return f"{int(mv)}" + "".join(re.findall(r"\{([WUBRG])\}", c))
+
+
+def recherches(x):
+    """[recyclage de type, recherche de type, recherche de base] d'une carte, ou None : Troll of Khazad-dûm va chercher
+    un Marais (recyclage, masque 4), Farseek une Plaine, une Île, un Marais ou une Montagne, même non basique (recherche
+    de type, 15), Cultivate deux terrains de base (1)."""
+    o = x.get("o") or ""
+    cyc = masque(re.findall(r"(" + _T + r")cycling", o))
+    typ, base = 0, 0
+    for m in re.finditer(r"Search your library for [^.]*?card", re.sub(r"\([^)]*\)", "", o)):     # sans les rappels de règle
+        s = m.group(0)
+        if re.search(r"basic land|basic " + _T, s):
+            base = 1
+        elif "land card with a basic land type" in s:
+            typ |= 31
+        else:
+            typ |= masque(re.findall(_T, s))
+    if "Basic landcycling" in o:
+        base = 1
+    return [cyc, typ, base] if cyc or typ or base else None
+
+
+def donnees(b, roles, illustration):
+    """Le contenu du fichier (voir plus haut) : roles, ceux du gabarit (base_telephone._roles), pour garder son ordre ;
+    illustration : base_telephone._illustration."""
+    t = []
+    for x, d in roles:
+        if x.get("cl") != "legal":
+            continue
+        f = _famille(x)
+        if not f:
+            continue
+        fr = x.get("fr") or ""
+        eur = x.get("eur")
+        t.append([x["n"], "" if fr == x["n"] else fr, f[0], f[1], masque(types_base(x)),
+                  -1 if eur is None else round(eur * 100), illustration(x), UB if _ub_seulement(x) else 0, x.get("rk") or 0])
+    t.sort(key=lambda r: (r[2], r[8] or 10 ** 7, r[0]))
+    k, s = [], {}
+    for i, (x, d) in enumerate(roles):
+        k.append(cout(x))
+        r = recherches(x)
+        if r:
+            s[str(i)] = r
+    return dict(v=1, date=b["date"], t=t, k=k, s=s)

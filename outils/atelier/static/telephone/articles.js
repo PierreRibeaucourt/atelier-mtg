@@ -25,7 +25,8 @@
     oeil: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   };
   // les blocs interactifs qu'un article peut contenir (serveur/articles.py › BLOCS_INTERACTIFS, app.js › BLOCS_ARTICLE)
-  const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"]];
+  const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"],
+    ["terrains", "Familles de terrains"], ["deck-terrains", "Terrains d'un deck"]];
   const icone = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ICONES[n] || ""}</svg>`;
   const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
   // comme serveur/articles.py › adresse_de

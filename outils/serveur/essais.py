@@ -704,6 +704,10 @@ class EssaisArticles(unittest.TestCase):
         self.assertIn('<div class="bloc" data-bloc="analyse"></div>', page)
         self.assertIn('<div class="bloc" data-bloc="gabarit"></div>', page)
         self.assertNotIn("pirate", page)
+        # les deux outils des terrains
+        a = self.poster(titre="Terrains", etat="publie", contenu='<div class="bloc" data-bloc="terrains">Familles</div>'
+                        '<div class="bloc" data-bloc="deck-terrains"></div>').json["article"]
+        self.assertEqual(a["contenu"], '<div class="bloc" data-bloc="terrains"></div>\n<div class="bloc" data-bloc="deck-terrains"></div>\n')
 
     def test_apercu(self):
         racine = "https://atelier-mtg.com/fr/"
