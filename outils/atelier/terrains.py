@@ -8,10 +8,17 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : terrains-
      t: [[nom, nom français ou "", famille, couleurs, types, prix en centimes (-1 : inconnu), image, drapeaux, rang]],
      k: [coût de chaque carte du gabarit (même ordre que son c), "" pour un terrain : "3BB" = valeur de mana 3, {B}{B}],
      s: {indice dans le gabarit: [recyclage de type, recherche de type, recherche de base]},
-     e: [indices dans le gabarit des cartes qui font sacrifier une créature aux adversaires (Grave Pact, Fleshbag Marauder…)]}
+     e: [indices dans le gabarit des cartes qui font sacrifier une créature aux adversaires (Grave Pact, Fleshbag Marauder…)],
+     m: {indice dans le gabarit: [couleurs, poids × 100, valeur de mana minimale]} : les sources de mana, à la manière
+        de Frank Karsten (source_mana) : ce qu'elles valent comme source de ces couleurs pour un sort d'au moins cette
+        valeur de mana ; un terrain : les couleurs qu'il donne, [couleurs, 100, 0] (app.js s'en sert pour les terrains
+        à effet qu'il garde),
+     p: [indices dans le gabarit des sorts de pioche ou de ramp à 2 manas ou moins, d'après ses définitions (pas_cher) :
+        pour sa formule du nombre de terrains]}
 couleurs : "WU"… ce que le terrain donne (une fetchland : les types qu'elle va chercher ; Thriving : sa couleur, l'autre
 est au choix), "*" : n'importe laquelle ;
-types et recherches : masques des types de base (Plains 1, Island 2, Swamp 4, Mountain 8, Forest 16) ;
+types, recherches et couleurs des sources : masques des types de base (Plains 1, Island 2, Swamp 4, Mountain 8, Forest 16 ;
+31 pour une source qui va chercher un terrain de base : app.js le limite aux couleurs du deck) ;
 drapeaux : 1 = seulement dans des éditions Universes Beyond ; rang : popularité EDHREC (0 : inconnue).
 Les familles sont nommées et notées dans app.js (TERRAINS_FAMILLES) : ici, seulement le classement.
 """
@@ -169,6 +176,73 @@ def sacrifice(x):
     return "Land" not in (x.get("t") or "") and bool(SACRIFICE.search(re.sub(r"\([^)]*\)", "", x.get("o") or "")))
 
 
+# les sources de mana à la manière de Karsten (2022) ; app.js › sourcesKarsten et demander.py › _sources_karsten font
+# le même calcul pour les Statistiques d'un deck : garder les trois pareils
+MDFC_MYTHIQUES = {"Agadeem's Awakening", "Emeria's Call", "Sea Gate Restoration", "Shatterskull Smashing", "Turntimber Symbiosis"}
+
+
+def _sans_rappels(s):
+    return re.sub(r"\([^)]*\)", "", s or "")
+
+
+def _face(o):
+    return (o or "").split("\n//\n")[0]
+
+
+def _valeur(x):
+    return int(re.match(r"\d+", cout(x)).group(0))
+
+
+def _cherchees(s):
+    """Les couleurs (masque) des terrains qu'un texte va chercher : les types nommés, sinon 31 pour un terrain de base."""
+    m = re.search(r"search your library for ([^.]*)", s, re.I)
+    if not m:
+        return 0
+    nommes = masque(t for t in TYPES_BASE if re.search(rf"\b{t}\b", m.group(1)))
+    return nommes or (31 if re.search(r"\bbasic land|land card with a basic land type", m.group(1), re.I) else 0)
+
+
+def source_mana(x):
+    """[couleurs, poids × 100, valeur de mana minimale des sorts pour lesquels elle compte] d'une carte, ou None : un
+    terrain 100 (les couleurs qu'il donne), une carte sort // terrain 80 (100 pour les mythiques, qui arrivent
+    dégagées), un caillou ou un enchantement qui donne du mana 75 et une créature 50 (Fellwar Stone aussi) pour les sorts
+    plus chers qu'eux, un sort qui va chercher un terrain 75 jusqu'à 2 manas, 50 au-delà, et seulement 2 manas plus tard."""
+    t = x.get("t") or ""
+    face, dos = (t.split(" // ") + [""])[:2]
+    pm = sum(MASQUE[TYPES_BASE["WUBRG".index(c)]] for c in set(x.get("pm") or []) if c in "WUBRG")
+    if "Land" in face:
+        return [pm, 100, 0] if pm else None
+    if re.search(r"\bLand\b", dos):
+        return [pm, 100 if x["n"].split(" // ")[0] in MDFC_MYTHIQUES else 80, 0] if pm else None
+    s, mv = _sans_rappels(_face(x.get("o"))), _valeur(x)
+    if pm and not re.search(r"\b(Instant|Sorcery)\b", t) and (
+            re.search(r"\{T\}(?:(?!sacrifice)[^:])*: add", s, re.I)
+            or "Enchantment" in t and re.search(r"\badds? (an additional|one mana|\{)", s, re.I)):
+        return [pm, 50 if re.search(r"\bCreature\b", t) or x["n"] == "Fellwar Stone" else 75, mv + 1]
+    if re.search(r"onto the battlefield", s, re.I):
+        c = _cherchees(s)
+        if c:
+            return [c, 75, mv + 1] if mv <= 2 else [c, 50, mv + 2]
+    return None
+
+
+def pas_cher(x):
+    """Un sort de pioche ou de ramp à 2 manas ou moins, selon les définitions de Karsten (texte Oracle) ; app.js › pasCher
+    et demander.py › _pas_cher."""
+    if "Land" in (x.get("t") or "").split(" // ")[0] or (x.get("mv") or 0) > 2:
+        return False
+    o = _sans_rappels(_face(x.get("o"))).lower()
+    crea = bool(re.search(r"\bCreature\b", x.get("t") or ""))
+    pioche = ((re.search(r"draw a card|draw two cards|draw three cards|draws cards|draws two cards|draws three cards", o)
+               and not re.search(r"\{4\}|blood token|investigate", o) and (not crea or ("when" in o and "enters" in o)))
+              or (not crea and all(m in o for m in ("look", "library", "put", "your hand")) and not re.search(r"pay |pays", o))
+              or re.search(r"cycling (\{1\}|\{[wubrgc]\})(?!\{)", o))
+    return bool(pioche or ("add " in o and not re.search(r"add its ability|add a lore counter", o) and not (crea and "dies" in o))
+                or ("search" in o and "your library" in o and re.search(r"land|basic", o) and "sacrifice" not in o)
+                or ("enchanted land is tapped" in o and "adds an additional" in o)
+                or ("put a creature card with" in o and "from your hand onto the battlefield" in o))
+
+
 def donnees(b, roles, illustration):
     """Le contenu du fichier (voir plus haut) : roles, ceux du gabarit (base_telephone._roles), pour garder son ordre ;
     illustration : base_telephone._illustration."""
@@ -184,7 +258,7 @@ def donnees(b, roles, illustration):
         t.append([x["n"], "" if fr == x["n"] else fr, f[0], f[1], masque(types_base(x)),
                   -1 if eur is None else round(eur * 100), illustration(x), UB if _ub_seulement(x) else 0, x.get("rk") or 0])
     t.sort(key=lambda r: (r[2], r[8] or 10 ** 7, r[0]))
-    k, s, e = [], {}, []
+    k, s, e, m, p = [], {}, [], {}, []
     for i, (x, d) in enumerate(roles):
         k.append(cout(x))
         r = recherches(x)
@@ -192,4 +266,9 @@ def donnees(b, roles, illustration):
             s[str(i)] = r
         if sacrifice(x):
             e.append(i)
-    return dict(v=1, date=b["date"], t=t, k=k, s=s, e=e)
+        src = source_mana(x)
+        if src:
+            m[str(i)] = src
+        if pas_cher(x):
+            p.append(i)
+    return dict(v=1, date=b["date"], t=t, k=k, s=s, e=e, m=m, p=p)

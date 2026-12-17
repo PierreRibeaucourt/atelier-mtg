@@ -1972,8 +1972,9 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .ter-chiffres, .ter-avant { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0 0 1rem; }
 .ter-chiffres > div, .ter-avant > div { padding: .55rem .7rem; border-radius: 8px; background: var(--surface-2); line-height: 1.25; }
 .ter-chiffres b, .ter-avant b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.ter-chiffres span, .ter-avant span { font-size: .8rem; color: var(--texte-2); }
-.ter-chiffres .ter-src b { white-space: nowrap; font-size: 1rem; }
+.ter-chiffres > div > span, .ter-avant > div > span { font-size: .8rem; color: var(--texte-2); }
+.ter-chiffres .ter-src b { font-size: 1rem; }
+.ter-src-c { white-space: nowrap; margin-right: .3rem; }
 .art-corps :is(.ter-chiffres, .ter-avant) .sym { width: .95rem; height: .95rem; vertical-align: -2px; border: 0; }
 .art-corps .ter-avant span .sym { width: .8rem; height: .8rem; }
 @media (max-width: 559px) {
