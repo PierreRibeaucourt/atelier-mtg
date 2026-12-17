@@ -522,6 +522,11 @@ select.champ.champ-petit, .moteur select.champ.champ-petit { padding-right: 1.8r
 .gros-chiffre { font-size: 2rem; font-weight: 700; line-height: 1.1; }
 .barre-prog { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin: .5rem 0; }
 .barre-prog > div { height: 100%; background: var(--accent); transition: width .3s; }
+.barre-prog.indefinie > div { width: 30%; border-radius: 99px; animation: barre-va-vient 1.4s ease-in-out infinite; }    /* taille pas encore connue */
+.barre-prog.fine { height: 4px; margin: .5rem 0 .1rem; }
+.base-attente > :last-child { margin-bottom: 0; }
+@keyframes barre-va-vient { from { transform: translateX(-100%); } to { transform: translateX(335%); } }
+@media (prefers-reduced-motion: reduce) { .barre-prog.indefinie > div { animation: none; width: 100%; opacity: .4; } }
 .signif-plus { color: var(--bon); font-weight: 600; }
 .signif-moins { color: var(--alerte); font-weight: 600; }
 details summary { cursor: pointer; color: var(--texte-2); margin-top: .5rem; }

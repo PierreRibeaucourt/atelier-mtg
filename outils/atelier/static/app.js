@@ -143,7 +143,7 @@ const BASE_WEB = PARTAGE && PARTAGE.base ? (() => {
   const garde = async () => { try { return await caches.open("atelier-base"); } catch (_) { return null; } };
   async function telecharger(idx, cache) {
     const c = etat.construction;
-    Object.assign(c, { etape: "Téléchargement de la base de cartes", fait: 0, total: idx.taille });
+    Object.assign(c, { etape: "Téléchargement", fait: 0, total: idx.taille });
     const r = await fetch(PARTAGE.base + idx.fichier);
     if (!r.ok) throw new Error(`La base de cartes ne répond pas (${r.status}).`);
     const lecteur = r.body.getReader(), morceaux = [];
@@ -164,13 +164,13 @@ const BASE_WEB = PARTAGE && PARTAGE.base ? (() => {
   function charger() {
     return enCours || (enCours = (async () => {
       const c = etat.construction;
-      Object.assign(c, { actif: true, etape: "Recherche de la base de cartes", fait: 0, total: 0, erreur: "" });
+      Object.assign(c, { actif: true, etape: "Connexion", fait: 0, total: 0, erreur: "" });
       const cache = await garde(), gardee = cache ? (await cache.keys())[0] : null;
       let idx = null, donnees = null;
       try { idx = await (await fetch(PARTAGE.base + "index.json", { cache: "no-store" })).json(); } catch (e) { if (!gardee) throw e; }
       if (gardee && (!idx || gardee.url.endsWith("/" + idx.fichier))) donnees = await (await cache.match(gardee)).arrayBuffer();
       else donnees = await telecharger(idx, cache);
-      Object.assign(c, { etape: "Lecture de la base de cartes", total: 0 });
+      Object.assign(c, { etape: "Préparation", total: 0 });
       const r = await message("charger", [donnees], [donnees]);
       Object.assign(etat, { prete: true, date: r.date, nb: r.nb });
     })().catch((e) => {
@@ -1160,15 +1160,16 @@ function deckOuvert() {
       </a>`;
     const nc = cartes.length;
     liste.innerHTML = (q.length >= 2 ? `<div class="aller-section">Cartes</div>` + (nc ? items.slice(0, nc).map(ligneCarte).join("")
-        : enConstruction && BASE_WEB ? `<div class="aller-vide petit ${cb.erreur ? "erreur" : "pulse"}">${esc(cb.erreur
-            || `La base de cartes arrive${cb.total ? ` (${Math.round((100 * cb.fait) / cb.total)} %)` : ""}…`)}</div>`
+        : enConstruction && BASE_WEB ? (cb.erreur ? `<div class="aller-vide petit erreur">${esc(cb.erreur)}</div>`
+          : `<div class="aller-vide petit muet">La base de cartes arrive${cb.total ? ` · ${Math.round((100 * cb.fait) / cb.total)} %` : "…"}
+              ${barreProg(cb.total ? Math.round((100 * cb.fait) / cb.total) : null, "fine")}</div>`)
         : enConstruction ? `<div class="aller-vide petit">La base de cartes ${TELEPHONE ? "arrive" : "se construit"} : la recherche marchera quand elle sera prête.
             <a href="${esc(tous(brut))}">Voir l'avancement →</a></div>`
         : `<div class="aller-vide muet petit">Aucune carte.</div>`) : "")
       + (decksTrouves.length ? (q.length >= 2 ? `<div class="aller-section">Decks</div>` : "") + items.slice(nc).map((it, j) => ligneDeck(it, nc + j)).join("") : "")
       + (q.length >= 2 && !enConstruction ? `<div class="aller-pied petit"><a href="${esc(tous(brut))}">Toutes les cartes « ${esc(brut)} » →</a></div>` : "");
     liste.hidden = !liste.innerHTML;
-    if (enConstruction && BASE_WEB && !cb.erreur) setTimeout(() => { if (k === numero && document.activeElement === champ) rendre(); }, 700);
+    if (enConstruction && BASE_WEB && !cb.erreur) setTimeout(() => { if (k === numero && document.activeElement === champ) rendre(); }, 300);
     // plus large que le champ : sur un écran étroit, elle se décale vers la gauche pour ne pas dépasser à droite
     // (largeur de la page, pas innerWidth : sur téléphone, innerWidth grandit avec ce qui dépasse)
     liste.style.left = "";
@@ -6311,6 +6312,7 @@ async function lancerRecherche() {
 }
 
 
+// sur le site la base arrive dans la page (on la suit de près) ; sur le PC, c'est le serveur qui la construit
 async function attendreBase(z) {
   const k = rch.numero;
   for (;;) {
@@ -6319,16 +6321,23 @@ async function attendreBase(z) {
     if (k !== rch.numero || !$("#rch-resultats")) return;
     if (b && b.prete) return lancerRecherche();
     const e = (b && b.construction) || {};
-    const pc = e.total ? Math.round((100 * e.fait) / e.total) : 0;
-    z.innerHTML = `<div class="panneau">
-      <h3>La base de cartes ${TELEPHONE || PARTAGE ? "arrive" : "se construit"}</h3>
-      <p>${esc(e.etape || (e.erreur ? "Arrêtée" : "En attente…"))}${e.total ? ` · ${pc} %` : ""}</p>
-      ${e.total ? `<div class="barre-prog"><div style="width:${pc}%"></div></div>` : ""}
-      ${e.erreur ? `<p class="erreur petit">${esc(e.erreur)}</p><button class="btn" id="rch-relancer">Relancer</button>` : ""}
-    </div>`;
-    const bt = $("#rch-relancer", z);
-    if (bt) bt.onclick = () => api("/api/recherche/base", { method: "POST", body: {} }).catch(erreur);
-    await attendre(3000);
+    const pc = e.total ? Math.round((100 * e.fait) / e.total) : null;
+    const texte = `${e.etape || (e.erreur ? "Arrêtée" : "En attente…")}${pc != null ? ` · ${pc} %` : ""}`;
+    const cle = e.erreur ? "!" + e.erreur : `${pc != null}|${e.etape || ""}`, p = $(".base-attente", z);
+    if (p && p.dataset.cle === cle) {                    // même étape : seuls la barre et son pourcentage bougent
+      if (pc != null) $(".barre-prog > div", p).style.width = pc + "%";
+      $(".base-etape", p).textContent = texte;
+    } else {
+      z.innerHTML = `<div class="panneau base-attente" data-cle="${esc(cle)}">
+        <h3>La base de cartes ${TELEPHONE || PARTAGE ? "arrive" : "se construit"}</h3>
+        ${e.erreur ? "" : barreProg(pc)}
+        <p class="petit muet base-etape">${esc(texte)}</p>
+        ${e.erreur ? `<p class="erreur petit">${esc(e.erreur)}</p><button class="btn" id="rch-relancer">Relancer</button>` : ""}
+      </div>`;
+      const bt = $("#rch-relancer", z);
+      if (bt) bt.onclick = () => api("/api/recherche/base", { method: "POST", body: {} }).catch(erreur);
+    }
+    await attendre(BASE_WEB || TELEPHONE ? 250 : 1000);
   }
 }
 
@@ -6776,6 +6785,12 @@ $("#btn-rafraichir").addEventListener("click", async () => {
 const chat = { ouvert: false, charge: false, cle: "", contexte: null, suivi: false, reponse: null, signature: "",
   detailOuvert: true, actif: false, session: false, colle: true, nbMessages: -1 };
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+// barre d'avancement remplie à pc %, ou un trait qui va et vient tant que la taille n'est pas connue (pc null) ;
+// son animation est calée sur l'horloge : redessinée, elle reprend où elle en était
+function barreProg(pc, classe = "") {
+  return pc != null ? `<div class="barre-prog ${classe}"><div style="width:${pc}%"></div></div>`
+    : `<div class="barre-prog indefinie ${classe}"><div style="animation-delay:-${Math.round(performance.now() % 1400)}ms"></div></div>`;
+}
 const kTokens = (n) => (n >= 1000 ? Math.round(n / 1000) + " k" : String(n || 0));
 
 function texteRiche(t) {

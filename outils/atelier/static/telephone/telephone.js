@@ -476,7 +476,7 @@
   const mobile = () => { const c = navigator.connection; return !!c && (c.saveData || c.type === "cellular"); };
   async function telechargerBase(idx = null) {
     const c = etatBase.construction;
-    Object.assign(c, { actif: true, etape: "Téléchargement de la base de cartes", fait: 0, total: 0, unite: "octets", erreur: "" });
+    Object.assign(c, { actif: true, etape: "Téléchargement", fait: 0, total: 0, unite: "octets", erreur: "" });
     try {
       idx = idx || await (await fetch(new URL("index.json", BASE_CARTES), { cache: "no-store" })).json();
       c.total = idx.taille;
@@ -501,7 +501,7 @@
   function laBase(g = null) {
     return baseEnCours || (baseEnCours = (async () => {
       g = g || await BD.lire("@base").catch(() => null) || await telechargerBase();
-      etatBase.construction.etape = "Lecture de la base de cartes";
+      Object.assign(etatBase.construction, { etape: "Préparation", total: 0 });
       const r = await message("charger", [g.donnees], [g.donnees]);
       await message("reglages", [{ sansUb: !!(window.REGLAGES || {}).sans_ub_illustrations }]);
       Object.assign(etatBase, { prete: true, date: r.date, nb: r.nb });
