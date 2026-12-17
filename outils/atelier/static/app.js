@@ -7917,12 +7917,16 @@ function blocTerrains(el) {
       const prix = f.l.map((t) => t.prix).filter((v) => v != null).sort((a, b) => a - b);
       const dans = f.l.filter((t) => t.prix != null && t.prix <= max).sort((a, b) => a.rk - b.rk);
       const hors = f.l.filter((t) => !(t.prix != null && t.prix <= max)).sort((a, b) => (a.prix ?? 1e9) - (b.prix ?? 1e9));
-      const ex = [...dans, ...hors].slice(0, 3), typé = f.l.some((t) => t.types);
+      // un terrain par association de couleurs (le plus joué dans le budget), puis les suivants jusqu'à 3
+      const ordre = [...dans, ...hors], vues = new Set(), ex = [], typé = f.l.some((t) => t.types);
+      for (const t of ordre) if (!vues.has(t.cols)) { vues.add(t.cols); ex.push(t); }
+      for (const t of ordre) if (ex.length < 3 && !ex.includes(t)) ex.push(t);
+      ex.sort((a, b) => ordre.indexOf(a) - ordre.indexOf(b));
       const fourchette = prix.length ? (prix[0] === prix[prix.length - 1] ? euros(prix[0]) : `${euros(prix[0])} à ${euros(prix[prix.length - 1])}`) : "";
       const note = `<span class="ter-note">${virgule(Math.min(10, f.v / 10))}/10</span>`;
       if (!dans.length) return `<li class="ter-fam hors"><b>${esc(nom)}</b><span>${esc(comment)}</span><span class="ter-prix">${fourchette}</span></li>`;
       return `<li class="ter-fam"><div class="ter-fam-t"><b>${esc(nom)}</b><span>${esc(comment)}${typé ? ` · <span class="ter-type">typés</span>` : ""}</span>${note}</div>
-        <div class="ter-cartes">${ex.map((t) => `<div class="ter-carte${t.prix != null && t.prix <= max ? "" : " trop"}">
+        <div class="ter-cartes${ex.length > 3 ? " defile" : ""}">${ex.map((t) => `<div class="ter-carte${t.prix != null && t.prix <= max ? "" : " trop"}">
           <span class="gab-carte" data-image="${esc(imageScryfall(t.img))}">${t.img ? `<img src="${esc(imageScryfall(t.img))}" alt="${esc(nomTerrain(t))}" width="488" height="680" loading="lazy">` : ""}</span>
           <span>${esc(nomTerrain(t))}</span><span class="ter-prix">${euros(t.prix)}</span></div>`).join("")}</div></li>`;
     }).join("")}</ul>${!tout && liste.length > AFFICHEES ? `<div class="ter-actions"><button type="button" class="btn ter-tout">Voir les ${liste.length - AFFICHEES} autres familles</button></div>` : ""}`;

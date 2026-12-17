@@ -1923,7 +1923,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .ter-max .segments button { min-height: 2.75rem; padding: 0 .7rem; font-variant-numeric: tabular-nums; }
 .ter-coche { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; font-size: .92rem; cursor: pointer; }
 .ter-coche input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
-.art-corps .ter-fams { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.art-corps .ter-fams { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .art-corps .ter-fam { margin: 0; padding: .65rem .75rem .75rem; border: 1px solid var(--bord); border-radius: 8px; background: var(--surface); }
 .art-corps .ter-fam.hors { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; padding: .5rem .75rem;
   background: none; border-style: dashed; color: var(--texte-2); }
@@ -1933,7 +1933,13 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .ter-fam-t > span { font-size: .82rem; color: var(--texte-2); }
 .ter-fam-t .ter-note { margin-left: auto; font-weight: 700; color: var(--texte); font-variant-numeric: tabular-nums; }
 .ter-cartes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
-@media (min-width: 640px) { .ter-cartes { grid-template-columns: repeat(3, 6.2rem); } }
+/* plus de 3 cartes (4 ou 5 couleurs) : au téléphone, une rangée qui défile, la 4e carte entamée */
+.ter-cartes.defile { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 1.5rem) / 3.35);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: .4rem; }
+.ter-cartes.defile > .ter-carte { scroll-snap-align: start; }
+@media (min-width: 640px) {
+  .ter-cartes, .ter-cartes.defile { grid-template-columns: repeat(auto-fill, 6.2rem); grid-auto-flow: row; overflow: visible; padding-bottom: 0; }
+}
 .ter-carte { display: grid; align-content: start; gap: .25rem; font-size: .8rem; line-height: 1.2; }
 .ter-carte .ter-prix { font-size: .82rem; font-weight: 700; }
 .ter-carte.trop .ter-prix { color: var(--alerte); }
