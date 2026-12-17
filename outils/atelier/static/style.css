@@ -1814,6 +1814,19 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .gab-carte { display: block; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.5%; overflow: hidden; background: var(--surface-2); }
 .gab-carte.vide { visibility: hidden; }
 .art-corps .gab-carte img { width: 100%; height: 100%; border: 0; border-radius: 0; object-fit: cover; }
+/* le deck analysé en détail, sous l'image de son commandant */
+.art-corps a.an-deck { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+  gap: .45rem; min-height: 8.5rem; margin-top: 1rem; padding: .9rem 1rem; border-radius: var(--rayon); overflow: hidden;
+  color: #fff; text-decoration: none; background: #1f1e1b center 25% / cover no-repeat; }
+.an-deck::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.85), rgba(0,0,0,.1) 80%); }
+.an-deck > * { position: relative; }
+.an-deck-nom { font-size: 1.15rem; font-weight: 700; line-height: 1.25; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.an-deck-voir { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .9rem; border-radius: 999px;
+  background: var(--accent); color: #fff; font-weight: 600; }
+.an-deck-voir .ico { width: 1rem; height: 1rem; }
+.an-deck:hover .an-deck-voir { filter: brightness(1.1); }
+.art-corps a.an-deck.sans-art { min-height: 0; background: var(--surface-2); }
+.an-deck.sans-art::before { content: none; }
 .art-corps .an-table td:last-child { text-align: left; }
 .g-commandant { background: var(--texte); }
 .g-terrains { background: var(--g-terrains); } .g-ramp { background: var(--g-ramp); } .g-pioche { background: var(--g-pioche); }

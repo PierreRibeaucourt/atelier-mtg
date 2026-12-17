@@ -7273,7 +7273,7 @@ const GABARIT_CIBLES = {             // [au moins, au plus] ; la grille prend le
   equilibre: { terrains: [36, 38], ramp: [9, 11], pioche: [10, 12], reponses: [8, 10], balayages: [2, 4] },
   controle: { terrains: [37, 39], ramp: [10, 12], pioche: [11, 13], reponses: [10, 12], balayages: [4, 6] },
 };
-const GC_DRAPEAU = 32, BANNIE_DRAPEAU = 64;
+const GC_DRAPEAU = 32, BANNIE_DRAPEAU = 64, COMMANDANT_DRAPEAU = 128;      // base_telephone.py › gabarit
 const prefArticle = () => { try { return JSON.parse(localStorage.getItem(PREF_ARTICLE) || "{}") || {}; } catch (_) { return {}; } };
 const styleArticle = () => (GABARIT_CIBLES[prefArticle().style] ? prefArticle().style : "equilibre");
 const couleursArticle = () => [...String(prefArticle().couleurs || "")].filter((k) => "WUBRG".includes(k)).join("");
@@ -7404,7 +7404,7 @@ function chargerGabarit() {
     const d = await fichierBase(idx.gabarit);
     const parNom = new Map(), cle = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
     for (const c of d.c) {
-      const x = { nom: c[0], fr: c[1], d: c[2], prix: c[3] / 100 };
+      const x = { nom: c[0], fr: c[1], d: c[2], prix: c[3] / 100, img: c[4] || "" };
       for (const n of [c[0], c[1], ...c[0].split(" // ").slice(0, 1), ...(c[1] ? c[1].split(" // ").slice(0, 1) : [])]) {
         if (n && !parNom.has(cle(n))) parNom.set(cle(n), x);
       }
@@ -7412,27 +7412,40 @@ function chargerGabarit() {
     return { trouver: (n) => parNom.get(cle(n)) || null };
   })().catch((e) => { indexGabarit = null; throw e; }));
 }
-// une liste de Moxfield, Archidekt, MTG Arena, MTGO… : [{n, nom, cmd}] (les sections « Sideboard », « Maybeboard » écartées)
+// une liste de Moxfield, Archidekt, MTG Arena, MTGO… : [{n, nom, cmd}] (les sections « Sideboard », « Maybeboard » écartées).
+// Le commandant comme la page du deck le trouve (moteur.js › lireLignes) : section « Commander », étiquette [Commander]
+// d'Archidekt, « SB: » de MTGO, « // Commandant : … », sinon 1 ou 2 cartes seules en réserve ou dans le dernier paragraphe.
 function lireListeArticle(texte) {
-  const res = [];
-  let section = "";
+  const res = [], reserve = [];
+  let section = "", commentaire = "", bloc = [];
   for (let l of String(texte || "").split(/\r?\n/)) {
     l = l.trim();
-    if (!l) continue;
+    if (!l) { if (res.length) bloc = []; continue; }
     const s = l.match(/^(?:\/\/\s*)?(commanders?|commandants?|deck|main|mainboard|main deck|sideboard|maybeboard|considering|companions?|compagnons?)\s*(?:\(\d+\))?\s*:?$/i);
     if (s) { section = s[1].toLowerCase(); continue; }
-    if (l.startsWith("//") || l.startsWith("#")) continue;
-    if (/^(sideboard|maybeboard|considering)/.test(section)) continue;
-    const m = l.match(/^(?:SB:\s*)?(\d+)\s*x?\s+(.+)$/i) || [null, "1", l];
-    let nom = m[2].replace(/\s*\^[^^]*\^\s*$/, "").replace(/\s*\[[^\]]*\]\s*$/, "").replace(/\s*\*[A-Z]+\*\s*$/, "")
+    if (l.startsWith("//") || l.startsWith("#")) {
+      const c = l.match(/commandant\s*:\s*(.+)$/i);
+      if (c) commentaire = c[1].trim().toLowerCase();
+      continue;
+    }
+    const m = l.match(/^(SB:\s*)?(\d+)\s*x?\s+(.+)$/i) || [null, "", "1", l];
+    const nom = m[3].replace(/\s*\^[^^]*\^\s*$/, "").replace(/\s*\[[^\]]*\]\s*$/, "").replace(/\s*\*[A-Z]+\*\s*$/, "")
       .replace(/\s+\([A-Za-z0-9]{2,6}\)(?:\s+[\p{L}\p{N}_★-]+)?\s*$/u, "").trim();
-    if (nom) res.push({ n: parseInt(m[1], 10) || 1, nom, cmd: section.startsWith("command") });
+    if (!nom) continue;
+    const e = { n: parseInt(m[2], 10) || 1, nom, cmd: section.startsWith("command") || !!m[1] || /\[[^\]]*\bcommander\b/i.test(m[3]) };
+    if (/^(sideboard|maybeboard|considering)/.test(section)) { reserve.push(e); continue; }
+    res.push(e);
+    bloc.push(e);
   }
+  const somme = (l) => l.reduce((s, e) => s + e.n, 0), aCmd = () => res.some((e) => e.cmd);
+  if (!aCmd() && !commentaire && reserve.length && somme(reserve) <= 2) for (const e of reserve) { e.cmd = true; res.unshift(e); }
+  if (!aCmd() && !commentaire && bloc.length && bloc.length < res.length && somme(bloc) <= 2 && somme(res) >= 50) for (const e of bloc) e.cmd = true;
+  if (!aCmd() && commentaire) for (const e of res) if (e.nom.toLowerCase() === commentaire) e.cmd = true;
   return res;
 }
 // le lien instantané du deck (voir/ de l'appli en ligne : telephone.js › lireLien) : sa page complète, sans compte
-async function lienVoirArticle(texte) {
-  const flux = new Blob([JSON.stringify({ l: texte, t: "Mon deck" })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+async function lienVoirArticle(texte, titre) {
+  const flux = new Blob([JSON.stringify({ l: texte, t: titre || "Mon deck" })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
   const o = new Uint8Array(await new Response(flux).arrayBuffer());
   let b = "";
   for (const x of o) b += String.fromCharCode(x);
@@ -7476,8 +7489,16 @@ function blocAnalyse(el) {
         ${prix ? `<li><b>Prix Cardmarket : ${Math.round(prix)} €</b></li>` : ""}
         ${inconnues.length ? `<li class="muet">Non reconnue${inconnues.length > 1 ? "s" : ""} : ${inconnues.map(esc).join(", ")}</li>` : ""}
       </ul>
-      ${lien ? `<p><a class="btn" href="${esc(lien)}" target="_blank" rel="noopener">${ico("ouvrir")}Voir le deck en détail</a></p>` : ""}`;
+      ${lien ? lienDeck() : ""}`;
     brancherStyles(zone);
+  };
+  // le deck en détail, sous l'image de son commandant (sinon, de la première carte qui pourrait l'être)
+  const lienDeck = () => {
+    const { cartes, lien, cmd } = res, couv = cmd.find((c) => c.x.img) || cartes.find((c) => c.x.d & COMMANDANT_DRAPEAU && c.x.img);
+    const art = couv ? imageScryfall(couv.x.img, "art_crop") : "";
+    return `<a class="an-deck${art ? "" : " sans-art"}" href="${esc(lien)}" target="_blank" rel="noopener"${art ? ` style="background-image:url('${esc(art)}')"` : ""}>
+      ${cmd.length ? `<span class="an-deck-nom">${cmd.map((c) => esc(c.x.fr || c.x.nom)).join(" + ")}</span>` : ""}
+      <span class="an-deck-voir">${ico("ouvrir")}Voir le deck en détail</span></a>`;
   };
   bouton.onclick = async () => {
     const texte = champ.value, lus = lireListeArticle(texte);
@@ -7487,8 +7508,9 @@ function blocAnalyse(el) {
     try {
       const idx = await chargerGabarit(), cartes = [], inconnues = [];
       for (const e of lus) { const x = idx.trouver(e.nom); if (x) cartes.push({ ...e, x }); else inconnues.push(e.nom); }
-      const lien = typeof CompressionStream === "function" ? await lienVoirArticle(texte).catch(() => "") : "";
-      res = { cartes, inconnues, total: lus.reduce((s, e) => s + e.n, 0), lien };
+      const cmd = cartes.filter((c) => c.cmd), titre = cmd.map((c) => c.x.fr || c.x.nom).join(" + ");
+      const lien = typeof CompressionStream === "function" ? await lienVoirArticle(texte, titre).catch(() => "") : "";
+      res = { cartes, inconnues, total: lus.reduce((s, e) => s + e.n, 0), lien, cmd };
       dessiner();
     } catch (e) {
       zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`;
