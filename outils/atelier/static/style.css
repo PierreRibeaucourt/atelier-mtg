@@ -1743,6 +1743,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-meta { color: var(--texte-2); font-size: .88rem; margin: 0 0 1.3rem !important; }
 .art-une { margin: 0 0 1.6rem; }
 .art-une img, .art-corps img { display: block; max-width: 100%; height: auto; border-radius: var(--rayon); border: 1px solid var(--bord); }
+.art-corps img:is(.sym, .sym-t) { display: inline; border: 0; border-radius: 0; }      /* les symboles de mana, dans le texte */
 .art-corps { font-size: 1.04rem; line-height: 1.7; overflow-wrap: break-word; }
 .art-corps > :first-child { margin-top: 0; }
 .art-corps p, .art-corps ul, .art-corps ol { margin: .8rem 0; }
