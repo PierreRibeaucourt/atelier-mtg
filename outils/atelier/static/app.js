@@ -7955,8 +7955,8 @@ function blocDeckTerrains(el) {
       <div class="ter-deck-l"><label class="bloc-titre" for="ter-liste">Votre deck</label><span class="ter-mes-decks"></span></div>
       <textarea id="ter-liste" class="champ" rows="5" spellcheck="false" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;…"></textarea>
       <div class="ter-reglages"><label class="ter-budget"><span>Budget</span><input class="champ" type="number" inputmode="decimal" min="0" step="1" value="${esc(p0.budget)}"><span>€</span></label>
-        <span class="ter-poss"></span><span class="ter-ub"></span>
-        <button type="button" class="btn btn-accent ter-go"></button></div>
+        <span class="ter-poss"></span><span class="ter-ub"></span></div>
+      <div class="ter-lancer"><button type="button" class="btn btn-accent ter-go"></button></div>
     </div><div class="ter-res" aria-live="polite"></div>`;
   const champ = $("textarea", el), zone = $(".ter-res", el), bouton = $(".ter-go", el), budget = $(".ter-budget input", el);
   const majOnglets = () => {

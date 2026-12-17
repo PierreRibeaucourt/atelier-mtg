@@ -1915,9 +1915,9 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 /* les terrains (app.js › blocTerrains, blocDeckTerrains) */
 .ter-barre { gap: .8rem 1.6rem; }
 @media (max-width: 639px) { .ter-barre { position: static; box-shadow: none; } }      /* trois lignes : elle cacherait l'écran */
-.art-corps .bloc[data-bloc="terrains"]:empty { min-height: 15.5rem; }
-.art-corps .bloc[data-bloc="deck-terrains"]:empty { min-height: 26.5rem; }
-@media (min-width: 640px) { .art-corps .bloc[data-bloc="terrains"]:empty { min-height: 9.5rem; } .art-corps .bloc[data-bloc="deck-terrains"]:empty { min-height: 19.5rem; } }
+.art-corps .bloc[data-bloc="terrains"]:empty { min-height: 19.9rem; }
+.art-corps .bloc[data-bloc="deck-terrains"]:empty { min-height: 27.2rem; }
+@media (min-width: 640px) { .art-corps .bloc[data-bloc="terrains"]:empty { min-height: 12.6rem; } .art-corps .bloc[data-bloc="deck-terrains"]:empty { min-height: 23.3rem; } }
 .ter-max { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
 .ter-max .bloc-titre { margin: 0; }
 .ter-max .segments button { min-height: 2.75rem; padding: 0 .7rem; font-variant-numeric: tabular-nums; }
@@ -1954,7 +1954,8 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .ter-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
 .ter-budget { display: inline-flex; align-items: center; gap: .45rem; }
 .ter-budget .champ { width: 5.5rem; min-height: 2.75rem; font-variant-numeric: tabular-nums; }
-.ter-reglages .ter-go { min-height: 2.75rem; }
+.ter-lancer { margin-top: .5rem; }
+.ter-lancer .ter-go { min-height: 2.75rem; }
 .ter-reglages .ter-poss:empty, .ter-mes-decks:empty { display: none; }
 .art-corps .ter-besoins { list-style: none; margin: 1.1rem 0 1rem; padding: .8rem .9rem; display: grid; gap: .45rem; border-radius: 8px; background: var(--surface-2); }
 .art-corps .ter-besoins li { margin: 0; line-height: 1.4; font-size: .95rem; }
