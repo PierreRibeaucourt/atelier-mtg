@@ -567,6 +567,38 @@ AddType application/manifest+json .webmanifest
 """)
 
 
+ICONE_INCRUSTEE = re.compile(r'<link rel="icon" href="data:image/svg\+xml,([^"]*)">')
+ICONES_SITE = ('<link rel="icon" href="/favicon.ico" sizes="48x48">\n'
+               '  <link rel="icon" href="/favicon.svg" type="image/svg+xml">')
+
+
+def favicons(dossier):
+    """Le chaudron en vrais fichiers à la racine du domaine (favicon.svg, favicon.ico en 16, 32 et 48 px), et chaque page
+    y renvoie : Google ne prend pas l'icône incrustée de static/index.html (data:), qui suffit à l'Atelier du PC ; il
+    lui faut une adresse, en SVG ou en carré d'un multiple de 48 px. À appeler une fois toutes les pages écrites."""
+    from PIL import Image  # noqa: F401  (Pillow : _chaudron)
+    from image_partage import _chaudron
+    with open(os.path.join(partage.STATIQUE, "index.html"), encoding="utf-8") as f:
+        svg = urllib.parse.unquote(ICONE_INCRUSTEE.search(f.read()).group(1))
+    partage._ecrire(os.path.join(dossier, "favicon.svg"), svg + "\n")
+    tailles = (16, 32, 48)
+    _chaudron(48).save(os.path.join(dossier, "favicon.ico"), sizes=[(t, t) for t in tailles],
+                       append_images=[_chaudron(t) for t in tailles[:-1]])
+    n = 0
+    for racine, _, fichiers in os.walk(dossier):
+        for nom in fichiers:
+            if nom.endswith(".html"):
+                p = os.path.join(racine, nom)
+                with open(p, encoding="utf-8") as f:
+                    html = f.read()
+                html, k = ICONE_INCRUSTEE.subn(ICONES_SITE, html)
+                if k:
+                    partage._ecrire(p, html)
+                    n += 1
+    if not n:
+        raise SystemExit("Favicon : aucune page à relier aux fichiers.")
+
+
 def page_recherche(dossier):
     """recherche/ : la recherche de cartes, pré-rendue (le formulaire) ; les résultats viennent de la base de cartes,
     téléchargée par le navigateur du visiteur."""
@@ -601,6 +633,7 @@ def construire(dossier):
     confidentialite(fr)
     introuvable(fr)
     partage._ecrire(os.path.join(dossier, "index.html"), partage.redirection(SITE))     # sans .htaccess : le navigateur
+    favicons(dossier)
     sitemap(dossier)
     robots(dossier)
     htaccess(dossier)
