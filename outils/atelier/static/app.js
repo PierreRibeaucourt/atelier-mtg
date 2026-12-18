@@ -347,6 +347,11 @@ let routeActuelle = SITE_APPLI ? routeDepuisAdresse() : "";
 function routeHash() {
   if (SITE_APPLI) return routeActuelle;
   if (PARTAGE && PARTAGE.deck) {
+    // voir/ (lien instantané) : l'adresse garde la liste après « # » ; l'onglet à ouvrir vient de « ?o= » (blocBracket)
+    if (PARTAGE.instantane && !location.hash.startsWith("#/")) {
+      const o = new URLSearchParams(location.search).get("o");
+      return `#/deck/${enc(PARTAGE.deck)}/${ONGLETS.some(([k]) => k === o) ? o : "liste"}`;
+    }
     const r = location.hash.replace(/^#\/?/, ""), o = r.split(/[/?]/)[0];
     if (o && !ECRANS_APPLI_ROUTE.has(o)) return `#/deck/${enc(PARTAGE.deck)}/${r}`;
   }
@@ -7587,12 +7592,12 @@ function lireListeArticle(texte) {
   return res;
 }
 // le lien instantané du deck (voir/ de l'appli en ligne : telephone.js › lireLien) : sa page complète, sans compte
-async function lienVoirArticle(texte, titre) {
+async function lienVoirArticle(texte, titre, onglet = "") {
   const flux = new Blob([JSON.stringify({ l: texte, t: titre || "Mon deck" })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
   const o = new Uint8Array(await new Response(flux).arrayBuffer());
   let b = "";
   for (const x of o) b += String.fromCharCode(x);
-  return MES_DECKS_URL + "voir/#" + btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return MES_DECKS_URL + "voir/" + (onglet ? "?o=" + onglet : "") + "#" + btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function blocAnalyse(el) {
   let res = null;                                    // la dernière analyse : redessinée quand le style change
@@ -7660,6 +7665,33 @@ function blocAnalyse(el) {
     } finally { bouton.disabled = false; }
   };
   document.addEventListener("pref-article", dessiner);
+}
+
+// ---- « Le bracket d'un deck » (article « Évaluer la puissance de son deck ») : une liste collée → sa page dans l'Atelier
+// (voir/), ouverte sur l'onglet Bracket. Rien n'est calculé ici. Le bouton est un vrai lien, refait à la frappe : il
+// s'ouvre dans un nouvel onglet sans que le navigateur le prenne pour une fenêtre surgissante.
+function blocBracket(el) {
+  el.innerHTML = `<label class="bloc-titre" for="bracket-liste">Votre liste</label>
+    <textarea id="bracket-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+    <div class="analyse-actions"><a class="btn btn-accent" href="#" target="_blank" rel="noopener">${ico("bracket")}Voir son bracket minimum</a></div>
+    <p class="analyse-res muet" aria-live="polite"></p>`;
+  const champ = $("textarea", el), lien = $("a", el), msg = $(".analyse-res", el);
+  let pret = false, tour = 0;
+  champ.addEventListener("input", async () => {
+    const t = ++tour, texte = champ.value, lus = lireListeArticle(texte);
+    pret = false;
+    msg.textContent = "";
+    if (!lus.length || typeof CompressionStream !== "function") return;
+    const h = await lienVoirArticle(texte, lus.filter((e) => e.cmd).map((e) => e.nom).join(" + "), "bracket").catch(() => "");
+    if (t === tour && h) { lien.href = h; pret = true; }
+  });
+  lien.onclick = (ev) => {
+    if (pret) return;
+    ev.preventDefault();
+    msg.textContent = typeof CompressionStream !== "function" ? "Ce navigateur est trop ancien pour ouvrir le deck dans l'Atelier."
+      : "Collez d'abord une liste, une carte par ligne.";
+    champ.focus();
+  };
 }
 
 // ---- les terrains d'un deck Commander : les deux outils de l'article « Quels terrains jouer » (terrains.py)
@@ -8438,7 +8470,7 @@ function blocCommandants(el) {
 }
 
 const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains,
-  commandants: blocCommandants };
+  commandants: blocCommandants, bracket: blocBracket };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];
