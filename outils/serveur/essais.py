@@ -756,6 +756,26 @@ class EssaisArticles(unittest.TestCase):
         x = next(x for x in self.c.get("/articles", headers=self.h).json["articles"] if x["id"] == cible["id"])
         self.assertEqual((x["description"], x["image"]), ("Les terrains, famille par famille.", "https://exemple.fr/une.jpg"))
 
+    def test_liens_vers_un_article(self):
+        # un lien vers un autre article, par son adresse dans le BO (copiée de l'onglet) ou par sa page : vers sa page s'il
+        # est publié, le texte seul sinon ; le lien arrive à sa publication. Gardé tel quel en base.
+        cible = self.poster(titre="Quels terrains jouer", etat="publie").json["article"]
+        brouillon = self.poster(titre="La base de mana").json["article"]
+        bo = "https://atelier-mtg.com/mes-decks/#/articles/"
+        contenu = (f'<p><a href="{bo}{cible["id"]}">A</a> <a href="{bo}{brouillon["id"]}">B</a> '
+                   '<a href="/fr/articles/la-base-de-mana/#x">C</a> <a href="https://www.atelier-mtg.com/fr/articles/quels-terrains-jouer/#y">D</a> '
+                   f'<a href="#/articles/{cible["id"]}#z">E</a> <a href="{bo}999">F</a> <a href="/fr/articles/">G</a> '
+                   '<a href="https://exemple.fr/fr/articles/quels-terrains-jouer/">H</a> <a href="#suite">I</a></p>')
+        a = self.poster(titre="Avec liens", etat="publie", contenu=contenu).json["article"]
+        self.assertEqual(a["contenu"], contenu + "\n")
+        page = lambda: self.lire("articles", a["adresse"], "index.html")                                            # noqa: E731
+        self.assertIn('<p><a href="/fr/articles/quels-terrains-jouer/">A</a> B C <a href="/fr/articles/quels-terrains-jouer/#y">D</a> '
+                      '<a href="/fr/articles/quels-terrains-jouer/#z">E</a> F <a href="/fr/articles/">G</a> '
+                      '<a href="https://exemple.fr/fr/articles/quels-terrains-jouer/" target="_blank" rel="noopener">H</a> '
+                      '<a href="#suite">I</a></p>', page())
+        self.poster(titre="La base de mana", id=brouillon["id"], maj=brouillon["maj"], etat="publie")
+        self.assertIn('<a href="/fr/articles/la-base-de-mana/">B</a> <a href="/fr/articles/la-base-de-mana/#x">C</a>', page())
+
     def test_apercu(self):
         racine = "https://atelier-mtg.com/fr/"
         lire = lambda u, f="index.html": self.lire(*u[len(racine):].split("/"), f)       # noqa: E731

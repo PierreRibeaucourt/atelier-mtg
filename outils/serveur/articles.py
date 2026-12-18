@@ -393,7 +393,7 @@ def _texte(n):
     return "".join(e if isinstance(e, str) else _texte(e) for e in n.enfants)
 
 
-def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None, renvois=None):
+def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None, renvois=None, lier=None):
     out = []
     for x in liste:
         if isinstance(x, str):
@@ -403,6 +403,13 @@ def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None, renvois=Non
         if publier and x.tag == "div" and attrs.get("data-bloc") == RENVOI:
             out.append((renvois or {}).get(attrs.get("data-article"), ""))
             continue
+        if publier and x.tag == "a" and lier:                  # un lien vers un autre article (_lieur)
+            h = lier(attrs.get("href", ""))
+            if h == "":                                        # pas encore publié : le texte seul
+                out.append(_ecrire_noeuds(x.enfants, publier, ancres, sommaire, renvois, lier))
+                continue
+            if h is not None:
+                attrs["href"] = h
         if publier and x.tag in ("h2", "h3"):
             attrs["id"] = _ancre(_texte(x), ancres)
             if sommaire is not None and _texte(x).strip():
@@ -417,7 +424,7 @@ def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None, renvois=Non
         a = "".join(f' {k}="{html.escape(v, quote=True)}"' for k, v in attrs.items())
         out.append(f"<{x.tag}{a}>")
         if x.tag not in VIDES:
-            out.append(_ecrire_noeuds(x.enfants, publier, ancres, sommaire, renvois))
+            out.append(_ecrire_noeuds(x.enfants, publier, ancres, sommaire, renvois, lier))
             out.append(f"</{x.tag}>")
         if publier and x.tag == "table":
             out.append("</div>")
@@ -426,14 +433,45 @@ def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None, renvois=Non
     return "".join(out)
 
 
-def publiable(texte, cfg, sommaire=None, renvois=None):
+def publiable(texte, cfg, sommaire=None, renvois=None, lier=None):
     """Le HTML gardé, prêt pour la page : typographie, ancres des titres, images différées, liens sortants. sommaire : une
     liste où ranger les titres [(ancre, texte, 2 ou 3)] ; renvois : {numéro d'article: son renvoi (_renvoi)}, ceux qui
-    n'y sont pas ne s'écrivent pas."""
+    n'y sont pas ne s'écrivent pas ; lier : les liens vers un autre article (_lieur)."""
     lecteur = _Lecteur()
     lecteur.feed(texte)
     lecteur.close()
-    return _ecrire_noeuds(_bref(_propre(lecteur.racine, cfg)), publier=True, ancres=set(), sommaire=sommaire, renvois=renvois)
+    return _ecrire_noeuds(_bref(_propre(lecteur.racine, cfg)), publier=True, ancres=set(), sommaire=sommaire, renvois=renvois,
+                          lier=lier)
+
+
+LIEN_BO = re.compile(r"/articles/(\d+)/?(?:#([\w-]+))?")
+
+
+def _lieur(cfg, appli, cibles):
+    """Les liens du texte vers un autre article, lus à l'écriture de la page : son adresse dans le BO (<appli>#/articles/<n>,
+    copiée de l'onglet du BO ; + #section si on l'ajoute) ou sa page (<chemin><adresse>/, avec ou sans #section). Vers un
+    article de cibles : sa page, à son adresse du moment ; vers un autre (brouillon, inconnu) : le texte seul, le lien
+    viendra à sa publication (toutes les pages sont refaites). Renvoie une fonction : href -> le nouveau, "" (pas de lien)
+    ou None (un lien ordinaire, inchangé)."""
+    par_id = {str(x["id"]): x for x in cibles}
+    par_adresse = {x["adresse"]: x for x in cibles}
+    site, bo = urllib.parse.urlsplit(cfg.origine).netloc, urllib.parse.urlsplit(appli).path or "/"
+    page = lambda x, section: cfg.chemin + x["adresse"] + "/" + ("#" + section if section else "")      # noqa: E731
+
+    def lier(h):
+        u = urllib.parse.urlsplit(h)
+        if u.query or (u.netloc and u.netloc.removeprefix("www.") != site.removeprefix("www.")) or u.scheme not in ("", "http", "https"):
+            return None
+        m = LIEN_BO.fullmatch(u.fragment)
+        if m and u.path in ("", bo, bo + "index.html"):
+            x = par_id.get(m.group(1))
+            return page(x, m.group(2)) if x else ""
+        reste = u.path[len(cfg.chemin):] if u.path.startswith(cfg.chemin) else None
+        if reste and re.fullmatch(r"[a-z0-9-]+/?", reste) and reste.rstrip("/") not in RESERVES:
+            x = par_adresse.get(reste.rstrip("/"))
+            return page(x, u.fragment) if x else ""
+        return None
+    return lier
 
 
 def _sommaire(titres):
@@ -621,7 +659,7 @@ def _ld(objet):
 def ecrire_article(cfg, a, recents, apercu=None, cibles=None):
     """La page d'un article publié. a : l'article (champs de la base) ; recents : les derniers publiés ; apercu : le nom
     du dossier de l'aperçu (ecrire_apercu), pour l'y écrire à la place, non indexée et marquée « Aperçu » ; cibles : les
-    articles vers lesquels ses renvois peuvent mener (par défaut, les publiés : recents)."""
+    articles vers lesquels ses renvois et ses liens peuvent mener (par défaut, les publiés : recents)."""
     base = json.loads(_modele(cfg, "article.json"))
     site = base["site"]
     url = cfg.url + a["adresse"] + "/"
@@ -636,9 +674,9 @@ def ecrire_article(cfg, a, recents, apercu=None, cibles=None):
         _e(site["auteur"]["name"])) if x)
     une = (f'<figure class="art-une"><img src="{_e(a["image"])}" alt="" decoding="async"></figure>' if a.get("image") else "")
     titres = []
-    renvois = {str(x["id"]): _renvoi(cfg, x, x.get("etat", "publie") != "publie")
-               for x in (recents if cibles is None else cibles) if x["id"] != a.get("id")}
-    contenu = publiable(a["contenu"], cfg, titres, renvois)
+    cibles = recents if cibles is None else cibles
+    renvois = {str(x["id"]): _renvoi(cfg, x, x.get("etat", "publie") != "publie") for x in cibles if x["id"] != a.get("id")}
+    contenu = publiable(a["contenu"], cfg, titres, renvois, _lieur(cfg, site.get("appli", "/mes-decks/"), cibles))
     corps = (f'<article class="a-propos art">'
              f'<nav class="fil" aria-label="Fil d\'Ariane"><a href="{_e(site["accueil"])}">Atelier MTG</a><span aria-hidden="true">›</span>'
              f'<a href="{cfg.chemin}">Actus et guides</a>'
