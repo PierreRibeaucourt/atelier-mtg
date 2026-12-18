@@ -9,6 +9,7 @@
 // la montre au survol comme partout dans l'Atelier. Les images sont réduites ici (1600 px de large, WebP) puis envoyées
 // au serveur. Ce qui n'est pas encore enregistré est gardé dans ce navigateur (localStorage) et revient à la réouverture.
 // « Aperçu » montre l'article tel qu'il sera publié, blocs interactifs compris, sans rien enregistrer (apercu).
+// « L'essentiel en bref », le résumé en haut de chaque article, est un encadré (<div class="art-bref">) posé par son bouton.
 (() => {
   const T = window.TELEPHONE;
   const LARGEUR_IMAGE = 1600;
@@ -22,9 +23,11 @@
     tableau: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 10h18M3 15h18M9.5 4.5v15M15 4.5v15"/>',
     carte: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7.5h6M9 17h6"/><circle cx="12" cy="12" r="2.2"/>',
     bloc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/>',
+    bref: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9h10M7 12h10M7 15h6"/>',
     oeil: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   };
   // les blocs interactifs qu'un article peut contenir (serveur/articles.py › BLOCS_INTERACTIFS, app.js › BLOCS_ARTICLE)
+  const TITRE_BREF = "L'essentiel en bref";      // serveur/articles.py › TITRE_BREF
   const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"],
     ["terrains", "Familles de terrains"], ["deck-terrains", "Terrains d'un deck"]];
   const icone = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ICONES[n] || ""}</svg>`;
@@ -99,6 +102,7 @@
             <button type="button" data-cmd="image" title="Image" aria-label="Image">${icone("image")}</button>
             <button type="button" data-cmd="tableau" title="Tableau" aria-label="Tableau">${icone("tableau")}</button>
             <button type="button" data-cmd="bloc" title="Bloc interactif" aria-label="Bloc interactif">${icone("bloc")}</button>
+            <button type="button" data-cmd="bref" title="${TITRE_BREF}" aria-label="${TITRE_BREF}">${icone("bref")}</button>
           </div>
           <div class="bo-outils bo-outils-tableau" hidden>
             <button type="button" data-tab="ligne">+ Ligne</button><button type="button" data-tab="colonne">+ Colonne</button>
@@ -133,6 +137,7 @@
     $("#bo-desc").value = x.description;
     ed.une = x.image;
     corps.innerHTML = x.contenu || "<p><br></p>";
+    figerBlocs();
     ed.adresseAuto = !x.publie && (!x.adresse || x.adresse === adresseDe(x.titre));
     // ce qui n'a pas été enregistré (onglet fermé, réseau perdu) : repris s'il part de la même version
     const g = lireGarde(x.id);
@@ -245,7 +250,11 @@
     titre.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); corps.focus(); } });
     $("#bo-adresse").addEventListener("input", () => { ed.adresseAuto = false; modifie(); });
     for (const s of ["#bo-categorie", "#bo-seo", "#bo-desc"]) $(s).addEventListener("input", () => { compter(); modifie(); });
-    corps.addEventListener("input", () => { if (!corps.firstElementChild) corps.innerHTML = "<p><br></p>"; modifie(); });
+    corps.addEventListener("input", () => {
+      if (!corps.firstElementChild) corps.innerHTML = "<p><br></p>";
+      for (const b of $$(".art-bref", corps)) if (!b.querySelector(":scope > :not(h2)")) b.insertAdjacentHTML("beforeend", "<p><br></p>");
+      modifie();
+    });
     corps.addEventListener("paste", coller);
     corps.addEventListener("drop", (ev) => {
       const f = [...(ev.dataTransfer && ev.dataTransfer.files || [])].filter((x) => x.type.startsWith("image/"));
@@ -261,6 +270,7 @@
     });
     corps.addEventListener("keydown", (ev) => {
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); commande("lien"); }
+      if (ev.key === "Enter" && !ev.shiftKey && sortirDuBref()) ev.preventDefault();
     });
     document.addEventListener("selectionchange", majOutils);
     $$(".bo-outils [data-cmd]", vue).forEach((b) => {
@@ -325,7 +335,7 @@
       h2: !!(el && el.closest("h2")), h3: !!(el && el.closest("h3")), blockquote: !!(el && el.closest("blockquote")),
       bold: !!n && document.queryCommandState("bold"), italic: !!n && document.queryCommandState("italic"),
       insertUnorderedList: !!(el && el.closest("ul")), insertOrderedList: !!(el && el.closest("ol")),
-      lien: !!(el && el.closest("a")), carte: !!(el && el.closest(".nc")),
+      lien: !!(el && el.closest("a")), carte: !!(el && el.closest(".nc")), bref: !!(el && el.closest(".art-bref")),
     };
     $$(".bo-outils [data-cmd]").forEach((b) => b.classList.toggle("actif", !!etats[b.dataset.cmd]));
     $(".bo-outils-tableau").hidden = !(el && el.closest("table"));
@@ -343,6 +353,7 @@
     else if (c === "carte") return modaleCarte();
     else if (c === "image") return $("#bo-fichier").click();
     else if (c === "bloc") return modaleBloc();
+    else if (c === "bref") return basculerBref();
     else if (c === "tableau") {
       const cellules = (b) => Array.from({ length: 3 }, () => `<${b}><br></${b}>`).join("");
       document.execCommand("insertHTML", false, `<table><thead><tr>${cellules("th")}</tr></thead><tbody><tr>${cellules("td")}</tr><tr>${cellules("td")}</tr></tbody></table><p><br></p>`);
@@ -371,6 +382,60 @@
     modifie();
   }
 
+  // ------------------------------------------------------------------ « L'essentiel en bref »
+  // Un encadré comme sur la page (style.css › .art-bref), un seul par article. Son titre est toujours le même : figé, on
+  // écrit dessous. Le bouton le pose (à la place d'un paragraphe vide, sinon après le bloc où l'on est ; au-dessus du
+  // premier titre si l'on n'écrit pas) ; dedans, il retire l'encadré et son titre, le texte reste.
+  const elementCourant = () => {
+    const s = getSelection(), n = s.rangeCount && dansCorps(s.anchorNode) ? s.anchorNode : null;
+    return n && (n.nodeType === 1 ? n : n.parentElement);
+  };
+  function placer(n) {
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    r.collapse(false);
+    remettre(r);
+  }
+  function basculerBref() {
+    const corps = $("#bo-corps"), el = elementCourant(), dedans = el && el.closest(".art-bref");
+    if (dedans) {
+      dedans.querySelector(":scope > h2")?.remove();
+      const premier = dedans.firstElementChild;
+      dedans.replaceWith(...dedans.childNodes);
+      if (premier) placer(premier.querySelector("li") || premier);
+    } else {
+      const deja = $(".art-bref", corps);
+      if (deja) {
+        const fin = deja.lastElementChild;
+        placer(fin.matches("ul, ol") && fin.lastElementChild ? fin.lastElementChild : fin);
+        deja.scrollIntoView({ block: "center", behavior: "smooth" });
+        return toast(`L'article a déjà son « ${TITRE_BREF} ».`);
+      }
+      const b = document.createElement("div");
+      b.className = "art-bref";
+      b.innerHTML = `<h2>${TITRE_BREF}</h2><ul><li><br></li></ul>`;
+      let haut = el;
+      while (haut && haut.parentElement !== corps) haut = haut.parentElement;
+      if (haut && haut.tagName === "P" && !haut.textContent.trim() && !haut.querySelector("img")) haut.replaceWith(b);
+      else if (haut) haut.after(b);
+      else corps.insertBefore(b, $(":scope > h2", corps));
+      if (!b.nextElementSibling) b.insertAdjacentHTML("afterend", "<p><br></p>");
+      figerBlocs();
+      placer(b.querySelector("li"));
+    }
+    majOutils();
+    modifie();
+  }
+  // Entrée sur une ligne vide à la fin de l'encadré : on en sort (la ligne passe dessous)
+  function sortirDuBref() {
+    const el = elementCourant(), p = el && el.closest("p"), b = p && p.parentElement;
+    if (!b || !b.classList.contains("art-bref") || p !== b.lastElementChild || p.textContent.trim()) return false;
+    b.after(p);
+    placer(p);
+    modifie();
+    return true;
+  }
+
   // ------------------------------------------------------------------ bloc interactif : dessiné par la page de l'article
   // Ici, un cadre qui dit lequel (style.css › .bo-corps .bloc) ; on ne tape pas dedans, il se supprime comme une image.
   const nomBloc = (k) => (BLOCS.find((x) => x[0] === k) || [k, k])[1];
@@ -379,6 +444,7 @@
       b.contentEditable = "false";
       b.dataset.nom = nomBloc(b.dataset.bloc);
     }
+    for (const h of $$("#bo-corps .art-bref > h2")) { h.textContent = TITRE_BREF; h.contentEditable = "false"; }
   }
   function modaleBloc() {
     const plage = plageCourante();

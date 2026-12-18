@@ -709,6 +709,18 @@ class EssaisArticles(unittest.TestCase):
                         '<div class="bloc" data-bloc="deck-terrains"></div>').json["article"]
         self.assertEqual(a["contenu"], '<div class="bloc" data-bloc="terrains"></div>\n<div class="bloc" data-bloc="deck-terrains"></div>\n')
 
+    def test_essentiel_en_bref(self):
+        # l'encadré du BO reste, avec toujours son titre ; un titre « L'essentiel en bref » collé seul y entre avec sa liste
+        a = self.poster(titre="Bref", etat="publie", contenu='<p>Intro</p><div class="art-bref" style="x"><h2 contenteditable="false">'
+                        'Autre titre</h2><ul><li>75 % des mains</li></ul></div><h2>Suite</h2>').json["article"]
+        self.assertEqual(a["contenu"], '<p>Intro</p>\n<div class="art-bref"><h2>L\'essentiel en bref</h2>\n<h2>Autre titre</h2>\n'
+                         '<ul><li>75% des mains</li>\n</ul>\n</div>\n<h2>Suite</h2>\n')
+        self.assertIn('<div class="art-bref"><h2 id="l-essentiel-en-bref">L\'essentiel en bref</h2>',
+                      self.lire("articles", a["adresse"], "index.html"))
+        a = self.poster(titre="Collé", contenu="<h2>L’essentiel en bref</h2><ul><li>a</li></ul><h2>Suite</h2><p>b</p>").json["article"]
+        self.assertEqual(a["contenu"], '<div class="art-bref"><h2>L\'essentiel en bref</h2>\n<ul><li>a</li>\n</ul>\n</div>\n'
+                         '<h2>Suite</h2>\n<p>b</p>\n')
+
     def test_apercu(self):
         racine = "https://atelier-mtg.com/fr/"
         lire = lambda u, f="index.html": self.lire(*u[len(racine):].split("/"), f)       # noqa: E731

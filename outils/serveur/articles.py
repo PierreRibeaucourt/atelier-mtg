@@ -139,6 +139,10 @@ class _Noeud:
         self.tag, self.attrs, self.enfants = tag, attrs or {}, []
 
 
+def _classe_bref(attrs):
+    return "art-bref" in (dict(attrs).get("class") or "").split()
+
+
 class _Lecteur(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -153,7 +157,8 @@ class _Lecteur(HTMLParser):
             return
         if self.jete:
             return
-        if tag == "div" and dict(attrs).get("data-bloc") not in BLOCS_INTERACTIFS:
+        if tag == "div" and dict(attrs).get("data-bloc") not in BLOCS_INTERACTIFS and not (
+                _classe_bref(attrs) and not any(n.tag == "div" for n in self.pile)):
             tag = "p"                                     # un bloc quelconque : un paragraphe (vide, il disparaît)
         if tag not in BLOCS and tag not in EN_LIGNE:
             return
@@ -236,7 +241,9 @@ def _attrs(n, cfg):
     if n.tag in ("th", "td"):
         return {k: a[k] for k in ("colspan", "rowspan") if re.fullmatch(r"[1-9]\d?", a.get(k, ""))}
     if n.tag == "div":
-        return {"class": "bloc", "data-bloc": a["data-bloc"]} if a.get("data-bloc") in BLOCS_INTERACTIFS else None
+        if a.get("data-bloc") in BLOCS_INTERACTIFS:
+            return {"class": "bloc", "data-bloc": a["data-bloc"]}
+        return {"class": "art-bref"} if _classe_bref(a) else None
     return {}
 
 
@@ -248,7 +255,7 @@ def _propre(n, cfg, parent="#racine"):
             res.append(e)
             continue
         attrs = _attrs(e, cfg)
-        enfants = [] if e.tag == "div" and attrs else _propre(e, cfg, e.tag)   # un bloc interactif : vide
+        enfants = [] if attrs and attrs.get("data-bloc") else _propre(e, cfg, e.tag)   # un bloc interactif : vide
         if attrs is None:                       # balise refusée (lien douteux, span ordinaire) : son contenu reste
             res.extend(enfants)
             continue
@@ -276,7 +283,7 @@ def _regrouper(res, parent):
     (un <li>, une cellule…) ; les blocs vides disparaissent."""
     if parent in TEXTE_PERMIS and parent not in ("li", "blockquote", "td", "th"):
         return [x for x in res if isinstance(x, str) or x.tag in EN_LIGNE or x.tag in ("ul", "ol") and parent == "li"]
-    contenant = {"#racine": "p", "blockquote": "p", "figure": None, "ul": "li", "ol": "li", "table": "tr", "thead": "tr",
+    contenant = {"#racine": "p", "blockquote": "p", "div": "p", "figure": None, "ul": "li", "ol": "li", "table": "tr", "thead": "tr",
                  "tbody": "tr", "tr": "td", "li": None, "td": None, "th": None}.get(parent)
     sortie, ligne = [], []
 
@@ -317,7 +324,7 @@ def nettoyer(texte, cfg):
     lecteur = _Lecteur()
     lecteur.feed(str(texte or ""))
     lecteur.close()
-    return _ecrire_noeuds(_propre(lecteur.racine, cfg))
+    return _ecrire_noeuds(_bref(_propre(lecteur.racine, cfg)))
 
 
 INSECABLE = " "
@@ -325,7 +332,7 @@ INSECABLE = " "
 
 def _pourcent(t):
     """Jamais d'espace entre un nombre et « % » : 75%, pas 75 %."""
-    return re.sub(r"(\d)[   ]+%", r"\1%", t)
+    return re.sub(r"(\d)[ \u00a0\u202f]+%", r"\1%", t)
 
 
 def _typo(t):
@@ -334,21 +341,34 @@ def _typo(t):
     return t.replace("« ", "«" + INSECABLE)
 
 
-BREF = "l'essentiel en bref"        # le résumé en haut de chaque article porte toujours ce titre
+TITRE_BREF = "L'essentiel en bref"   # le résumé en haut de chaque article porte toujours ce titre
+
+
+def _est_bref(x):
+    return (not isinstance(x, str) and x.tag == "h2"
+            and " ".join(_texte(x).replace("’", "'").split()).lower() == TITRE_BREF.lower())
 
 
 def _bref(noeuds):
-    """Le titre « L'essentiel en bref » et ce qui le suit jusqu'au titre suivant : dans un encadré mis en avant
-    (style.css › .art-bref)."""
-    for i, x in enumerate(noeuds):
-        if not isinstance(x, str) and x.tag == "h2" and " ".join(_texte(x).replace("’", "'").split()).lower() == BREF:
-            j = i + 1
+    """« L'essentiel en bref », le résumé en haut de l'article : un encadré <div class="art-bref"> (bouton du BO, style.css ›
+    .art-bref) qui commence toujours par ce titre, tel quel. Un titre « L'essentiel en bref » posé seul (texte collé) y
+    entre avec ce qui le suit jusqu'au titre suivant."""
+    res, i = [], 0
+    while i < len(noeuds):
+        x = noeuds[i]
+        i += 1
+        if _est_bref(x):
+            j = i
             while j < len(noeuds) and (isinstance(noeuds[j], str) or noeuds[j].tag not in ("h2", "h3")):
                 j += 1
-            encadre = _Noeud("div", {"class": "art-bref"})
-            encadre.enfants = noeuds[i:j]
-            return noeuds[:i] + [encadre] + noeuds[j:]
-    return noeuds
+            x = _Noeud("div", {"class": "art-bref"})
+            x.enfants, i = noeuds[i:j], j
+        if not isinstance(x, str) and x.tag == "div" and x.attrs.get("class") == "art-bref":
+            titre = _Noeud("h2")
+            titre.enfants = [TITRE_BREF]
+            x.enfants = [titre] + [e for e in x.enfants if not _est_bref(e)]
+        res.append(x)
+    return res
 
 
 def _ancre(texte, vues):

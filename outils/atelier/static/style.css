@@ -2105,6 +2105,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .bo-corps img { cursor: pointer; }
 .art-corps.bo-corps .bloc { min-height: 0; padding: .9rem 1rem; border-style: dashed; color: var(--texte-2); font-weight: 600; user-select: none; }
 .bo-corps .bloc::before { content: "Bloc interactif : " attr(data-nom); }
+.bo-corps .art-bref > h2 { cursor: default; user-select: none; }      /* son titre ne change pas (articles.js › basculerBref) */
 .bo-blocs { display: grid; gap: .5rem; }
 .bo-corps figcaption:has(> br:only-child)::before { content: "Légende"; color: var(--texte-2); opacity: .55; }
 .bo-corps figcaption:has(> br:only-child) { position: relative; }
