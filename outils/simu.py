@@ -65,7 +65,7 @@ def resume(res):
 
 
 def ecart(ra, rb):
-    """Écart de victoires A - B sur les mêmes graines, avec son intervalle à 95 %."""
+    """Écart de victoires A - B sur les mêmes graines, avec son intervalle à 95%."""
     d = [(x["resultat"] == "victoire") - (y["resultat"] == "victoire") for x, y in zip(ra, rb)]
     m = sum(d) / len(d)
     sd = math.sqrt(sum((v - m) ** 2 for v in d) / (len(d) - 1)) if len(d) > 1 else 0
@@ -106,7 +106,7 @@ def _niveau(cle, v):
 
 
 def _pct(x):
-    return f"{round(x * 100)} %"
+    return f"{round(x * 100)}%"
 
 
 def _nb(x):

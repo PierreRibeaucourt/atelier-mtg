@@ -74,7 +74,7 @@ def _sous_types(x):
 
 
 def _parts_types(b):
-    """Part de chaque type de créature parmi toutes les créatures (Humain ≈ 20 %, Élémental ≈ 3 %), une fois par base."""
+    """Part de chaque type de créature parmi toutes les créatures (Humain ≈ 20%, Élémental ≈ 3%), une fois par base."""
     if "_parts_types" not in b:
         st, n = Counter(), 0
         for x in b["cartes"]:
@@ -138,7 +138,7 @@ def _popularite(x):
 
 
 def _reference(notes, candidats):
-    """La note de thème qui vaut « 100 % » : la 10e meilleure des cartes proposables."""
+    """La note de thème qui vaut « 100% » : la 10e meilleure des cartes proposables."""
     vals = sorted((notes[k] for k in candidats if k in notes), reverse=True)
     return vals[min(9, len(vals) - 1)] if vals else 1.0
 

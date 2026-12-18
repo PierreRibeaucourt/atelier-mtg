@@ -227,7 +227,7 @@ function euros(p) {
 }
 
 function pct(x, dec = 1) {
-  return x == null || Number.isNaN(x) ? "—" : (x * 100).toFixed(dec).replace(".", ",") + " %";
+  return x == null || Number.isNaN(x) ? "—" : (x * 100).toFixed(dec).replace(".", ",") + "%";
 }
 
 const virgule = (x, d = 1) => x.toFixed(d).replace(".", ",");
@@ -1161,7 +1161,7 @@ function deckOuvert() {
     const nc = cartes.length;
     liste.innerHTML = (q.length >= 2 ? `<div class="aller-section">Cartes</div>` + (nc ? items.slice(0, nc).map(ligneCarte).join("")
         : enConstruction && BASE_WEB ? (cb.erreur ? `<div class="aller-vide petit erreur">${esc(cb.erreur)}</div>`
-          : `<div class="aller-vide petit muet">La base de cartes arrive${cb.total ? ` · ${Math.round((100 * cb.fait) / cb.total)} %` : "…"}
+          : `<div class="aller-vide petit muet">La base de cartes arrive${cb.total ? ` · ${Math.round((100 * cb.fait) / cb.total)}%` : "…"}
               ${barreProg(cb.total ? Math.round((100 * cb.fait) / cb.total) : null, "fine")}</div>`)
         : enConstruction ? `<div class="aller-vide petit">La base de cartes ${TELEPHONE ? "arrive" : "se construit"} : la recherche marchera quand elle sera prête.
             <a href="${esc(tous(brut))}">Voir l'avancement →</a></div>`
@@ -4387,7 +4387,7 @@ function resumeStats(d) {
 }
 
 // ---- base de mana, à la manière de Frank Karsten (2022). Pour chaque sort, les sources de sa couleur qu'il faut pour le
-// lancer à son tour (tour = sa valeur de mana) dans (89 + sa valeur de mana) % des parties, sachant qu'on a assez de
+// lancer à son tour (tour = sa valeur de mana) dans (89 + sa valeur de mana)% des parties, sachant qu'on a assez de
 // terrains : 99 cartes, multijoueur (mulligan gratuit, pioche au tour 1), sa règle de mulligan. SEUILS_SOURCES[L - 30],
 // pour L terrains (30 à 44) : valeur de mana 1 à 7, puis 1 à 5 symboles de la couleur ; 0 : hors de portée. Simulation
 // de 400 000 parties par nombre de sources, qui retrouve le tableau publié par Karsten pour 41 terrains. TERRAINS_TOUR4 :
@@ -5952,7 +5952,7 @@ const MODULES_ATOUTS = [
   ["suggestions", "Suggestions de cartes", "Des recommandations ciblées selon votre commandant, vos combos et votre collection. Triées par pertinence, adaptées à vos couleurs et à votre budget, avec filtres par type, coût et prix."],
   ["budget", "Prix Cardmarket et budget", "Les prix Cardmarket pour vos cartes et vos decks, avec alerte en cas de dépassement de budget. Exportez les cartes manquantes au format liste de souhaits Cardmarket en un clic pour calculer directement votre panier : celles qui dorment dans vos classeurs n'y sont pas, elles sont à prendre, pas à acheter."],
   ["combos", "Combos", "Les combos du deck sont repérées automatiquement, en croisant plusieurs sources : MTGPics (la base de Magic-Ville) et Commander Spellbook."],
-  ["discussion", "Discussion avec Claude (optionnel)", "Un copilote optionnel qui a accès à tout votre Atelier (decks, stats, combos, collection). Il vous aide à faire vos cuts, explorer des synergies ou vérifier des règles complexes. Aucune clé d'API à configurer : il utilise directement votre abonnement Claude payant (Pro ou supérieur). 100 % facultatif : si vous ne l'utilisez pas, ses boutons se masquent en un clic dans les options."],
+  ["discussion", "Discussion avec Claude (optionnel)", "Un copilote optionnel qui a accès à tout votre Atelier (decks, stats, combos, collection). Il vous aide à faire vos cuts, explorer des synergies ou vérifier des règles complexes. Aucune clé d'API à configurer : il utilise directement votre abonnement Claude payant (Pro ou supérieur). 100% facultatif : si vous ne l'utilisez pas, ses boutons se masquent en un clic dans les options."],
 ];
 // les questions des visiteurs (joueurs experts, débutants, non-informaticiens), repliées ; une réponse en HTML commence par « < »
 const FAQ_ATELIER = [
@@ -6421,7 +6421,7 @@ async function attendreBase(z) {
     if (b && b.prete) return lancerRecherche();
     const e = (b && b.construction) || {};
     const pc = e.total ? Math.round((100 * e.fait) / e.total) : null;
-    const texte = `${e.etape || (e.erreur ? "Arrêtée" : "En attente…")}${pc != null ? ` · ${pc} %` : ""}`;
+    const texte = `${e.etape || (e.erreur ? "Arrêtée" : "En attente…")}${pc != null ? ` · ${pc}%` : ""}`;
     const cle = e.erreur ? "!" + e.erreur : `${pc != null}|${e.etape || ""}`, p = $(".base-attente", z);
     if (p && p.dataset.cle === cle) {                    // même étape : seuls la barre et son pourcentage bougent
       if (pc != null) $(".barre-prog > div", p).style.width = pc + "%";
@@ -6522,7 +6522,7 @@ function baseTexte(b) {
   if (!b || !b.prete) return "";
   const e = b.construction || {};
   if (e.actif) {
-    const pc = e.total ? ` · ${Math.round((100 * e.fait) / e.total)} %` : "";
+    const pc = e.total ? ` · ${Math.round((100 * e.fait) / e.total)}%` : "";
     return `<span class="pulse">Mise à jour de la base : ${esc(e.etape || "en cours")}${pc}</span>`;
   }
   return `Base du ${heureCourte(b.date)}${PARTAGE ? "" : ` · <button type="button" class="lien-discret" data-act="maj-base">Mettre à jour</button>`}
@@ -8306,7 +8306,7 @@ function sommaireArticle() {
       if (i === actif) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
     });
     const p = Math.min(1, Math.max(0, -zone.top / Math.max(1, zone.height - haut)));
-    pct.textContent = `${Math.round(p * 100)} %`;
+    pct.textContent = `${Math.round(p * 100)}%`;
     nav.style.setProperty("--som-pct", `${(p * 100).toFixed(1)}%`);
     if (actif === actifAvant) return;
     actifAvant = actif;

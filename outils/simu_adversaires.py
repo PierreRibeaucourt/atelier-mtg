@@ -5,7 +5,7 @@
 Commandant : posé au tour indiqué, il revient 2 tours après chaque mort. `generateur` : tant qu'il est en jeu,
 il crée un jeton 1/1 par tour. `croissance` : il gagne +1/+1 par tour (équipements, auras).
 Interaction, par tour et par adversaire :
-- retrait       : détruit (60 %) ou exile (40 %) la meilleure créature de la table (la tienne si c'est la plus forte) ;
+- retrait       : détruit (60%) ou exile (40%) la meilleure créature de la table (la tienne si c'est la plus forte) ;
 - retrait_perm  : détruit ton meilleur artefact / enchantement (Gift, Aube, Cuve...) ;
 - rase          : rase-board (toutes les créatures), seulement s'il est en retard d'au moins 3 créatures, dès le tour 5 ;
 - cimetiere     : exile ton cimetière (dès que tu y as 4 cartes de créature) ;

@@ -219,7 +219,7 @@ def _attrs(n, cfg):
         s = _src(a.get("src"), cfg)
         if not s:
             return None
-        r = {"src": s, "alt": a.get("alt", "")[:300]}
+        r = {"src": s, "alt": _pourcent(a.get("alt", ""))[:300]}
         for k in ("width", "height"):
             if re.fullmatch(r"\d{1,5}", a.get(k, "")):
                 r[k] = a[k]
@@ -323,9 +323,14 @@ def nettoyer(texte, cfg):
 INSECABLE = " "
 
 
+def _pourcent(t):
+    """Jamais d'espace entre un nombre et « % » : 75%, pas 75 %."""
+    return re.sub(r"(\d)[   ]+%", r"\1%", t)
+
+
 def _typo(t):
     """La typographie française : pas de « ? » ni de « » » seul en début de ligne (comme app.js › insecables)."""
-    t = re.sub(r" ([?!:;»])", INSECABLE + r"\1", t)
+    t = re.sub(r" ([?!:;»])", INSECABLE + r"\1", _pourcent(t))
     return t.replace("« ", "«" + INSECABLE)
 
 
@@ -347,7 +352,7 @@ def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None):
     out = []
     for x in liste:
         if isinstance(x, str):
-            out.append(html.escape(_typo(x) if publier else x, quote=False))
+            out.append(html.escape(_typo(x) if publier else _pourcent(x), quote=False))
             continue
         attrs = dict(x.attrs)
         if publier and x.tag in ("h2", "h3"):
@@ -394,7 +399,7 @@ def _sommaire(titres):
         liste.append(f'<li class="som-n{niveau}"><a href="#{_e(ancre)}">{_e(_typo(libelle))}</a></li>')
     return ('<nav class="art-sommaire" aria-label="Sommaire de l’article">'
             '<button type="button" class="som-entete" aria-expanded="false" aria-controls="som-liste"><span class="som-titre">Sommaire</span>'
-            '<span class="som-courant">Introduction</span><span class="som-pct">0\u202f%</span></button>'
+            '<span class="som-courant">Introduction</span><span class="som-pct">0%</span></button>'
             f'<ol class="som-liste" id="som-liste">{"".join(liste)}</ol></nav>')
 
 

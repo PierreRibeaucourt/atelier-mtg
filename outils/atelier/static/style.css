@@ -508,7 +508,7 @@ select.champ.champ-petit, .moteur select.champ.champ-petit { padding-right: 1.8r
 .tableau tr:last-child td { border-bottom: 0; }
 .defile { overflow-x: auto; }                         /* tableau trop large pour l'écran : il défile, la page non */
 .defile > .tableau { min-width: 40rem; }
-/* jauge d'une couleur (base de mana) : ses sources face au seuil de Karsten (le repère, à 80 % de la piste) */
+/* jauge d'une couleur (base de mana) : ses sources face au seuil de Karsten (le repère, à 80% de la piste) */
 .jauge { display: flex; align-items: center; gap: .6rem; white-space: nowrap; }
 .jauge-piste { position: relative; width: 7rem; height: 8px; border-radius: 4px; background: var(--surface-2); flex: none; }
 .jauge-barre { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
@@ -1782,7 +1782,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
   .art-corps figure > img[src*=".scryfall.io/"]:only-of-type { width: 62%; }
 }
 /* le sommaire d'un article (articles.py › _sommaire, app.js › sommaireArticle), repris de ribeaucourt.fr. Téléphone et
-   écran moyen : une barre repliée, collée sous l'en-tête pendant la lecture (« › Sommaire · section en cours · 42 % », un
+   écran moyen : une barre repliée, collée sous l'en-tête pendant la lecture (« › Sommaire · section en cours · 42% », un
    trait de progression dessous) ; la liste ouverte passe par-dessus le texte. Grand écran : un panneau collant dans la
    marge de droite ; le rail de chaque entrée se remplit pendant la lecture de sa section (--som-lu). */
 @media (prefers-reduced-motion: no-preference) { html:has(.art-sommaire) { scroll-behavior: smooth; } }

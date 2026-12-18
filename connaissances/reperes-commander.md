@@ -66,15 +66,15 @@ contre un terrain (Karsten).
 ## Nombre de terrains
 
 - **Ce que jouent les joueurs** (Playgroup, 43 721 decks) : 36 terrains en médiane, la moitié des decks entre 34 et 37,
-  5 % à 40 ou plus. Médiane 34 sous 2,5 de coût moyen, 37 au-dessus de 3,5.
+  5% à 40 ou plus. Médiane 34 sous 2,5 de coût moyen, 37 au-dessus de 3,5.
 - **Ce que disent les calculs** (Karsten 2022, des millions de parties simulées) : un commandant à 2-3 manas, 42 terrains
   + Anneau solaire ; à 4 manas, 39 terrains + Anneau solaire + 7 artefacts à 2 manas ; à 5 manas, 39 + 8 ; à 6 manas,
   38 + 9. Parties qui finissent vers le tour 5 : 35 à 38 terrains ; parties au-delà du tour 9 : 38-39 terrains et 13-14
   artefacts de mana.
 - **Pourquoi les vraies parties pardonnent** : les mulligans et la pioche en plus. Avec 36 terrains, les joueurs ont
-  4 terrains au tour 4 dans 75 % des parties, quand le calcul brut (hypergéométrique) annonce 62 %. Avec 37 terrains et
-  la règle de mulligan ci-dessous : 3 terrains au tour 3 dans 96 % des parties, 4 au tour 4 dans 84 %, 5 au tour 5
-  dans 66 %.
+  4 terrains au tour 4 dans 75% des parties, quand le calcul brut (hypergéométrique) annonce 62%. Avec 37 terrains et
+  la règle de mulligan ci-dessous : 3 terrains au tour 3 dans 96% des parties, 4 au tour 4 dans 84%, 5 au tour 5
+  dans 66%.
 - **Aucun nombre ne fait gagner davantage** : chez un même joueur, un terrain de plus va avec 0,2 point de victoire en
   moins, trop peu pour en faire une règle. Entre 36 et 39, aucun choix n'est mauvais ; dans le doute, Karsten préfère
   le terrain au sort.
@@ -118,8 +118,8 @@ contre un terrain (Karsten).
 ### Combien de sources pour chaque couleur (Karsten)
 
 Le nombre de sources d'une couleur ne suit PAS la part de cette couleur dans les coûts : c'est la carte la plus
-exigeante qu'on veut lancer à son tour qui le fixe. Karsten vise 90 % des parties pour un sort à 3 manas au tour 3
-(89 % + 1 point par mana : 95 % pour un sort à 6 manas), en supposant qu'on a assez de terrains. Pour 37 terrains, en
+exigeante qu'on veut lancer à son tour qui le fixe. Karsten vise 90% des parties pour un sort à 3 manas au tour 3
+(89% + 1 point par mana : 95% pour un sort à 6 manas), en supposant qu'on a assez de terrains. Pour 37 terrains, en
 multijoueur (calcul refait par l'Atelier ; ses chiffres publiés, pour 41 terrains, sont d'une à trois sources plus haut) :
 
 | Coût du sort | 1 symbole de la couleur | 2 symboles | 3 symboles |
@@ -173,9 +173,9 @@ d'avoir 4 terrains au tour 4, mulligans compris.
 ## Garder ou refaire sa main de départ
 
 En multijoueur, le premier mulligan est gratuit (on remélange et on repioche 7 cartes, sans en mettre dessous).
-Playgroup (344 774 mains gardées) : les joueurs gardent le plus souvent 3 terrains (41 %), puis 2 (27 %) et 4 (21 %).
-Victoires selon les terrains de la main gardée (parties de 4 à 6 joueurs) : 0 terrain 18 %, 1 terrain 25 %, 2 à
-5 terrains 28 %, 6 terrains 24 %, 7 terrains 25 %. D'où la règle :
+Playgroup (344 774 mains gardées) : les joueurs gardent le plus souvent 3 terrains (41%), puis 2 (27%) et 4 (21%).
+Victoires selon les terrains de la main gardée (parties de 4 à 6 joueurs) : 0 terrain 18%, 1 terrain 25%, 2 à
+5 terrains 28%, 6 terrains 24%, 7 terrains 25%. D'où la règle :
 - avec le mulligan gratuit, refaire toute main de 0, 1, 6 ou 7 terrains, et une main de 2 terrains sans ramp ni sort à
   1 ou 2 manas ;
 - ensuite, garder toute main de 2 à 5 terrains : chaque nouveau mulligan coûte une carte ;
@@ -183,7 +183,7 @@ Victoires selon les terrains de la main gardée (parties de 4 à 6 joueurs) : 0 
 
 En duel (pas de mulligan gratuit, pas de pioche au premier tour pour celui qui commence), il faut plus de sources :
 pour un sort à 3 manas, 18 avec un symbole et 28 avec deux, contre 17 et 26 en multijoueur (37 terrains). Le joueur
-qui commence a 3 terrains au tour 3 dans 86 % des parties.
+qui commence a 3 terrains au tour 3 dans 86% des parties.
 
 ## Optimiser par le calcul : main de départ, mulligan, courbe (d'après zombie33)
 

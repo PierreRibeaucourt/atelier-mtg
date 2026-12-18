@@ -156,7 +156,7 @@ def euros(x):
 
 
 def pct(p):
-    return f"{math.floor(p * 100)} %"
+    return f"{math.floor(p * 100)}%"
 
 
 def nom2(vo, fr):
@@ -420,7 +420,7 @@ def c_stats(args):
              + ")" if rep else "")
           + (f" + {', '.join(c['nom'] for c in mdfc)} (verso terrain)" if mdfc else "")
           + f" · coût moyen {mv_moy:.2f}".replace(".", ",")
-          + (f" · 4 terrains au tour 4 : {round(t4 * 100)} % (mulligans compris)" if t4 is not None else "")
+          + (f" · 4 terrains au tour 4 : {round(t4 * 100)}% (mulligans compris)" if t4 is not None else "")
           + f" · prix {euros(d.get('prix_total'))} · Game Changers : {', '.join(d.get('gc') or []) or 'aucun'}")
     courbe = [[c for c in sorts if min(7, math.floor(c["info"].get("mv") or 0)) == k] for k in range(8)]
     print("\nCourbe de mana (sorts des 99) : " + " · ".join(f"{'7+' if k == 7 else k} : {nb(l)}" for k, l in enumerate(courbe)))
@@ -480,7 +480,7 @@ def c_stats(args):
             continue
         pire = b["pire"]
         p, mv = pire["p"], max(1, math.ceil(pire["c"]["info"].get("mv") or 0))
-        print(f"  {k['nom']} : {nb(k['cartes'])} cartes, {k['symboles'] + k['cmd']} symboles ({round(pd * 100)} % de la demande)"
+        print(f"  {k['nom']} : {nb(k['cartes'])} cartes, {k['symboles'] + k['cmd']} symboles ({round(pd * 100)}% de la demande)"
               f" · {_frac(p['t'] + p['a'])} sources pour un sort à {mv} mana{'s' if mv > 1 else ''}"
               f" ({_frac(p['t'])} terrains + {_frac(p['a'])} autres) · il en faut {pire['besoin']} pour la plus exigeante,"
               f" {pire['c']['nom']} {pire['c']['info'].get('cout') or ''} · {_niveau_mana(pire['ecart'])}"
@@ -777,7 +777,7 @@ def _rapport_texte(deck, r, fichier):
         m = reg.get("mesures") or {}
         out.append("  mesures : " + " · ".join(f"{lib} {_mesure(m.get(k), u)}" for k, lib, u in MESURES))
     b = "B" in V
-    out.append("\nVictoires par table" + (" (A / B / écart A − B, ± marge à 95 %)" if b else "") + " :")
+    out.append("\nVictoires par table" + (" (A / B / écart A − B, ± marge à 95%)" if b else "") + " :")
     for t in r["tables"]:
         x = R[t]
         s = f"  {t} : {pct(x['A']['victoire'])}"
