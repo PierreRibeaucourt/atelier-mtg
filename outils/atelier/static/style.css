@@ -2035,6 +2035,47 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
   .ter-echanges .ter-fl { display: none; }
 }
 .art-corps .ter-rien { margin: 1rem 0 0; font-weight: 600; }
+/* trouver son commandant (app.js › blocCommandants) : au téléphone, une carte par ligne (image à gauche, raisons à droite) */
+.art-corps .bloc[data-bloc="commandants"]:empty { min-height: 40rem; }
+.cmd-filtres { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin-bottom: 1rem; }
+.cmd-couleurs .couleurs-choix { flex-wrap: wrap; gap: .35rem; }
+@media (max-width: 639px) { .cmd-couleurs .couleurs-choix button { width: 2.6rem; height: 2.6rem; } }
+.cmd-puces { display: flex; flex-wrap: wrap; gap: .4rem; }
+@media (max-width: 639px) {      /* une seule rangée qui défile : la liste reste près des couleurs */
+  .cmd-puces { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -1rem; padding: 0 1rem .3rem; scrollbar-width: none; }
+}
+.cmd-puce { flex: none; min-height: 2.5rem; padding: .3rem .85rem; border: 1px solid var(--bord); border-radius: 999px; background: var(--surface);
+  color: var(--texte-2); font: inherit; font-size: .9rem; white-space: nowrap; cursor: pointer; }
+.cmd-puce.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); font-weight: 600; }
+.cmd-raccourcis { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cmd-raccourcis .btn { min-height: 2.75rem; padding-inline: .75rem; font-size: .92rem; }
+.cmd-plus { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; }
+.cmd-plus[hidden] { display: none; }
+.cmd-res-t { position: sticky; top: var(--haut-barre, 54px); z-index: 4; display: flex; align-items: center; justify-content: space-between;
+  gap: .6rem; margin: 0 -1rem .8rem; padding: .55rem 1rem; background: var(--surface); border-block: 1px solid var(--bord); }
+.cmd-nb { font-size: .92rem; font-weight: 700; white-space: nowrap; }
+.cmd-tri { width: auto; min-width: 0; max-width: 60%; min-height: 2.5rem; font-size: .92rem; }
+.art-corps .cmd-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem .8rem; }
+@media (min-width: 760px) { .art-corps .cmd-liste { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.8rem 1.1rem; } }
+/* une carte de la galerie : l'image en grand, puis le nom, la popularité, le prix et les styles */
+.art-corps .cmd-carte { display: flex; flex-direction: column; gap: .5rem; margin: 0; min-width: 0; }
+.cmd-img { width: 100%; box-shadow: 0 4px 14px -4px rgba(0,0,0,.45); cursor: zoom-in; }
+.cmd-infos { flex: 1; display: grid; align-content: start; gap: .3rem; min-width: 0; font-size: .88rem; line-height: 1.35; }
+.art-corps .cmd-infos p { margin: 0; }
+.cmd-t { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; font-size: .96rem; line-height: 1.25; }
+.cmd-t .cout { display: inline-flex; gap: 1px; }
+.art-corps .cmd-t .cout img { width: .95rem; height: .95rem; border: 0; border-radius: 50%; }
+.cmd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
+.cmd-pop { display: inline-flex; align-items: center; gap: .4rem; color: var(--texte-2); font-size: .82rem; white-space: nowrap; }
+.cmd-plus [data-barres] { padding-inline: .55rem; }
+.cmd-plus [data-barres] .sg-jauge { gap: 2px; vertical-align: -2px; }
+.cmd-plus [data-barres] .sg-jauge i { width: 5px; }
+.cmd-prix { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cmd-st { color: var(--texte-2); }
+.art-corps .cmd-raison .sym { width: .9rem; height: .9rem; border: 0; vertical-align: -.12rem; }
+.cmd-gc { color: var(--alerte); font-weight: 600; }
+.art-corps a.cmd-voir { display: inline-flex; align-items: center; min-height: 2.5rem; font-size: .9rem; font-weight: 600; text-decoration: none; }
+.cmd-vide { margin: 1rem 0; }
 .art-corps hr { border: 0; border-top: 1px solid var(--bord); margin: 2rem 0; }
 .art-corps .nc { text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
 /* un tableau plus large que l'écran défile seul, sans élargir la page */

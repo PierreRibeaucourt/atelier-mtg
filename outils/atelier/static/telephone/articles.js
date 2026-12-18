@@ -33,7 +33,8 @@
   const TITRE_BREF = "L'essentiel en bref";      // serveur/articles.py › TITRE_BREF
   const TITRE_RENVOI = "À lire aussi";           // serveur/articles.py › TITRE_RENVOI
   const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"],
-    ["terrains", "Familles de terrains"], ["deck-terrains", "Terrains d'un deck"]];
+    ["terrains", "Familles de terrains"], ["deck-terrains", "Terrains d'un deck"],
+    ["commandants", "Trouver mon commandant"]];
   const icone = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ICONES[n] || ""}</svg>`;
   const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
   // comme serveur/articles.py › adresse_de

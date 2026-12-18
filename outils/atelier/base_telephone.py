@@ -5,8 +5,9 @@
 Refait d'abord la base si besoin, comme l'Atelier (recherche.verifier : chaque semaine, ou dès qu'une édition a de
 nouvelles cartes ; base_cartes.json.gz, gardé d'une fois sur l'autre par le dépôt qui publie l'appli), puis écrit
 <dossier>/cartes-<empreinte>.json.gz, <dossier>/noms-<empreinte>.json.gz (les noms des cartes, pour l'aperçu au
-survol : telephone.js › nomsCartes), ceux des articles (gabarit, exemples, terrains : terrains.py) et
-<dossier>/index.json ({format, fichier, date, taille, nb, noms, gabarit, exemples, terrains}). Le téléphone
+survol : telephone.js › nomsCartes), ceux des articles (gabarit, exemples, terrains : terrains.py, commandants :
+commandants.py) et <dossier>/index.json ({format, fichier, date, taille, nb, noms, gabarit, exemples, terrains,
+commandants}). Le téléphone
 la télécharge une fois, puis seulement quand elle change (static/telephone/cartes.js la lit et y cherche).
 
 Allégée : les champs vides ne sont pas écrits, ni l'identifiant Oracle ; chaque impression garde l'identifiant de son
@@ -185,8 +186,10 @@ def ecrire(b, dossier):
         f.write(noms)
     roles = _roles(b)
     import terrains
+    import commandants
     t = _gz(terrains.donnees(b, roles, _illustration)) if roles is not None else None
-    for cle, g in (("gabarit", gabarit(b, roles)), ("exemples", exemples(b, roles)), ("terrains", t)):
+    cm = _gz(commandants.donnees(b, roles, _illustration)) if roles is not None else None
+    for cle, g in (("gabarit", gabarit(b, roles)), ("exemples", exemples(b, roles)), ("terrains", t), ("commandants", cm)):
         if g:
             index[cle] = f"{cle}-{hashlib.sha1(g).hexdigest()[:12]}.json.gz"
             with open(os.path.join(dossier, index[cle]), "wb") as f:

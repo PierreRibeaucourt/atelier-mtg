@@ -708,6 +708,9 @@ class EssaisArticles(unittest.TestCase):
         a = self.poster(titre="Terrains", etat="publie", contenu='<div class="bloc" data-bloc="terrains">Familles</div>'
                         '<div class="bloc" data-bloc="deck-terrains"></div>').json["article"]
         self.assertEqual(a["contenu"], '<div class="bloc" data-bloc="terrains"></div>\n<div class="bloc" data-bloc="deck-terrains"></div>\n')
+        # trouver son commandant
+        a = self.poster(titre="Commandants", etat="publie", contenu='<div class="bloc" data-bloc="commandants">Trouver</div>').json["article"]
+        self.assertEqual(a["contenu"], '<div class="bloc" data-bloc="commandants"></div>\n')
 
     def test_essentiel_en_bref(self):
         # l'encadré du BO reste, avec toujours son titre ; un titre « L'essentiel en bref » collé seul y entre avec sa liste

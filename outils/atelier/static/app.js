@@ -8263,7 +8263,182 @@ function echangesTerrains(d, r) {
     <div class="ter-actions"><button type="button" class="btn btn-accent ter-copier" data-texte="${esc(lignes.join("\n") + "\n")}">Copier la nouvelle liste</button></div>`;
 }
 
-const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains };
+// ---- « commandants » : trouver son commandant (commandants.py). Les couleurs choisies sont son identité exacte ; un
+// style de jeu, le reste replié ; une galerie de cartes (2 colonnes au téléphone, 3 à partir de 760 px)
+let donneesCommandants = null;
+const chargerCommandants = () => donneesCommandants || (donneesCommandants = (async () => {
+  const idx = await indexBase();
+  if (!idx.commandants) throw new Error("L'outil n'est pas encore disponible : réessayez dans quelques heures.");
+  const d = await fichierBase(idx.commandants);
+  const liste = d.c.map(([nom, fr, img, cout, ci, prix, drap, pop, styles, tribu, tribuFr, duo, avec, mv, src], i) => {
+    const ks = d.st.filter((_, j) => styles >> j & 1);
+    const sources = [...String(src).matchAll(/([WUBRG])(\d+)/g)].map((m) => [m[1], +m[2]]);
+    return { i, nom, fr: fr || nom, img, cout, ci, prix: prix < 0 ? null : prix / 100, ub: !!(drap & 1), gc: !!(drap & 2),
+      type: drap & 16 ? "Créature" : drap & 4 ? "Planeswalker" : drap & 8 ? "Véhicule" : "Autre", pop, styles: ks,
+      tribu, tribuFr, duo, avec, mv, sources, maxSrc: Math.max(0, ...sources.map((s) => s[1])) };
+  });
+  return { liste, parNom: new Map(liste.map((x) => [x.nom, x])), date: d.date, ex: d.ex || {} };
+})().catch((e) => { donneesCommandants = null; throw e; }));
+// [libellé du bouton, critère de la recherche « Voir ses cartes »]
+const STYLES_CMD = {
+  jetons: ["Jetons", "fn=repeatable-creature-tokens"], tribu: ["Tribu", ""], cimetiere: ["Cimetière", "fn=reanimate"],
+  sacrifice: ["Sacrifice", "fn=sacrifice-outlet"], artefacts: ["Artefacts", "fn=synergy-artifact"],
+  enchantements: ["Enchantements", "fn=synergy-enchantment"], compteurs: ["Marqueurs +1/+1", "fn=p1-p1-counters-matter"],
+  sorts: ["Sorts", "fn=synergy-instant"], terrains: ["Terrains", "fn=lands-matter"], equipements: ["Équipements et auras", "fn=synergy-equipment"],
+  vie: ["Gain de vie", "fn=lifegain-matters"], attaque: ["Attaque", "fn=attacking-matters"], degats: ["Dégâts directs", "fn=group-slug"],
+  pioche: ["Pioche", "fn=force-draw"], defausse: ["Défausse", "fn=discard-outlet"], blink: ["Blink", "fn=flicker"], vol: ["Vol", "fn=theft"],
+  legendaires: ["Légendaires", "type=legendary"], politique: ["Politique", "fn=group-hug"],
+};
+const POPS_CMD = [1, 2, 3, 4, 5];               // les niveaux à cocher, en barres sur cinq (aucun coché : tous)
+const COUTS_CMD = [["", "Tous"], ["1-2", "1-2"], ["3-4", "3-4"], ["5-6", "5-6"], ["7-99", "7+"]];
+const PRIX_CMD = [[1, "1 €"], [5, "5 €"], [20, "20 €"], [0, "Tout"]];
+const TRIS_CMD = [["pop", "Les plus joués"], ["prix", "Les moins chers"], ["simple", "Les plus simples"], ["hasard", "Au hasard"]];
+const PAGE_CMD = () => (matchMedia("(min-width: 760px)").matches ? 12 : 6);   // deux colonnes à partir de 760 px
+const prefCmd = () => ({ style: "", cout: "", prix: 0, niveaux: [], duo: false, ub: false, tri: "pop", incolore: false, ...(prefArticle().commandants || {}) });
+const majPrefCmd = (m) => majPrefArticle({ commandants: { ...prefCmd(), ...m } });
+// « elfe » → « elfes », « élémental » → « élémentaux »
+const plurielMot = (s) => (/[sxz]$/.test(s) ? s : /al$/.test(s) ? s.slice(0, -2) + "aux" : /eau$/.test(s) ? s + "x" : s + "s");
+const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const nomStyle = (x, k) => (k === "tribu" ? majuscule(plurielMot(x.tribuFr || x.tribu)) : STYLES_CMD[k][0]);
+const DUO_CMD = { p: "Avec un autre partenaire", af: "Avec un autre ami pour toujours", bg: "Avec un Passé (Background)",
+  dr: "Avec un compagnon du Docteur", dc: "Avec un Docteur" };
+function duoCmd(x, D) {
+  if (x.duo === "pa") { const y = D.parNom.get(x.avec); return `Avec ${esc(y ? y.fr : x.avec)}`; }
+  if (x.duo === "pv") return `Avec un autre partenaire « ${esc(x.avec)} »`;
+  return DUO_CMD[x.duo] || "";
+}
+// le style montré en premier : celui qu'on a choisi, sinon le premier du commandant
+const styleCmd = (x, st) => (st && x.styles.includes(st) ? st : x.styles[0] || "");
+// la popularité en barres, comme l'intérêt des suggestions : une barre par cinquième des commandants (5 : les 20% les plus joués)
+const barresCmd = (x) => Math.max(1, Math.ceil(x.pop / 20));
+const jaugeCmd = (n) => `<span class="sg-jauge" aria-hidden="true">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n ? "plein" : ""}"></i>`).join("")}</span>`;
+const popCmd = (x) => `<span class="cmd-pop" role="img" aria-label="Popularité : ${barresCmd(x)} sur 5">Popularité ${jaugeCmd(barresCmd(x))}</span>`;
+// la recherche cherche des bouts de mots : « Rat » trouverait les Pirates ; on exclut ces mots-là (D.ex), en anglais seulement
+function lienCartesCmd(x, st, D) {
+  const k = styleCmd(x, st), p = new URLSearchParams(k && k !== "tribu" ? STYLES_CMD[k][1] : "");
+  if (k === "tribu") { p.set("type", [x.tribu, ...(D.ex[x.tribu] || []).map((w) => "!" + w)].join(" ")); p.set("en", "1"); }
+  p.set("coul", x.ci || "C"); p.set("id", "1"); p.set("prixmax", "2"); p.set("ordre", "pop"); p.set("r", "1");
+  return (PARTAGE.recherche || "/fr/recherche/") + "#/recherche?" + p.toString();
+}
+function blocCommandants(el) {
+  let D = null, montres = PAGE_CMD(), graine = 1, plus = false;
+  el.innerHTML = `<div class="cmd-filtres">
+      <div class="gab-couleurs cmd-couleurs">${choixCouleurs()}</div>
+      <div class="cmd-styles-l"><span class="bloc-titre">Style de jeu</span><div class="cmd-puces" role="group" aria-label="Style de jeu"></div></div>
+      <div class="cmd-raccourcis"></div>
+      <div class="cmd-plus" hidden></div>
+    </div>
+    <div class="cmd-res" aria-live="polite"><p class="muet">Chargement…</p></div>`;
+  const filtres = $(".cmd-filtres", el), zone = $(".cmd-res", el);
+  // la pastille « incolore », après les cinq couleurs
+  $(".couleurs-choix", filtres).insertAdjacentHTML("beforeend", `<button type="button" data-incolore title="incolore">${symbole("C")}</button>`);
+  brancherCouleurs(filtres);
+  $("[data-incolore]", filtres).onclick = () => {
+    const on = !prefCmd().incolore;
+    if (on) majPrefArticle({ couleurs: "", commandants: { ...prefCmd(), incolore: true } }); else majPrefCmd({ incolore: false });
+  };
+  const choisis = () => {
+    const p = prefCmd(), c = couleursArticle(), st = p.style;
+    const [mn, mx] = p.cout ? p.cout.split("-").map(Number) : [0, 99];
+    return D.liste.filter((x) => {
+      if (x.ub && !p.ub) return false;
+      if (p.duo && !x.duo) return false;
+      if (c) { if (p.duo ? ![...x.ci].every((k) => c.includes(k)) : x.ci !== c) return false; }
+      else if (p.incolore && x.ci) return false;
+      if (st && !x.styles.includes(st)) return false;
+      if (x.mv < mn || x.mv > mx) return false;
+      if (p.prix && (x.prix == null || x.prix > p.prix)) return false;
+      if (p.niveaux.length && !p.niveaux.includes(barresCmd(x))) return false;
+      return true;
+    });
+  };
+  const trier = (l) => {
+    const p = prefCmd(), t = p.tri;
+    if (t === "prix") return l.sort((a, b) => (a.prix == null) - (b.prix == null) || (a.prix || 0) - (b.prix || 0) || a.i - b.i);
+    if (t === "simple") return l.sort((a, b) => a.maxSrc - b.maxSrc || a.ci.length - b.ci.length || a.i - b.i);
+    if (t === "hasard") {                       // le même tirage tant qu'on ne relance pas « Au hasard »
+      const h = (x) => { let v = (x.i + 1) * 2654435761 ^ graine; v = Math.imul(v ^ v >>> 16, 2246822507); return (v ^ v >>> 13) >>> 0; };
+      return l.sort((a, b) => h(a) - h(b));
+    }
+    return l.sort((a, b) => a.i - b.i);
+  };
+  const carte = (x, st) => {
+    const reste = st ? x.styles.filter((k) => k !== st) : x.styles;
+    const styles = [...(st && x.styles.includes(st) ? [st] : []), ...reste].slice(0, 3).map((k) => esc(nomStyle(x, k)));
+    const c = couleursArticle(), manque = c && x.duo ? [...c].filter((k) => !x.ci.includes(k)) : [];
+    const raisons = [x.duo ? `${duoCmd(x, D)}${manque.length ? ` pour ajouter ${manque.map(symbole).join("")}` : ""}` : "",
+      x.gc ? `<span class="cmd-gc">Game Changer : bracket 3 minimum</span>` : ""].filter(Boolean);
+    return `<li class="cmd-carte">
+      <span class="gab-carte cmd-img" data-image="${esc(imageScryfall(x.img))}"><img src="${esc(imageScryfall(x.img))}" alt="${esc(x.fr)}" width="488" height="680" loading="lazy"></span>
+      <div class="cmd-infos">
+        <p class="cmd-t"><b>${esc(x.fr)}</b>${mana(x.cout)}</p>
+        <p class="cmd-meta">${popCmd(x)}<span class="cmd-prix">${euros(x.prix)}</span></p>
+        ${styles.length ? `<p class="cmd-st">${styles.join(" · ")}</p>` : ""}
+        ${raisons.map((r) => `<p class="cmd-raison">${r}</p>`).join("")}
+      </div>
+      <a class="cmd-voir" href="${esc(lienCartesCmd(x, st, D))}">Voir ses cartes →</a></li>`;
+  };
+  const dessinerFiltres = () => {
+    const p = prefCmd(), c = couleursArticle();
+    for (const b of $$(".couleurs-choix [data-k]", filtres)) { b.classList.toggle("actif", c.includes(b.dataset.k)); b.setAttribute("aria-pressed", c.includes(b.dataset.k)); }
+    const inc = $("[data-incolore]", filtres);
+    inc.classList.toggle("actif", !c && p.incolore);
+    inc.setAttribute("aria-pressed", !c && p.incolore);
+    $(".cmd-puces", filtres).innerHTML = Object.entries(STYLES_CMD).map(([k, [lib]]) =>
+      `<button type="button" class="cmd-puce${p.style === k ? " actif" : ""}" data-style-cmd="${k}" aria-pressed="${p.style === k}">${esc(lib)}</button>`).join("");
+    const caches = [p.niveaux.length, p.cout, p.prix, p.duo, p.ub].filter(Boolean).length;
+    $(".cmd-raccourcis", filtres).innerHTML = `<button type="button" class="btn cmd-plus-b" aria-expanded="${plus}">Filtres${caches ? ` (${caches})` : ""}</button>`;
+    const zp = $(".cmd-plus", filtres);
+    zp.hidden = !plus;
+    zp.innerHTML = `<div class="ter-max"><span class="bloc-titre">Popularité</span><div class="segments" role="group" aria-label="Popularité">${POPS_CMD.map((v) =>
+      `<button type="button" data-barres="${v}" class="${p.niveaux.includes(v) ? "actif" : ""}" aria-pressed="${p.niveaux.includes(v)}" aria-label="${v} sur 5">${jaugeCmd(v)}</button>`).join("")}</div></div>
+      <div class="ter-max"><span class="bloc-titre">Coût</span><div class="segments" role="group" aria-label="Coût">${COUTS_CMD.map(([v, lib]) =>
+      `<button type="button" data-cout="${v}" class="${p.cout === v ? "actif" : ""}" aria-pressed="${p.cout === v}">${lib}</button>`).join("")}</div></div>
+      <div class="ter-max"><span class="bloc-titre">Prix de la carte</span><div class="segments" role="group" aria-label="Prix de la carte">${PRIX_CMD.map(([v, lib]) =>
+      `<button type="button" data-prix="${v}" class="${p.prix === v ? "actif" : ""}" aria-pressed="${p.prix === v}">${lib}</button>`).join("")}</div></div>
+      <label class="ter-coche"><input type="checkbox" data-duo${p.duo ? " checked" : ""}> Deux commandants</label>
+      <label class="ter-coche"><input type="checkbox" data-ub${p.ub ? " checked" : ""}> Universes Beyond</label>`;
+  };
+  filtres.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.styleCmd) { majPrefCmd({ style: prefCmd().style === b.dataset.styleCmd ? "" : b.dataset.styleCmd }); }
+    else if (b.classList.contains("cmd-plus-b")) { plus = !plus; dessinerFiltres(); }
+    else if (b.dataset.cout != null) majPrefCmd({ cout: b.dataset.cout });
+    else if (b.dataset.prix != null) majPrefCmd({ prix: +b.dataset.prix });
+    else if (b.dataset.barres != null) {
+      const v = +b.dataset.barres, n = prefCmd().niveaux;
+      majPrefCmd({ niveaux: n.includes(v) ? n.filter((k) => k !== v) : [...n, v].sort() });
+    }
+  });
+  filtres.addEventListener("change", (ev) => {
+    if (ev.target.matches("[data-duo]")) majPrefCmd({ duo: ev.target.checked });
+    if (ev.target.matches("[data-ub]")) majPrefCmd({ ub: ev.target.checked });
+  });
+  const dessiner = () => {
+    dessinerFiltres();
+    if (!D) return;
+    const p = prefCmd(), l = trier(choisis()), st = p.style;
+    zone.innerHTML = `<div class="cmd-res-t"><span class="cmd-nb">${l.length.toLocaleString("fr-FR")} commandant${l.length > 1 ? "s" : ""}</span>
+      <select class="champ cmd-tri" aria-label="Trier">${TRIS_CMD.map(([k, lib]) => `<option value="${k}"${p.tri === k ? " selected" : ""}>${lib}</option>`).join("")}</select></div>
+      ${l.length ? `<ul class="cmd-liste">${l.slice(0, montres).map((x) => carte(x, st)).join("")}</ul>` : `<p class="muet cmd-vide">Aucun commandant avec ces réglages.</p>`}
+      ${l.length > montres ? `<div class="ter-actions"><button type="button" class="btn cmd-encore">Voir ${Math.min(PAGE_CMD(), l.length - montres)} de plus</button></div>` : ""}`;
+    $(".cmd-tri", zone).onchange = (ev) => { if (ev.target.value === "hasard") graine = (Math.random() * 2 ** 31) | 0; majPrefCmd({ tri: ev.target.value }); };
+    const enc = $(".cmd-encore", zone);
+    if (enc) enc.onclick = () => { montres += PAGE_CMD(); dessiner(); };
+  };
+  // un réglage change : on repart des premiers résultats
+  document.addEventListener("pref-article", () => {
+    if (couleursArticle() && prefCmd().incolore) { majPrefCmd({ incolore: false }); return; }
+    montres = PAGE_CMD();
+    dessiner();
+  });
+  dessiner();
+  chargerCommandants().then((d) => { D = d; dessiner(); }).catch((e) => { zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`; });
+}
+
+const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains,
+  commandants: blocCommandants };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];
