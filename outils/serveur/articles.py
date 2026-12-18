@@ -334,6 +334,23 @@ def _typo(t):
     return t.replace("« ", "«" + INSECABLE)
 
 
+BREF = "l'essentiel en bref"        # le résumé en haut de chaque article porte toujours ce titre
+
+
+def _bref(noeuds):
+    """Le titre « L'essentiel en bref » et ce qui le suit jusqu'au titre suivant : dans un encadré mis en avant
+    (style.css › .art-bref)."""
+    for i, x in enumerate(noeuds):
+        if not isinstance(x, str) and x.tag == "h2" and " ".join(_texte(x).replace("’", "'").split()).lower() == BREF:
+            j = i + 1
+            while j < len(noeuds) and (isinstance(noeuds[j], str) or noeuds[j].tag not in ("h2", "h3")):
+                j += 1
+            encadre = _Noeud("div", {"class": "art-bref"})
+            encadre.enfants = noeuds[i:j]
+            return noeuds[:i] + [encadre] + noeuds[j:]
+    return noeuds
+
+
 def _ancre(texte, vues):
     s = unicodedata.normalize("NFD", texte).encode("ascii", "ignore").decode().lower()
     s = base = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60].strip("-") or "section"
@@ -384,7 +401,7 @@ def publiable(texte, cfg, sommaire=None):
     lecteur = _Lecteur()
     lecteur.feed(texte)
     lecteur.close()
-    return _ecrire_noeuds(_propre(lecteur.racine, cfg), publier=True, ancres=set(), sommaire=sommaire)
+    return _ecrire_noeuds(_bref(_propre(lecteur.racine, cfg)), publier=True, ancres=set(), sommaire=sommaire)
 
 
 def _sommaire(titres):

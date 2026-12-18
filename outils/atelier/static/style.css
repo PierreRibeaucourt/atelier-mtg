@@ -1766,6 +1766,13 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-corps li > :is(ul, ol) { margin: .3rem 0; }
 .art-corps a { color: var(--accent); }
 .art-corps blockquote { margin: 1.2rem 0; padding: .1rem 0 .1rem 1rem; border-left: 3px solid var(--accent); color: var(--texte-2); }
+/* « L'essentiel en bref », en haut de chaque article (articles.py › _bref) : l'encadré qu'on lit d'abord */
+.art-corps .art-bref { margin: 1.6rem 0 2.2rem; padding: 1rem 1.1rem 1.05rem; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-left: 4px solid var(--accent); border-radius: var(--rayon); background: var(--accent-doux); }
+.art-corps .art-bref h2 { margin: 0 0 .5rem; font-size: 1.2rem; color: var(--accent); }
+.art-corps .art-bref :is(p, ul, ol) { margin: .5rem 0 0; }
+.art-corps .art-bref li { margin: .5rem 0 0; line-height: 1.55; }
+.art-corps .art-bref li::marker { color: var(--accent); font-weight: 700; }
 .art-corps figure { margin: 1.5rem 0; }
 .art-corps figure img { margin: 0 auto; }
 .art-corps figcaption { margin-top: .45rem; font-size: .85rem; color: var(--texte-2); text-align: center; }
