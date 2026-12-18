@@ -7462,14 +7462,14 @@ const ROLES_EXEMPLES = ["commandant", "terrains", "ramp", "pioche", "reponses", 
 
 // le gabarit des 100 cartes : une case par carte, coloriée par rôle. En haut, collés sous la barre du site tant que le
 // bloc est à l'écran, les couleurs et le style du deck ; toucher un rôle déplie juste sous sa ligne 4 de ses cartes dans
-// ces couleurs et le lien vers toutes les autres (le commandant, ouvert d'abord) : on voit ce que change chaque réglage
+// ces couleurs et le lien vers toutes les autres (les terrains, ouverts d'abord) : on voit ce que change chaque réglage
 const TOUT_ROLE = { commandant: "Tous les commandants", terrains: "Tous les terrains", ramp: "Toutes les cartes de ramp",
   pioche: "Toutes les cartes de pioche", reponses: "Toutes les réponses ciblées", balayages: "Tous les rase-board" };
 const CHEVRON_ROLE = `<svg class="gab-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
 function blocGabarit(el) {
   let vu = "";                                       // le rôle montré (survol, toucher) : les autres s'effacent
-  let ouvert = "commandant", ex = null, montre = ""; // le rôle déplié ; les exemples, une fois chargés ; les cartes du volet
+  let ouvert = "terrains", ex = null, montre = "";   // le rôle déplié ; les exemples, une fois chargés ; les cartes du volet
   let lignes = [];
   el.innerHTML = `<div class="gab-barre"><div class="gab-couleurs">${choixCouleurs()}</div>${segmentsStyle(styleArticle())}</div>
     <div class="gab"><div class="gab-grille" role="img"></div><ul class="gab-legende"></ul></div>`;
