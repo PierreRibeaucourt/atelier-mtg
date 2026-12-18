@@ -1773,6 +1773,21 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-corps .art-bref :is(p, ul, ol) { margin: .5rem 0 0; }
 .art-corps .art-bref li { margin: .5rem 0 0; line-height: 1.55; }
 .art-corps .art-bref li::marker { color: var(--accent); font-weight: 700; }
+/* un renvoi vers un autre article (articles.py › _renvoi ; dans le BO, articles.js › dessinerRenvoi) : toute la carte est le lien */
+.art-corps .art-renvoi { display: block; margin: 1.6rem 0; }
+.art-corps .art-renvoi-lien { display: flex; color: var(--texte); text-decoration: none; background: var(--surface); border: 1px solid var(--bord);
+  border-radius: var(--rayon); overflow: hidden; transition: border-color .15s; }
+.art-corps .art-renvoi-lien:hover { border-color: var(--accent); }
+.art-corps .art-renvoi-lien:hover .art-renvoi-titre { color: var(--accent); }
+.art-corps .art-renvoi-img { flex: 0 0 6.5rem; width: 6.5rem; height: auto; object-fit: cover; border: 0;
+  border-right: 1px solid var(--bord); border-radius: 0; object-position: 78% 50%; }
+.art-corps .art-renvoi-texte { display: flex; flex-direction: column; gap: .2rem; min-width: 0; padding: .75rem .95rem .8rem; }
+.art-corps .art-renvoi-sur { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.art-corps .art-renvoi-sur .bo-etat { margin-left: .3rem; }
+.art-corps .art-renvoi-titre { font-size: 1.02rem; font-weight: 700; line-height: 1.3; }
+.art-corps .art-renvoi-desc { font-size: .88rem; line-height: 1.45; color: var(--texte-2); display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 640px) { .art-corps .art-renvoi-img { flex-basis: 10rem; width: 10rem; } }
 .art-corps figure { margin: 1.5rem 0; }
 .art-corps figure img { margin: 0 auto; }
 .art-corps figcaption { margin-top: .45rem; font-size: .85rem; color: var(--texte-2); text-align: center; }
@@ -2105,6 +2120,13 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .bo-corps img { cursor: pointer; }
 .art-corps.bo-corps .bloc { min-height: 0; padding: .9rem 1rem; border-style: dashed; color: var(--texte-2); font-weight: 600; user-select: none; }
 .bo-corps .bloc::before { content: "Bloc interactif : " attr(data-nom); }
+.art-corps.bo-corps .bloc[data-bloc="renvoi"] { padding: 0; border: 0; background: none; font-weight: inherit; color: inherit; cursor: pointer; }
+.bo-corps .bloc[data-bloc="renvoi"]::before { content: none; }
+.bo-corps .bloc[data-bloc="renvoi"] img { cursor: pointer; }
+.bo-corps .art-renvoi-lien.manquant { padding: .9rem 1rem; color: var(--texte-2); border-style: dashed; }
+.bo-renvois { display: grid; gap: .5rem; }
+.bo-renvois .btn { justify-content: space-between; gap: .8rem; text-align: left; white-space: normal; }
+.bo-renvois .btn.actif { border-color: var(--accent); }
 .bo-corps .art-bref > h2 { cursor: default; user-select: none; }      /* son titre ne change pas (articles.js › basculerBref) */
 .bo-blocs { display: grid; gap: .5rem; }
 .bo-corps figcaption:has(> br:only-child)::before { content: "Légende"; color: var(--texte-2); opacity: .55; }

@@ -10,6 +10,8 @@
 // au serveur. Ce qui n'est pas encore enregistré est gardé dans ce navigateur (localStorage) et revient à la réouverture.
 // « Aperçu » montre l'article tel qu'il sera publié, blocs interactifs compris, sans rien enregistrer (apercu).
 // « L'essentiel en bref », le résumé en haut de chaque article, est un encadré (<div class="art-bref">) posé par son bouton.
+// Un renvoi vers un autre article (<div class="bloc" data-bloc="renvoi" data-article="<n>">) : une carte, écrite par le
+// serveur avec le titre, l'image et la description de cet article ; sur le site seulement une fois cet article publié.
 (() => {
   const T = window.TELEPHONE;
   const LARGEUR_IMAGE = 1600;
@@ -24,10 +26,12 @@
     carte: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7.5h6M9 17h6"/><circle cx="12" cy="12" r="2.2"/>',
     bloc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/>',
     bref: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9h10M7 12h10M7 15h6"/>',
+    renvoi: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M8 12h8M13 9l3 3-3 3"/>',
     oeil: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   };
   // les blocs interactifs qu'un article peut contenir (serveur/articles.py › BLOCS_INTERACTIFS, app.js › BLOCS_ARTICLE)
   const TITRE_BREF = "L'essentiel en bref";      // serveur/articles.py › TITRE_BREF
+  const TITRE_RENVOI = "À lire aussi";           // serveur/articles.py › TITRE_RENVOI
   const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"],
     ["terrains", "Familles de terrains"], ["deck-terrains", "Terrains d'un deck"]];
   const icone = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ICONES[n] || ""}</svg>`;
@@ -71,7 +75,7 @@
     const vide = { id: null, maj: null, titre: "", adresse: "", categorie: "", titre_seo: "", description: "", image: "",
       contenu: "", etat: "brouillon", publie: 0, url: "" };
     ed = { a: a || vide, sale: false, enCours: false, plage: null, categories: l.categories || CATEGORIES,
-      connus: (a && a.apercus) || {}, recherches: new Map() };
+      connus: (a && a.apercus) || {}, recherches: new Map(), articles: new Map((l.articles || []).map((y) => [String(y.id), y])) };
     const x = ed.a;
     vue.innerHTML = `<div class="bo bo-edition">
       <div class="bo-barre">
@@ -103,6 +107,7 @@
             <button type="button" data-cmd="tableau" title="Tableau" aria-label="Tableau">${icone("tableau")}</button>
             <button type="button" data-cmd="bloc" title="Bloc interactif" aria-label="Bloc interactif">${icone("bloc")}</button>
             <button type="button" data-cmd="bref" title="${TITRE_BREF}" aria-label="${TITRE_BREF}">${icone("bref")}</button>
+            <button type="button" data-cmd="renvoi" title="Renvoi vers un article" aria-label="Renvoi vers un article">${icone("renvoi")}</button>
           </div>
           <div class="bo-outils bo-outils-tableau" hidden>
             <button type="button" data-tab="ligne">+ Ligne</button><button type="button" data-tab="colonne">+ Colonne</button>
@@ -265,6 +270,8 @@
       envoyerImages(f);
     });
     corps.addEventListener("click", (ev) => {
+      const r = ev.target.closest('.bloc[data-bloc="renvoi"]');
+      if (r) return modaleRenvoi(r);
       const img = ev.target.closest("img");
       if (img) return modaleImage(img);
     });
@@ -354,6 +361,7 @@
     else if (c === "image") return $("#bo-fichier").click();
     else if (c === "bloc") return modaleBloc();
     else if (c === "bref") return basculerBref();
+    else if (c === "renvoi") return modaleRenvoi(null);
     else if (c === "tableau") {
       const cellules = (b) => Array.from({ length: 3 }, () => `<${b}><br></${b}>`).join("");
       document.execCommand("insertHTML", false, `<table><thead><tr>${cellules("th")}</tr></thead><tbody><tr>${cellules("td")}</tr><tr>${cellules("td")}</tr></tbody></table><p><br></p>`);
@@ -442,7 +450,7 @@
   function figerBlocs() {
     for (const b of $$("#bo-corps .bloc[data-bloc]")) {
       b.contentEditable = "false";
-      b.dataset.nom = nomBloc(b.dataset.bloc);
+      if (b.dataset.bloc === "renvoi") dessinerRenvoi(b); else b.dataset.nom = nomBloc(b.dataset.bloc);
     }
     for (const h of $$("#bo-corps .art-bref > h2")) { h.textContent = TITRE_BREF; h.contentEditable = "false"; }
   }
@@ -459,6 +467,49 @@
           modifie();
         };
       });
+    });
+  }
+
+  // ------------------------------------------------------------------ renvoi vers un autre article
+  // La carte comme sur la page (serveur/articles.py › _renvoi, style.css › .art-renvoi) ; « Brouillon » : elle n'apparaîtra
+  // sur le site qu'une fois cet article publié. Le bouton la pose (à la place d'un paragraphe vide, sinon après le bloc où
+  // l'on est) ; un clic dessus change l'article visé, ou la retire.
+  function dessinerRenvoi(b) {
+    const x = ed && ed.articles.get(b.dataset.article);
+    b.innerHTML = x ? `<span class="art-renvoi-lien">${x.image ? `<img class="art-renvoi-img" src="${esc(x.image)}" alt="">` : ""}
+      <span class="art-renvoi-texte"><span class="art-renvoi-sur">${TITRE_RENVOI}${x.etat === "publie" ? "" : ' <span class="bo-etat">Brouillon</span>'}</span>
+      <span class="art-renvoi-titre">${esc(x.titre)}</span>${x.description ? `<span class="art-renvoi-desc">${esc(x.description)}</span>` : ""}</span></span>`
+      : `<span class="art-renvoi-lien manquant">Article introuvable</span>`;
+  }
+  function modaleRenvoi(bloc) {
+    const plage = plageCourante(), autres = [...ed.articles.values()].filter((x) => String(x.id) !== String(ed.a.id));
+    if (!bloc && !autres.length) return toast("Aucun autre article.");
+    ouvrirModale(`<h2>Renvoi vers un article</h2>
+      <div class="bo-renvois">${autres.map((x) => `<button type="button" class="btn${bloc && bloc.dataset.article === String(x.id) ? " actif" : ""}" data-article="${x.id}">
+        <span>${esc(x.titre)}</span>${x.etat === "publie" ? "" : '<span class="bo-etat">Brouillon</span>'}</button>`).join("")}
+        ${bloc ? `<button type="button" class="btn btn-discret btn-danger" data-retirer>Retirer le renvoi</button>` : ""}</div>`, (m) => {
+      $$("[data-article]", m).forEach((b) => {
+        b.onclick = () => {
+          fermerModale();
+          if (bloc) { bloc.dataset.article = b.dataset.article; dessinerRenvoi(bloc); return modifie(); }
+          const corps = $("#bo-corps"), r = document.createElement("div");
+          remettre(plage);
+          r.className = "bloc";
+          r.dataset.bloc = "renvoi";
+          r.dataset.article = b.dataset.article;
+          let haut = elementCourant();
+          while (haut && haut.parentElement !== corps) haut = haut.parentElement;
+          if (haut && haut.tagName === "P" && !haut.textContent.trim() && !haut.querySelector("img")) haut.replaceWith(r);
+          else if (haut) haut.after(r);
+          else corps.append(r);
+          if (!r.nextElementSibling || r.nextElementSibling.matches(".bloc, .art-bref, figure, table")) r.insertAdjacentHTML("afterend", "<p><br></p>");
+          figerBlocs();
+          if (r.nextElementSibling.tagName === "P") placer(r.nextElementSibling);
+          modifie();
+        };
+      });
+      const x = $("[data-retirer]", m);
+      if (x) x.onclick = () => { fermerModale(); bloc.remove(); modifie(); };
     });
   }
 

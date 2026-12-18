@@ -557,13 +557,15 @@ def creer(reglages):
     @connecte
     @redacteur
     def liste_articles():
-        """{articles: [{id, adresse, titre, categorie, etat, maj, publie, url}], categories}, du dernier modifié au premier."""
+        """{articles: [{id, adresse, titre, categorie, etat, maj, publie, description, image, url}], categories}, du dernier
+        modifié au premier (description et image : pour les renvois d'un article vers un autre)."""
         articles_prets()
         with base.session() as s:
-            lignes = s.tous("SELECT id, adresse, titre, categorie, etat, maj, publie FROM articles ORDER BY maj DESC")
+            lignes = s.tous("SELECT id, adresse, titre, categorie, etat, maj, publie, description, image FROM articles "
+                            "ORDER BY maj DESC")
         cats = sorted({x[3] for x in lignes if x[3]} | set(CATEGORIES))
-        return jsonify(articles=[dict(id=i, adresse=a, titre=ti, categorie=c, etat=e, maj=m, publie=p, url=cfg_articles.url + a + "/")
-                                 for i, a, ti, c, e, m, p in lignes], categories=cats)
+        return jsonify(articles=[dict(id=i, adresse=a, titre=ti, categorie=c, etat=e, maj=m, publie=p, description=d, image=im,
+                                      url=cfg_articles.url + a + "/") for i, a, ti, c, e, m, p, d, im in lignes], categories=cats)
 
     @app.get("/articles/<int:ident>")
     @connecte
@@ -643,7 +645,8 @@ def creer(reglages):
                 adresse = articles.adresse_de(champs["titre"])
             x = dict(champs, id=a["id"] if a else None, adresse=adresse, publie=(a["publie"] if a else 0) or t, modifie=t)
             try:
-                url = articles.ecrire_apercu(cfg_articles, x, articles_publies(s))
+                tous = [dict(zip(CHAMPS_ARTICLE, r)) for r in s.tous(f"SELECT {', '.join(CHAMPS_ARTICLE)} FROM articles")]
+                url = articles.ecrire_apercu(cfg_articles, x, articles_publies(s), tous)
             except (OSError, RuntimeError, ValueError) as e:
                 raise Refus(f"Aperçu non écrit : {e}", 500) from None
         return jsonify(url=cfg_articles.origine + url)

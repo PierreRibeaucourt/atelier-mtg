@@ -721,6 +721,41 @@ class EssaisArticles(unittest.TestCase):
         self.assertEqual(a["contenu"], '<div class="art-bref"><h2>L\'essentiel en bref</h2>\n<ul><li>a</li>\n</ul>\n</div>\n'
                          '<h2>Suite</h2>\n<p>b</p>\n')
 
+    def test_renvoi(self):
+        # un renvoi vers un autre article : gardé vide (ce que le BO y montre part) ; sans numéro valable, il part en entier
+        cible = self.poster(titre="Quels terrains jouer ?", description="Les terrains, famille par famille.",
+                            image="https://exemple.fr/une.jpg", etat="publie").json["article"]
+        brouillon = self.poster(titre="La base de mana").json["article"]
+        bloc = lambda n, x="": f'<div class="bloc" data-bloc="renvoi" data-article="{n}" contenteditable="false">{x}</div>'  # noqa: E731
+        a = self.poster(titre="Avec renvois", etat="publie", contenu='<p>Avant</p>' + bloc(cible["id"], "<span>À lire aussi</span><img src="
+                        '"https://exemple.fr/x.jpg"><span>Titre</span>') + bloc(brouillon["id"]) + bloc("x", "Texte") + bloc(999)
+                        + '<div data-bloc="renvoi">Rien</div>').json["article"]
+        self.assertEqual(a["contenu"], f'<p>Avant</p>\n<div class="bloc" data-bloc="renvoi" data-article="{cible["id"]}"></div>\n'
+                         f'<div class="bloc" data-bloc="renvoi" data-article="{brouillon["id"]}"></div>\n'
+                         '<div class="bloc" data-bloc="renvoi" data-article="999"></div>\n')
+        page = lambda: self.lire("articles", a["adresse"], "index.html")                                            # noqa: E731
+        p = page()
+        self.assertIn('<aside class="art-renvoi"><a class="art-renvoi-lien" href="/fr/articles/quels-terrains-jouer/">'
+                      '<img class="art-renvoi-img" src="https://exemple.fr/une.jpg" alt="" loading="lazy" decoding="async">'
+                      '<span class="art-renvoi-texte"><span class="art-renvoi-sur">À lire aussi</span>'
+                      '<span class="art-renvoi-titre">Quels terrains jouer ?</span>'
+                      '<span class="art-renvoi-desc">Les terrains, famille par famille.</span></span></a></aside>', p)
+        self.assertEqual(p.count("art-renvoi-lien"), 1)                  # le brouillon et l'article inconnu : rien
+        self.assertNotIn('data-bloc="renvoi"', p)
+        # l'article visé publié : le renvoi apparaît ; retiré du site : il disparaît
+        b = self.poster(titre="La base de mana", id=brouillon["id"], maj=brouillon["maj"], etat="publie").json["article"]
+        self.assertIn('href="/fr/articles/la-base-de-mana/"', page())
+        self.assertEqual(page().count("art-renvoi-lien"), 2)
+        self.poster(titre="La base de mana", id=b["id"], maj=b["maj"], etat="brouillon")
+        self.assertNotIn('href="/fr/articles/la-base-de-mana/"', page())
+        # l'aperçu montre aussi les renvois vers un brouillon, marqués
+        r = self.c.post("/articles/apercu", json={"titre": "Essai", "contenu": bloc(brouillon["id"])}, headers=self.h).json
+        apercu = self.lire(*r["url"][len("https://atelier-mtg.com/fr/"):].split("/"), "index.html")
+        self.assertIn('<span class="art-renvoi-sur">À lire aussi <span class="bo-etat">Brouillon</span></span>', apercu)
+        # la liste du BO donne de quoi les montrer
+        x = next(x for x in self.c.get("/articles", headers=self.h).json["articles"] if x["id"] == cible["id"])
+        self.assertEqual((x["description"], x["image"]), ("Les terrains, famille par famille.", "https://exemple.fr/une.jpg"))
+
     def test_apercu(self):
         racine = "https://atelier-mtg.com/fr/"
         lire = lambda u, f="index.html": self.lire(*u[len(racine):].split("/"), f)       # noqa: E731

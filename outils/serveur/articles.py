@@ -123,6 +123,10 @@ BLOCS = {"p", "h2", "h3", "ul", "ol", "li", "blockquote", "figure", "figcaption"
          "td", "hr", "div"}
 # les blocs interactifs (<div class="bloc" data-bloc="…">, vides) que app.js › blocsArticle dessine dans la page
 BLOCS_INTERACTIFS = {"couleurs", "gabarit", "analyse", "terrains", "deck-terrains"}
+# le renvoi vers un autre article (<div class="bloc" data-bloc="renvoi" data-article="<n>">, vide) : le serveur l'écrit
+# dans la page (_renvoi), avec le titre, l'image et la description de cet article ; rien tant qu'il n'est pas publié
+RENVOI = "renvoi"
+BLOCS_GARDES = BLOCS_INTERACTIFS | {RENVOI}
 EN_LIGNE = {"strong", "em", "a", "span", "br", "img", "s"}
 RENOMMER = {"b": "strong", "i": "em", "h1": "h2", "h4": "h3", "h5": "h3", "h6": "h3", "strike": "s", "del": "s"}
 VIDES = {"br", "img", "hr"}
@@ -157,7 +161,7 @@ class _Lecteur(HTMLParser):
             return
         if self.jete:
             return
-        if tag == "div" and dict(attrs).get("data-bloc") not in BLOCS_INTERACTIFS and not (
+        if tag == "div" and dict(attrs).get("data-bloc") not in BLOCS_GARDES and not (
                 _classe_bref(attrs) and not any(n.tag == "div" for n in self.pile)):
             tag = "p"                                     # un bloc quelconque : un paragraphe (vide, il disparaît)
         if tag not in BLOCS and tag not in EN_LIGNE:
@@ -243,6 +247,9 @@ def _attrs(n, cfg):
     if n.tag == "div":
         if a.get("data-bloc") in BLOCS_INTERACTIFS:
             return {"class": "bloc", "data-bloc": a["data-bloc"]}
+        if a.get("data-bloc") == RENVOI:                    # sans article (ou un numéro douteux), il part
+            n_ = a.get("data-article", "").strip()
+            return {"class": "bloc", "data-bloc": RENVOI, "data-article": n_} if re.fullmatch(r"[1-9]\d{0,8}", n_) else None
         return {"class": "art-bref"} if _classe_bref(a) else None
     return {}
 
@@ -255,7 +262,8 @@ def _propre(n, cfg, parent="#racine"):
             res.append(e)
             continue
         attrs = _attrs(e, cfg)
-        enfants = [] if attrs and attrs.get("data-bloc") else _propre(e, cfg, e.tag)   # un bloc interactif : vide
+        # un bloc (interactif, renvoi) : vide ; ce que le BO y montre part, même s'il est refusé
+        enfants = [] if e.tag == "div" and e.attrs.get("data-bloc") in BLOCS_GARDES else _propre(e, cfg, e.tag)
         if attrs is None:                       # balise refusée (lien douteux, span ordinaire) : son contenu reste
             res.extend(enfants)
             continue
@@ -385,13 +393,16 @@ def _texte(n):
     return "".join(e if isinstance(e, str) else _texte(e) for e in n.enfants)
 
 
-def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None):
+def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None, renvois=None):
     out = []
     for x in liste:
         if isinstance(x, str):
             out.append(html.escape(_typo(x) if publier else _pourcent(x), quote=False))
             continue
         attrs = dict(x.attrs)
+        if publier and x.tag == "div" and attrs.get("data-bloc") == RENVOI:
+            out.append((renvois or {}).get(attrs.get("data-article"), ""))
+            continue
         if publier and x.tag in ("h2", "h3"):
             attrs["id"] = _ancre(_texte(x), ancres)
             if sommaire is not None and _texte(x).strip():
@@ -406,7 +417,7 @@ def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None):
         a = "".join(f' {k}="{html.escape(v, quote=True)}"' for k, v in attrs.items())
         out.append(f"<{x.tag}{a}>")
         if x.tag not in VIDES:
-            out.append(_ecrire_noeuds(x.enfants, publier, ancres, sommaire))
+            out.append(_ecrire_noeuds(x.enfants, publier, ancres, sommaire, renvois))
             out.append(f"</{x.tag}>")
         if publier and x.tag == "table":
             out.append("</div>")
@@ -415,13 +426,14 @@ def _ecrire_noeuds(liste, publier=False, ancres=None, sommaire=None):
     return "".join(out)
 
 
-def publiable(texte, cfg, sommaire=None):
+def publiable(texte, cfg, sommaire=None, renvois=None):
     """Le HTML gardé, prêt pour la page : typographie, ancres des titres, images différées, liens sortants. sommaire : une
-    liste où ranger les titres [(ancre, texte, 2 ou 3)]."""
+    liste où ranger les titres [(ancre, texte, 2 ou 3)] ; renvois : {numéro d'article: son renvoi (_renvoi)}, ceux qui
+    n'y sont pas ne s'écrivent pas."""
     lecteur = _Lecteur()
     lecteur.feed(texte)
     lecteur.close()
-    return _ecrire_noeuds(_bref(_propre(lecteur.racine, cfg)), publier=True, ancres=set(), sommaire=sommaire)
+    return _ecrire_noeuds(_bref(_propre(lecteur.racine, cfg)), publier=True, ancres=set(), sommaire=sommaire, renvois=renvois)
 
 
 def _sommaire(titres):
@@ -558,6 +570,22 @@ def _carte(cfg, a, titre="h3"):
             + "</div></article>")
 
 
+TITRE_RENVOI = "À lire aussi"
+
+
+def _renvoi(cfg, a, brouillon=False):
+    """Le renvoi vers l'article a, dans le texte d'un autre (style.css › .art-renvoi) : son image, son titre et sa
+    description, toute la carte est le lien. brouillon : dans un aperçu, un article pas encore publié (marqué)."""
+    img = (f'<img class="art-renvoi-img" src="{_e(a["image"])}" alt="" loading="lazy" decoding="async">'
+           if a.get("image") else "")
+    marque = ' <span class="bo-etat">Brouillon</span>' if brouillon else ""
+    return (f'<aside class="art-renvoi"><a class="art-renvoi-lien" href="{_lien(cfg, a)}">{img}<span class="art-renvoi-texte">'
+            f'<span class="art-renvoi-sur">{TITRE_RENVOI}{marque}</span>'
+            f'<span class="art-renvoi-titre">{_e(_typo(a["titre"]))}</span>'
+            + (f'<span class="art-renvoi-desc">{_e(_typo(a["description"]))}</span>' if a.get("description") else "")
+            + "</span></a></aside>")
+
+
 def _page(cfg, dossier, donnees, tete, corps, titre, titre_og, description, url, image, actif=True, type_og="article"):
     """index.html et donnees.js, d'après le modèle de site_atelier.py. titre : celui de l'onglet et de Google ; titre_og :
     celui du partage (sans « | Atelier MTG », le nom du site est à part) ; image : _image_og ; type_og : « website »
@@ -590,9 +618,10 @@ def _ld(objet):
             + json.dumps(objet, ensure_ascii=False, indent=2).replace("</", "<\\/") + "\n  </script>")
 
 
-def ecrire_article(cfg, a, recents, apercu=None):
+def ecrire_article(cfg, a, recents, apercu=None, cibles=None):
     """La page d'un article publié. a : l'article (champs de la base) ; recents : les derniers publiés ; apercu : le nom
-    du dossier de l'aperçu (ecrire_apercu), pour l'y écrire à la place, non indexée et marquée « Aperçu »."""
+    du dossier de l'aperçu (ecrire_apercu), pour l'y écrire à la place, non indexée et marquée « Aperçu » ; cibles : les
+    articles vers lesquels ses renvois peuvent mener (par défaut, les publiés : recents)."""
     base = json.loads(_modele(cfg, "article.json"))
     site = base["site"]
     url = cfg.url + a["adresse"] + "/"
@@ -607,7 +636,9 @@ def ecrire_article(cfg, a, recents, apercu=None):
         _e(site["auteur"]["name"])) if x)
     une = (f'<figure class="art-une"><img src="{_e(a["image"])}" alt="" decoding="async"></figure>' if a.get("image") else "")
     titres = []
-    contenu = publiable(a["contenu"], cfg, titres)
+    renvois = {str(x["id"]): _renvoi(cfg, x, x.get("etat", "publie") != "publie")
+               for x in (recents if cibles is None else cibles) if x["id"] != a.get("id")}
+    contenu = publiable(a["contenu"], cfg, titres, renvois)
     corps = (f'<article class="a-propos art">'
              f'<nav class="fil" aria-label="Fil d\'Ariane"><a href="{_e(site["accueil"])}">Atelier MTG</a><span aria-hidden="true">›</span>'
              f'<a href="{cfg.chemin}">Actus et guides</a>'
@@ -645,11 +676,12 @@ def ecrire_article(cfg, a, recents, apercu=None):
           titre + " | Atelier MTG", titre, a.get("description") or "", url, og)
 
 
-def ecrire_apercu(cfg, a, recents):
+def ecrire_apercu(cfg, a, recents, cibles=None):
     """L'aperçu d'un article tel qu'il est dans le BO (brouillon, modifications pas encore publiées) : sa page comme une
     fois publiée, blocs interactifs compris, à une adresse secrète et non indexée, <dossier>/apercu/<n>-<jeton>/. Un
     article garde la même adresse d'un aperçu à l'autre (l'onglet de l'aperçu se recharge) ; ceux qui ont plus de 7 jours
-    partent. a : comme pour ecrire_article (id None : pas encore enregistré). Renvoie l'adresse (depuis la racine du site)."""
+    partent. a : comme pour ecrire_article (id None : pas encore enregistré) ; cibles : les articles où ses renvois
+    peuvent mener, brouillons compris (ils y sont marqués). Renvoie l'adresse (depuis la racine du site)."""
     racine = _dans(cfg, APERCUS)
     os.makedirs(racine, exist_ok=True)
     cle, nom, limite = str(a.get("id") or "nouveau"), None, time.time() - APERCU_DUREE
@@ -660,7 +692,7 @@ def ecrire_apercu(cfg, a, recents):
         elif os.path.getmtime(p) < limite:
             shutil.rmtree(p, ignore_errors=True)
     nom = nom or f"{cle}-{secrets.token_hex(12)}"
-    ecrire_article(cfg, a, recents, apercu=nom)
+    ecrire_article(cfg, a, recents, apercu=nom, cibles=cibles)
     return f"{cfg.chemin}{APERCUS}/{nom}/"
 
 
