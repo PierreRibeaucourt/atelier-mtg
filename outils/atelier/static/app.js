@@ -4953,7 +4953,7 @@ async function ongletBracket(el, d, force = false) {
   if (autres.length) rangees.push(["Autres", autres]);
   const badge = (n) => `<span class="badge nc ${dansDeck.has(n) ? "badge-gc" : ""}" data-apercu="${esc(n)}">${esc(n)}</span>`;
   el.innerHTML = `<div class="br">
-    <div class="br-titre"><span class="gros-chiffre">${e ? `Bracket ${e}` : "Deck illégal"}</span>${e ? `<span class="muet">${NOMS_BRACKETS[e - 1]}</span>` : ""}</div>
+    <div class="br-titre"><span class="gros-chiffre">${e ? `Bracket ${e}${e < 5 ? ` <small>au minimum</small>` : ""}` : "Deck illégal"}</span>${e ? `<span class="muet">${NOMS_BRACKETS[e - 1]}</span>` : ""}</div>
     ${e ? "" : `<p class="erreur">${b.raisons.map(esc).join(" · ")}</p>`}
     <div class="br-cadre"><table class="br-table">
       <colgroup><col class="br-c-lib"><col class="br-c-deck"><col><col><col><col><col></colgroup>
