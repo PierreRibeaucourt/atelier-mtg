@@ -9,7 +9,10 @@ les langues.
 
 Les articles (actus, guides : /fr/articles/) sont écrits dans le BO de l'appli et publiés par le serveur des comptes
 (outils/serveur/articles.py), avec le modèle fait ici (modele_article) : même en-tête, même pied, même interface ; il
-réécrit aussi leur section sur la page d'accueil, que app.js garde telle quelle.
+réécrit aussi leur section sur la page d'accueil, que app.js garde telle quelle. Les outils des articles ont aussi leurs
+pages, ouvertes à tous (/fr/outils/ : outils()), sous lesquelles il écrit les articles qui les contiennent.
+
+Toutes ces pages ont la barre de l'appli (inserer) : la même navigation partout, connecté ou non.
 
 Hébergée chez o2switch. GitHub Actions la construit à chaque changement de l'interface ou de la version
 (.github/workflows/site.yml) et la pousse sur la branche « accueil » du dépôt ; une tâche planifiée de l'hébergement
@@ -74,6 +77,90 @@ DESCRIPTION_RECHERCHE = ("Cherchez parmi toutes les cartes Magic, en français :
                          "removal…), édition et prix Cardmarket. Gratuit, sans compte.")
 UA_WINDOWS = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 "
               "Safari/537.36")
+OUTILS_CHEMIN = "/fr/outils/"
+# les icônes écrites dans les pages (sans attendre app.js) : celles d'app.js › ICONES, à l'identique (verifier_app)
+POINT = '<circle cx="{}" cy="{}" r="1.25" fill="currentColor" stroke="none"/>'
+ICONES = {
+    "maison": '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/>',
+    "cartes": '<rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/>',
+    "livre": '<path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/>',
+    "outils": ('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 '
+               '1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
+    "journal": ('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 '
+                '0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/>'),
+    "chercher": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    "couronne": '<path d="M3 7.5 7.5 12 12 5l4.5 7L21 7.5 19 19H5z"/>',
+    "grille": ('<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect '
+               'x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>'),
+    "montagne": '<path d="m2.5 19 6.5-11 4 6.5 2.5-3.5 6 8z"/>',
+    "liste": '<path d="M9 6h11M9 12h11M9 18h11"/>' + "".join(POINT.format(4.5, y) for y in (6, 12, 18)),
+    "bracket": '<path d="M12 21s7-3.3 7-9.2V5.6L12 3 5 5.6v6.2C5 17.7 12 21 12 21z"/>',
+    "stats": '<path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-6"/>',
+}
+
+
+def ico(nom):
+    return f'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{ICONES[nom]}</svg>'
+
+
+# Les outils du site (/fr/outils/ : outils()), ouverts à tous : les blocs interactifs des articles (serveur/articles.py ›
+# BLOCS_INTERACTIFS, dessinés par app.js › BLOCS_ARTICLE), chacun sur sa page, rangés par moment ; la recherche avancée
+# en est un, à sa propre page. Les mêmes, dans le même ordre, sur l'accueil de l'appli (app.js › OUTILS_SITE).
+# « couleurs » (le choix des couleurs du lecteur, dans un article) n'en est pas un.
+OUTILS = [
+    ("Choisir", [
+        dict(bloc="commandants", adresse="trouver-mon-commandant", nom="Trouver mon commandant", ico="couronne",
+             ligne="Selon vos couleurs, votre style et votre budget.",
+             titre="Trouver son commandant Commander par couleurs et style de jeu",
+             description=("Choisissez vos couleurs et votre style de jeu : l'outil montre les commandants qui vous "
+                          "correspondent, avec leur prix et leur popularité. Gratuit, sans compte."))]),
+    ("Construire", [
+        dict(bloc="gabarit", adresse="gabarit-100-cartes", nom="Gabarit des 100 cartes", ico="grille",
+             ligne="Combien de terrains, de ramp, de pioche…",
+             titre="Gabarit d'un deck Commander : combien de terrains, de ramp, de pioche",
+             description=("Les 100 cartes d'un deck Commander, rôle par rôle, selon votre style de jeu : terrains, ramp, "
+                          "pioche, réponses, rase-board, avec des exemples dans vos couleurs.")),
+        dict(bloc="terrains", adresse="familles-de-terrains", nom="Familles de terrains", ico="montagne",
+             ligne="Les terrains de vos couleurs, avec leur prix.",
+             titre="Terrains Commander : toutes les familles, par couleurs et par prix",
+             description=("Les familles de terrains dans vos couleurs, de la meilleure à la moins bonne, avec des exemples "
+                          "et leur prix Cardmarket. Gratuit, sans compte.")),
+        dict(bloc="", adresse="", lien="/fr/recherche/", nom="Recherche avancée", ico="chercher",
+             ligne="Tous les critères, avec les prix."),
+    ]),
+    ("Vérifier", [
+        dict(bloc="analyse", adresse="analyse-de-deck", nom="Analyse d'une liste", ico="liste",
+             ligne="Rôles, Game Changers, prix.",
+             titre="Analyser son deck Commander : rôles, Game Changers, bracket et prix",
+             description=("Collez la liste de votre deck Commander : l'outil compte ses terrains, sa ramp, sa pioche et ses "
+                          "réponses, ses Game Changers, son bracket minimum et son prix.")),
+        dict(bloc="bracket", adresse="bracket-de-deck", nom="Bracket d'un deck", ico="bracket",
+             ligne="Son bracket, et pourquoi.",
+             titre="Calculer le bracket de son deck Commander",
+             description=("Collez la liste de votre deck Commander : l'Atelier MTG calcule son bracket minimum (Game "
+                          "Changers, combos, mana rapide) et dit pourquoi. Gratuit, sans compte.")),
+        dict(bloc="deck-terrains", adresse="terrains-de-deck", nom="Terrains d'un deck", ico="stats",
+             ligne="Les terrains à mettre ou à changer.",
+             titre="Quels terrains mettre dans son deck Commander",
+             description=("Collez votre deck Commander : l'outil propose ses terrains dans votre budget, ou les échanges qui "
+                          "améliorent sa base de mana. Gratuit, sans compte.")),
+    ]),
+]
+TITRE_OUTILS = "Outils gratuits pour construire un deck Commander"
+DESCRIPTION_OUTILS = ("Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse et le bracket d'un deck : "
+                      "les outils de l'Atelier MTG, gratuits et sans compte.")
+# Les écrans du site au téléphone, en bas, comme dans l'appli (app.js › ECRANS_APPLI) : [écran, libellé, icône, adresse,
+# pour qui (« » : tous, « en-compte » : connecté, « hors-compte » : visiteur)]. Connecté : ceux de l'appli, les articles
+# restent sur son accueil ; visiteur : la présentation, les outils, les articles et la recherche.
+ONGLETS_SITE = [("accueil", "Accueil", "maison", "/fr/", ""),
+                ("decks", "Decks", "cartes", APPLI_CHEMIN + "#/", "en-compte"),
+                ("collection", "Collection", "livre", APPLI_CHEMIN + "#/collection", "en-compte"),
+                ("outils", "Outils", "outils", OUTILS_CHEMIN, ""),
+                ("articles", "Articles", "journal", ARTICLES, "hors-compte"),
+                ("recherche", "Recherche", "chercher", "/fr/recherche/", "hors-compte"),
+                ("recherche", "Recherche", "chercher", APPLI_CHEMIN + "#/recherche", "en-compte")]
+# le titre de l'écran en haut, au téléphone et connecté (inserer), le même que dans l'appli (app.js › barreAppli)
+TITRES_ECRANS = {"articles": "Articles", "outils": "Outils", "recherche": "Recherche avancée"}
 
 
 def donnees(captures):
@@ -208,34 +295,61 @@ def pre_rendre(dossier, marque='id="module-claude"'):
     raise SystemExit("Pré-rendu impossible : Chrome n'a pas dessiné la page.")
 
 
-def inserer(dossier, rendu, installation="#installation", classe="vue vue-pleine"):
-    """Le pré-rendu dans la page ; en haut, le champ « Rechercher une carte… » (app.js › BASE_WEB) et, à droite, à la
-    place de « Demander à Claude » (son panneau n'est qu'une vitrine ici) : « Connexion » et « Créer un compte », les
-    titres des deux écrans de l'appli (un seul nom par action, partout ; rien à télécharger : le module Claude ne se
-    propose que dans l'appli) ; connecté (classe « connecte », partage.TETE_COMPTE), « Mes decks » et le rond du
-    compte, avec son menu (app.js › menuCompte)."""
+def donnees_outil(page):
+    """window.PARTAGE des pages des outils (outils()) : comme les articles ; page : « outils » (leur liste) ou « outil »."""
+    return dict(donnees_article(), page=page)
+
+
+def onglets_site(ecran):
+    """Les écrans en bas, au téléphone (ONGLETS_SITE) ; celui de la page allumé. Dans un article, connecté : l'accueil,
+    où sont les articles dans l'appli (actif-compte)."""
+    liens = []
+    for k, lib, i, href, qui in ONGLETS_SITE:
+        cl = [qui] if qui else []
+        if k == ecran:
+            cl.append("actif")
+        if ecran == "articles" and k == "accueil":
+            cl.append("actif-compte")
+        c = f' class="{" ".join(cl)}"' if cl else ""
+        liens.append(f'<a href="{href}"{c}>{ico(i)}<span>{lib}</span></a>')
+    return '<nav class="app-onglets onglets-site" aria-label="Écrans">\n    ' + "\n    ".join(liens) + "\n  </nav>"
+
+
+def inserer(dossier, rendu, installation="#installation", classe="vue vue-pleine", ecran=""):
+    """Le pré-rendu dans la page, sous la barre de tout le site, la même que dans l'appli (static/index.html : Recherche
+    avancée, Mes decks, Collection, Outils, Articles ; un seul nom par action, partout). Connecté (classe « connecte »,
+    partage.TETE_COMPTE), ses decks et sa collection mènent à l'appli, « Demander à Claude » aussi (app.js ›
+    claudeDansAppli), puis le rond du compte, avec son menu (app.js › menuCompte). Sans compte : « Connexion » et
+    « Créer un compte », les titres des deux écrans de l'appli (rien à télécharger : le module Claude ne se propose que
+    dans l'appli). Le champ du haut cherche une carte (app.js › BASE_WEB). Au téléphone, les écrans en bas, comme dans
+    l'appli (onglets_site) ; ecran : celui de la page (accueil, recherche, outils, articles), allumé en bas et en haut
+    (« articles » : par le serveur des articles, articles.py › _page ; « recherche » : par app.js › route)."""
     index = os.path.join(dossier, "index.html")
     with open(index, encoding="utf-8") as f:
         html = f.read()
     vide = '<main id="vue" class="vue"></main>'
-    chat = re.search(r'<button id="btn-chat".*?</button>', html)
+    chat = re.search(r'<button id="btn-chat" class="btn btn-accent".*?</button>', html)
     if vide not in html or not chat:
         raise SystemExit("static/index.html a changé : pré-rendu impossible.")
-    creer = (f'<a href="{APPLI}#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" '
-             f'aria-label="Connexion"><span class="txt">Connexion</span></a>\n      '
-             f'<a href="{APPLI}#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>\n      '
-             f'<a href="{APPLI}#/" id="btn-mes-decks" class="btn btn-accent en-compte" data-ico="cartes">Mes decks</a>\n      '
-             f'<button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>')
-    rch = re.search(r'<a href="#/recherche" id="lien-recherche".*?</a>', html)
-    if not rch:
-        raise SystemExit("static/index.html a changé : lien de la recherche introuvable.")
-    articles = (f'\n    <a href="{ARTICLES}" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal" '
-                f'aria-label="Articles"><span>Articles</span></a>')
-    html = (html.replace(vide, f'<main id="vue" class="{classe}">{rendu}</main>').replace(chat.group(0), creer)
-            .replace(rch.group(0), rch.group(0) + articles))
-    for a, b in (('class="partage"', 'class="partage site-atelier"'),                # le champ du haut : une carte
-                 ('placeholder="Chercher une carte ou un deck…"', 'placeholder="Rechercher une carte…"'),
-                 ('aria-label="Chercher une carte ou un deck"', 'aria-label="Rechercher une carte"')):
+    compte = (chat.group(0).replace('class="btn btn-accent"', 'class="btn btn-accent en-compte"') + "\n      "
+              f'<a href="{APPLI}#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" '
+              f'aria-label="Connexion"><span class="txt">Connexion</span></a>\n      '
+              f'<a href="{APPLI}#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>\n      '
+              f'<button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>')
+    remplacements = [('class="partage"', 'class="partage site-atelier"'),            # le champ du haut : une carte
+                     ('placeholder="Chercher une carte ou un deck…"', 'placeholder="Rechercher une carte…"'),
+                     ('aria-label="Chercher une carte ou un deck"', 'aria-label="Rechercher une carte"'),
+                     ('<a href="#/" id="lien-decks"', f'<a href="{APPLI}#/" id="lien-decks"'),
+                     ('<a href="#/collection" id="lien-classeur"', f'<a href="{APPLI}#/collection" id="lien-classeur"'),
+                     ('<div id="modale"', onglets_site(ecran) + '\n  <div id="modale"')]
+    if ecran == "outils":
+        remplacements.append(('id="lien-outils" class="btn btn-discret lien-recherche"',
+                              'id="lien-outils" class="btn btn-discret lien-recherche actif"'))
+    if ecran in TITRES_ECRANS:      # au téléphone, connecté : le nom de l'écran en haut, comme dans l'appli (app.js › barreAppli)
+        remplacements.append(('class="logo">Atelier MTG</a>',
+                              f'class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">{TITRES_ECRANS[ecran]}</span>'))
+    html = html.replace(vide, f'<main id="vue" class="{classe}">{rendu}</main>').replace(chat.group(0), compte)
+    for a, b in remplacements:
         if html.count(a) != 1:
             raise SystemExit(f"static/index.html a changé : {a} introuvable.")
         html = html.replace(a, b)
@@ -251,7 +365,7 @@ def modele_article(fr):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         partage._page(d, donnees_article(), dict(titre="@@TITRE@@", description="@@DESCRIPTION@@", url="@@URL@@", image=None,
                                                   indexer=True, tete=["<!--ARTICLE-TETE-->"]))
-        inserer(d, "<!--ARTICLE-CORPS-->")
+        inserer(d, "<!--ARTICLE-CORPS-->", ecran="articles")
         with open(os.path.join(d, "index.html"), encoding="utf-8") as f:
             html = f.read()
     v = {x: partage._version(os.path.join(partage.STATIQUE, x)) for x in ("app.js", "style.css")}
@@ -522,8 +636,9 @@ def confidentialite(dossier):
 def sitemap(dossier):
     """Le plan du site : ses pages. Le serveur des comptes y ajoute les articles publiés (articles.py › ecrire_plan_racine)."""
     jour = time.strftime("%Y-%m-%d", time.gmtime())
+    pages = ["", "recherche/", "outils/"] + [f'outils/{o["adresse"]}/' for _, liste in OUTILS for o in liste if o["adresse"]]
     urls = "\n".join(f"  <url><loc>{SITE}{p}</loc><lastmod>{jour}</lastmod></url>"
-                     for p in ("", "recherche/", "mentions-legales/", "confidentialite/"))
+                     for p in pages + ["mentions-legales/", "confidentialite/"])
     partage._ecrire(os.path.join(dossier, "sitemap.xml"), f"""<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 {urls}
@@ -613,7 +728,100 @@ def page_recherche(dossier):
     entete = dict(titre=TITRE_RECHERCHE, description=DESCRIPTION_RECHERCHE, url=SITE + "recherche/",
                   image=partage.IMAGE_ATELIER, alt=partage.ALT_ATELIER, indexer=True, tete=[fil_recherche()])
     partage._page(d, donnees_recherche(), entete)
-    inserer(d, pre_rendre(d, 'id="moteur"'), installation="../#installation", classe="vue vue-large")
+    inserer(d, pre_rendre(d, 'id="moteur"'), installation="../#installation", classe="vue vue-large", ecran="recherche")
+
+
+def page_fixe(fr, chemin, page, entete, corps, ecran):
+    """fr/<chemin>/index.html et donnees.js : une page du site écrite ici, sans pré-rendu (son texte est déjà dans le HTML,
+    app.js y dessine l'outil), avec l'interface de /fr/ (app.js, style.css), comme les articles."""
+    d = os.path.join(fr, chemin)
+    partage._page(d, donnees_outil(page), entete)
+    inserer(d, corps, ecran=ecran)
+    index = os.path.join(d, "index.html")
+    with open(index, encoding="utf-8") as f:
+        html = f.read()
+    for x in ("app.js", "style.css"):
+        v = partage._version(os.path.join(d, x))
+        a = f'="{x}?v={v}"'
+        if html.count(a) != 1:
+            raise SystemExit(f"Page {chemin} : {x} introuvable.")
+        html = html.replace(a, f'="/fr/{x}?v={v}"')
+        os.remove(os.path.join(d, x))
+    partage._ecrire(index, html)
+
+
+def _ld(objet):
+    js = json.dumps({"@context": "https://schema.org", **objet}, ensure_ascii=False, indent=2).replace("</", "<\\/")
+    return f'<script type="application/ld+json">\n{js}\n  </script>'
+
+
+def _fil(*etapes):
+    """Le fil d'Ariane d'une page des outils : [(nom, adresse)], la dernière sans adresse (la page)."""
+    h = [f'<a href="{a}">{html_.escape(n)}</a>' if a else f'<span aria-current="page">{html_.escape(n)}</span>' for n, a in etapes]
+    return '<nav class="fil" aria-label="Fil d\'Ariane">' + '<span aria-hidden="true">›</span>'.join(h) + "</nav>"
+
+
+def verifier_app():
+    """Les outils et leurs icônes, à l'identique dans app.js (OUTILS_SITE, ICONES)."""
+    with open(os.path.join(partage.STATIQUE, "app.js"), encoding="utf-8") as f:
+        js = f.read()
+    for nom, svg in ICONES.items():
+        if svg.split("/>")[0] not in js:
+            raise SystemExit(f"Icône « {nom} » : pas la même dans app.js › ICONES.")
+    for _, liste in OUTILS:
+        for o in liste:
+            if f'"{o["adresse"] or o["lien"]}"' not in js or f'"{o["nom"]}"' not in js:
+                raise SystemExit(f"Outil « {o['nom']} » : absent d'app.js › OUTILS_SITE.")
+
+
+def outils(fr):
+    """fr/outils/ : les outils du site, ouverts à tous (sans compte, on colle sa liste ; connecté, on peut aussi choisir
+    un de ses decks : app.js › sourceDeck), puis une page par outil : l'outil en haut, et dessous, les articles publiés
+    qui l'ont (le serveur des articles les écrit à chaque publication : articles.py › ecrire_outils)."""
+    verifier_app()
+    site = {"@id": RACINE + "#site"}
+    groupes, items = [], []
+    for titre, liste in OUTILS:
+        lignes = []
+        for o in liste:
+            href = o.get("lien") or f'{OUTILS_CHEMIN}{o["adresse"]}/'
+            lignes.append(f'<li><a class="outil-lien" href="{href}"><span class="outil-ico">{ico(o["ico"])}</span>'
+                          f'<span class="outil-texte"><b>{html_.escape(o["nom"], False)}</b>'
+                          f'<span>{html_.escape(o["ligne"], False)}</span></span></a></li>')
+            items.append(RACINE.rstrip("/") + href)
+        groupes.append(f'<section class="outils-groupe"><h2>{titre}</h2><ul class="outils-liste">{"".join(lignes)}</ul></section>')
+    url = RACINE.rstrip("/") + OUTILS_CHEMIN
+    corps = ('<article class="a-propos art outils-index">' + _fil(("Atelier MTG", "/fr/"), ("Outils", ""))
+             + '<h1>Outils</h1><p class="outil-chapo">Pour choisir son commandant, construire son deck Commander et le '
+             'vérifier. Gratuits, sans compte.</p>'
+             f'<div class="outils-groupes">{"".join(groupes)}</div></article>')
+    fil = [{"@type": "ListItem", "position": 1, "name": "Atelier MTG", "item": SITE},
+           {"@type": "ListItem", "position": 2, "name": "Outils", "item": url}]
+    ld = _ld({"@graph": [
+        {"@type": "CollectionPage", "@id": url, "url": url, "name": TITRE_OUTILS, "description": DESCRIPTION_OUTILS,
+         "inLanguage": "fr", "isPartOf": site, "mainEntity": {"@type": "ItemList", "itemListElement": [
+             {"@type": "ListItem", "position": i + 1, "url": u} for i, u in enumerate(items)]}},
+        {"@type": "BreadcrumbList", "itemListElement": fil}]})
+    entete = dict(titre=TITRE_OUTILS + " | Atelier MTG", description=DESCRIPTION_OUTILS, url=url, image=partage.IMAGE_ATELIER,
+                  alt=partage.ALT_ATELIER, indexer=True, tete=[ld])
+    page_fixe(fr, "outils", "outils", entete, corps, "outils")
+    for _, liste in OUTILS:
+        for o in (x for x in liste if x["bloc"]):
+            u = f'{url}{o["adresse"]}/'
+            corps = ('<article class="a-propos art outil-page">' + _fil(("Atelier MTG", "/fr/"), ("Outils", OUTILS_CHEMIN))
+                     + f'<h1>{html_.escape(o["nom"], False)}</h1><p class="outil-chapo">{html_.escape(o["description"], False)}</p>'
+                     f'<div class="art-corps"><div class="bloc" data-bloc="{o["bloc"]}"></div></div>'
+                     f'<section id="outil-articles" class="art-corps outil-articles" data-bloc="{o["bloc"]}"></section></article>')
+            ld = _ld({"@graph": [
+                {"@type": "WebApplication", "@id": u + "#outil", "name": o["nom"], "url": u, "description": o["description"],
+                 "inLanguage": "fr", "applicationCategory": "GameApplication", "operatingSystem": "Tous (navigateur)",
+                 "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+                 "isPartOf": site, "author": {"@id": AUTEUR["@id"]}, "about": MAGIC},
+                {"@type": "BreadcrumbList", "itemListElement": fil + [
+                    {"@type": "ListItem", "position": 3, "name": o["nom"], "item": u}]}]})
+            entete = dict(titre=f'{o["titre"]} | Atelier MTG', description=o["description"], url=u,
+                          image=partage.IMAGE_ATELIER, alt=partage.ALT_ATELIER, indexer=True, tete=[ld])
+            page_fixe(fr, os.path.join("outils", o["adresse"]), "outil", entete, corps, "outils")
 
 
 def construire(dossier):
@@ -627,7 +835,7 @@ def construire(dossier):
     rendu = captures(dossier, pre_rendre(fr))
     entete["tete"] = [ACCUEIL_CONNECTE, donnees_structurees(rendu)]  # avec les questions fréquentes
     partage._page(fr, donnees("../a-propos/"), entete)              # … publiée avec sa copie
-    inserer(fr, rendu)
+    inserer(fr, rendu, ecran="accueil")
     # les pages publiques des decks (outils/serveur/pages.py) : leurs modèles, et la table de jeu à côté de app.js
     os.makedirs(os.path.join(fr, "modeles"), exist_ok=True)
     for f in ("index.html", "jouer.html"):
@@ -635,6 +843,7 @@ def construire(dossier):
     for f in ("jouer.js", "jouer.css"):
         shutil.copyfile(os.path.join(partage.STATIQUE, f), os.path.join(fr, f))
     modele_article(fr)
+    outils(fr)
     page_recherche(fr)
     mentions_legales(fr)
     confidentialite(fr)

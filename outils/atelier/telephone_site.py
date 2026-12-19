@@ -158,12 +158,9 @@ def construire(dossier, base="base/"):
          f'  <script src="partage.js?v={v["partage.js"]}"></script>\n'
          f'  <script src="telephone.js?v={v["telephone.js"]}"></script>\n'
          f'  <script src="app.js?v={v["app.js"]}"></script>'),
-        # le logo mène à l'accueil de l'appli (app.js › vueAccueilAppli) ; sur ordinateur, « Mes decks » après la recherche,
-        # qui garde la place qu'elle a sur les pages du site (site_atelier.py › inserer)
+        # le logo mène à l'accueil de l'appli (app.js › vueAccueilAppli) ; sur ordinateur, la barre de tout le site
+        # (static/index.html : Recherche avancée, Mes decks, Collection, Outils, Articles)
         ('<a href="#/" class="logo">', '<a href="#/accueil" class="logo">'),
-        ('<a href="#/collection" id="lien-classeur"',
-         '<a href="#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>\n    '
-         '<a href="#/collection" id="lien-classeur"'),
         # en haut à droite, le rond du compte (app.js › menuCompte)
         ('<span class="txt">Demander à Claude</span></button>',
          '<span class="txt">Demander à Claude</span></button>\n'

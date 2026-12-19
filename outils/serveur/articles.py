@@ -10,6 +10,7 @@ des comptes), gardés en base par le serveur des comptes, qui écrit à chaque p
   garde telle quelle) ;
 - les derniers articles dans la page de l'appli (mes-decks/index.html, <script id="articles-appli">) : son accueil et
   sa recherche les montrent dès le premier affichage (app.js › ARTICLES) ;
+- sous chaque outil du site (fr/outils/<adresse>/, faits par site_atelier.py), les articles publiés qui le contiennent ;
 et garde dans <dossier>/medias/ les images envoyées depuis le BO, dans <dossier>/apercu/ les aperçus (ecrire_apercu).
 
 Le HTML venu du BO est nettoyé (nettoyer) : quelques balises seulement, sans style ni script. Une carte citée est un
@@ -61,6 +62,7 @@ class Reglages:
         self.origine = self.url[: len(self.url) - len(self.chemin)]            # https://atelier-mtg.com
         self.modeles = os.path.expanduser(r.get("modeles") or p.get("modeles") or os.path.join(self.interface, "modeles"))
         self.accueil = os.path.expanduser(r.get("accueil") or os.path.join(self.interface, "index.html"))
+        self.outils = os.path.expanduser(r.get("outils") or os.path.join(self.interface, "outils"))
         racine = os.path.dirname(os.path.normpath(self.interface))
         self.appli = os.path.expanduser(r.get("appli") or os.path.join(racine, "mes-decks", "index.html"))
         self.plan = os.path.expanduser(r.get("plan") or os.path.join(racine, "sitemap.xml"))
@@ -813,6 +815,37 @@ def ecrire_appli(cfg, publies):
     return True
 
 
+OUTIL_ARTICLES = re.compile(r'(<section id="outil-articles" class="art-corps outil-articles" data-bloc="([\w-]+)">).*?</section>',
+                            re.S)
+
+
+def ecrire_outils(cfg, publies):
+    """Sous chaque outil du site (fr/outils/<adresse>/, site_atelier.py › outils), les articles publiés qui le contiennent,
+    en renvois « À lire aussi » (_renvoi), réécrits à leur place comme la section de l'accueil. Renvoie le nombre de pages
+    d'outils trouvées."""
+    try:
+        noms = sorted(os.listdir(cfg.outils))
+    except OSError:
+        return 0
+    n = 0
+    for nom in noms:
+        p = os.path.join(cfg.outils, nom, "index.html")
+        try:
+            with open(p, encoding="utf-8") as f:
+                t = f.read()
+        except OSError:
+            continue
+        m = OUTIL_ARTICLES.search(t)
+        if not m:
+            continue
+        avec = [a for a in publies if f'data-bloc="{m.group(2)}"' in (a.get("contenu") or "")]
+        neuf = t[:m.start()] + m.group(1) + "".join(_renvoi(cfg, a) for a in avec) + "</section>" + t[m.end():]
+        if neuf != t:
+            _ecrire(p, neuf)
+        n += 1
+    return n
+
+
 def _urls_plan(cfg, publies):
     """Les <url> du plan du site : la liste des articles, puis chaque article publié, avec sa dernière modification."""
     jour = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))           # noqa: E731
@@ -849,7 +882,7 @@ def retirer(cfg, adresse):
 
 def tout_ecrire(cfg, publies, seulement=None):
     """Les pages des articles publiés (seulement : les adresses à refaire, None : toutes), leur liste, le plan du site,
-    la section de l'accueil et les derniers dans l'appli. publies : du plus récent au plus ancien."""
+    la section de l'accueil, les derniers dans l'appli et ceux de chaque outil. publies : du plus récent au plus ancien."""
     for a in publies:
         if seulement is None or a["adresse"] in seulement:
             ecrire_article(cfg, a, publies)
@@ -857,3 +890,4 @@ def tout_ecrire(cfg, publies, seulement=None):
     ecrire_plan_racine(cfg, publies)
     ecrire_accueil(cfg, publies)
     ecrire_appli(cfg, publies)
+    ecrire_outils(cfg, publies)

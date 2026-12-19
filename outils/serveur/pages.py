@@ -65,10 +65,12 @@ def slug_valide(s):
     return bool(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?", s or "")) and "--" not in s and s not in RESERVES
 
 
-# le compte, avant tout affichage (comme telephone.js › marquerCompte) : l'en-tête montre « Mes decks » et le rond du pseudo
+# le compte, avant tout affichage (comme telephone.js › marquerCompte) : l'en-tête montre « Mes decks » et le rond du
+# pseudo ; Claude masqué dans l'appli (Mon compte), il l'est aussi ici
 TETE_COMPTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; '
                'if (c && c.jeton) { h.classList.add("connecte"); if (c.pseudo) h.style.setProperty("--initiale", '
-               'JSON.stringify(c.pseudo[0].toUpperCase())); } } catch (e) {}</script>')
+               'JSON.stringify(c.pseudo[0].toUpperCase())); '
+               'if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>')
 
 
 # ---------------------------------------------------------------- outils

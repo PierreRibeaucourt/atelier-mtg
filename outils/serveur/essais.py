@@ -673,6 +673,29 @@ class EssaisArticles(unittest.TestCase):
         self.assertNotIn("brackets-ce-qui-change", plan)
         self.assertIn("<loc>https://atelier-mtg.com/fr/recherche/</loc>", plan)
 
+    def test_outils(self):
+        """Les pages des outils (site_atelier.py › outils) : la barre de l'appli, l'outil, et dessous les articles publiés
+        qui le contiennent."""
+        import site_atelier
+        site_atelier.outils(self.fr)
+        page = self.lire("outils", "bracket-de-deck", "index.html")
+        self.assertIn('<div class="bloc" data-bloc="bracket"></div>', page)
+        self.assertIn('"page":"outil"', self.lire("outils", "bracket-de-deck", "donnees.js"))
+        self.assertIn('src="/fr/app.js?v=', page)
+        self.assertFalse(os.path.exists(os.path.join(self.fr, "outils", "bracket-de-deck", "app.js")))
+        self.assertIn('id="lien-outils" class="btn btn-discret lien-recherche actif"', page)
+        self.assertIn('href="/mes-decks/#/collection" class="en-compte"', page)              # les écrans, en bas
+        self.assertIn('"@type": "WebApplication"', page)
+        self.assertIn("bracket-de-deck/", self.lire("outils", "index.html"))
+        self.assertNotIn("art-renvoi", page)
+        a = self.poster(titre="Évaluer la puissance", etat="publie",
+                        contenu='<p>Texte</p><div class="bloc" data-bloc="bracket"></div>').json["article"]
+        self.assertIn('<aside class="art-renvoi"><a class="art-renvoi-lien" href="/fr/articles/evaluer-la-puissance/">',
+                      self.lire("outils", "bracket-de-deck", "index.html"))
+        self.assertNotIn("art-renvoi", self.lire("outils", "gabarit-100-cartes", "index.html"))
+        self.poster(id=a["id"], maj=a["maj"], etat="brouillon")                         # plus publié : il part
+        self.assertNotIn("art-renvoi", self.lire("outils", "bracket-de-deck", "index.html"))
+
     def test_adresses(self):
         a = self.poster().json["article"]
         self.assertEqual(self.poster().json["article"]["adresse"], "brackets-ce-qui-change-2")

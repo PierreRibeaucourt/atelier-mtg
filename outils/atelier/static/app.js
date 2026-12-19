@@ -296,6 +296,9 @@ const ICONES = {
   terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7.5 9.5 3 2.5-3 2.5M13 15h4"/>',
   dossier: '<path d="M3.5 7a2 2 0 0 1 2-2h3.8l2 2.5h7.2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   options: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  outils: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  montagne: '<path d="m2.5 19 6.5-11 4 6.5 2.5-3.5 6 8z"/>',
+  maison: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/>',
 };
 const ico = (nom) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nom] || ""}</svg>`;
 $$("[data-ico]").forEach((el) => el.insertAdjacentHTML("afterbegin", ico(el.dataset.ico)));
@@ -306,15 +309,20 @@ const TITRE_PARTAGE = document.title;
 const DOMAINE_ATELIER = "https://atelier-mtg.com/";                 // les images de la page d'accueil, à sa racine (a-propos/)
 const ACCUEIL_ATELIER = DOMAINE_ATELIER + "fr/";                    // la page d'accueil, en français
 // pages du site de l'Atelier (site_atelier.py) : la page d'accueil, sa recherche de cartes, les articles et leur liste
-// (serveur/articles.py, déjà écrits dans la page : app.js n'y touche pas)
-const SITE_ATELIER = !!PARTAGE && ["a-propos", "recherche", "article", "articles"].includes(PARTAGE.page);
-const PAGE_ARTICLE = !!PARTAGE && ["article", "articles"].includes(PARTAGE.page);
+// (serveur/articles.py), les outils et leur liste ; ces deux derniers sont déjà écrits dans la page (PAGE_ECRITE) : app.js
+// n'y dessine que les outils (blocsArticle)
+const SITE_ATELIER = !!PARTAGE && ["a-propos", "recherche", "article", "articles", "outils", "outil"].includes(PARTAGE.page);
+const PAGE_ECRITE = !!PARTAGE && ["article", "articles", "outils", "outil"].includes(PARTAGE.page);
 // connecté, l'adresse de la page d'accueil est son accueil à lui (site_atelier.py › ACCUEIL_CONNECTE) : la présentation
 // y reste à « ?presentation »
 const A_PROPOS = !PARTAGE ? "#/a-propos" : (PARTAGE.page === "a-propos" ? "./" : SITE_ATELIER ? PARTAGE.accueil : ACCUEIL_ATELIER)
   + (document.documentElement.classList.contains("connecte") ? "?presentation" : "");
 // l'appli en ligne (telephone_site.py), sur le même domaine que le site : il sait si l'on y est connecté
 const MES_DECKS_URL = "https://atelier-mtg.com/mes-decks/";
+// les outils du site (site_atelier.py › outils), ouverts à tous : une page chacun, sur le même domaine que l'appli
+const OUTILS_URL = "/fr/outils/";
+// connecté, « Demander à Claude » sur une page du site ou d'un deck mène à l'appli, qui l'ouvre une fois prête (claudeDemande)
+const CLAUDE_DEMANDE = "atelier-claude-demande";
 // le logo et le « Atelier MTG » du fil d'Ariane : la page d'accueil, pour tous (connecté, elle montre son accueil)
 const ACCUEIL_SITE = !PARTAGE || PARTAGE.accueil === true ? "#/" : PARTAGE.accueil;
 if (PARTAGE) $(".logo").href = ACCUEIL_SITE;
@@ -342,6 +350,20 @@ function dateArticle(t, court = false) {
   return `${j === 1 ? "1er" : j} ${d.toLocaleDateString("fr-FR", { month: court ? "short" : "long" })}${court ? "" : " " + d.getFullYear()}`;
 }
 const BADGE_NOUVEAU = `<span class="badge badge-nouveau">Nouveau</span>`;
+// les outils du site, ouverts à tous : les mêmes que site_atelier.py › OUTILS, dans le même ordre (la construction du site
+// le vérifie) ; sur l'accueil de l'appli, ceux qui ont leur page (pas la recherche avancée, déjà dans les onglets)
+const OUTILS_SITE = [
+  { adresse: "trouver-mon-commandant", nom: "Trouver mon commandant", ico: "couronne", ligne: "Selon vos couleurs, votre style et votre budget." },
+  { adresse: "gabarit-100-cartes", nom: "Gabarit des 100 cartes", ico: "grille", ligne: "Combien de terrains, de ramp, de pioche…" },
+  { adresse: "familles-de-terrains", nom: "Familles de terrains", ico: "montagne", ligne: "Les terrains de vos couleurs, avec leur prix." },
+  { lien: "/fr/recherche/", nom: "Recherche avancée", ico: "chercher", ligne: "Tous les critères, avec les prix." },
+  { adresse: "analyse-de-deck", nom: "Analyse d'une liste", ico: "liste", ligne: "Rôles, Game Changers, prix." },
+  { adresse: "bracket-de-deck", nom: "Bracket d'un deck", ico: "bracket", ligne: "Son bracket, et pourquoi." },
+  { adresse: "terrains-de-deck", nom: "Terrains d'un deck", ico: "stats", ligne: "Les terrains à mettre ou à changer." },
+];
+// un outil dans une liste (accueil ; leur page, site_atelier.py › outils, écrit les mêmes)
+const lienOutil = (o) => `<a class="outil-lien" href="${esc(o.lien || OUTILS_URL + o.adresse + "/")}"><span class="outil-ico">${ico(o.ico)}</span>
+  <span class="outil-texte"><b>${esc(o.nom)}</b><span>${esc(o.ligne)}</span></span></a>`;
 if (PARTAGE && PARTAGE.page === "article" && !location.pathname.includes("/apercu/")) marquerArticleLu(location.pathname);
 // ------------------------------------------------------------------ l'adresse, dans l'appli en ligne (site unique)
 // L'appli montre l'adresse publique de ce qu'on regarde, celle qu'on partage : ses decks à /decks/<pseudo>/, un deck à
@@ -420,10 +442,12 @@ menuCompte();
 const CHEZ_UN_AUTRE = !!PARTAGE && !SITE_ATELIER && document.documentElement.classList.contains("connecte");
 if (PARTAGE) {
   const depot = PARTAGE.atelier ? esc(PARTAGE.atelier) : "";
+  // la barre de tout le site (static/index.html) : connecté, ses decks, sa collection et la recherche sont dans son appli
   if (CHEZ_UN_AUTRE) {
     $(".logo").href = ACCUEIL_ATELIER;
-    for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-classeur", "#/collection"]]) $(id).href = MES_DECKS_URL + h;
-  } else if (PARTAGE.recherche) $("#lien-recherche").href = PARTAGE.recherche;
+    for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-decks", "#/"], ["#lien-classeur", "#/collection"]]) $(id).href = MES_DECKS_URL + h;
+  } else if (SITE_ATELIER && document.documentElement.classList.contains("connecte")) $("#lien-recherche").href = MES_DECKS_URL + "#/recherche";
+  else if (PARTAGE.recherche) $("#lien-recherche").href = PARTAGE.recherche;
   // lien instantané (voir/ de l'appli) : la liste au moment du partage
   if (PARTAGE.instantane && CHEZ_UN_AUTRE) $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-partage"><p>Deck tel qu'il était au moment du partage.</p></div>`);
   else if (PARTAGE.instantane) $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-partage">
@@ -498,10 +522,12 @@ function erreur(e) {
 // haut à droite, qui prend la place de l'onglet Options, caché en CSS) ou dans les Options (d'avant les comptes).
 ICONES.engrenage = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
 ICONES.reglages = '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>';
-ICONES.maison = '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/>';
-// l'appli en ligne (et sa navigation chez un autre) : l'accueil d'abord, où mène aussi le logo
+// l'appli en ligne (et sa navigation chez un autre) : l'accueil d'abord, où mène aussi le logo ; les outils, pages du site
+// (site_atelier.py › ONGLETS_SITE : les mêmes en bas des pages du site)
 const ECRANS_APPLI = [...(SITE_APPLI || CHEZ_UN_AUTRE ? [["accueil", "Accueil", "maison"]] : []), ["", "Decks", "cartes"],
-  ["collection", "Collection", "livre"], ["recherche", "Recherche", "chercher"], ["options", "Options", "engrenage"]];
+  ["collection", "Collection", "livre"], ...(SITE_APPLI || CHEZ_UN_AUTRE ? [["outils", "Outils", "outils"]] : []),
+  ["recherche", "Recherche", "chercher"], ["options", "Options", "engrenage"]];
+const lienEcran = (k, racine = "#/") => (k === "outils" ? OUTILS_URL : racine + k);
 if (ECRAN_TELEPHONE) {
   const barre = $(".barre"), champ = $("#aller");
   barre.insertAdjacentHTML("afterbegin", `<a id="app-retour" class="btn btn-discret btn-icone" aria-label="Retour" hidden>${ico("precedent")}</a>`);
@@ -512,7 +538,7 @@ if (ECRAN_TELEPHONE) {
   $(".aller", barre).insertAdjacentHTML("afterbegin",
     `<button type="button" id="app-fin-recherche" class="btn btn-discret btn-icone" aria-label="Fermer la recherche">${ico("precedent")}</button>`);
   document.body.insertAdjacentHTML("beforeend", `<nav class="app-onglets" aria-label="Écrans">${ECRANS_APPLI.map(([k, l, i]) =>
-    `<a href="#/${k}" data-ecran="${k}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
+    `<a href="${lienEcran(k)}" data-ecran="${k}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
   // la recherche du haut prend toute la barre, ses résultats tout l'écran
   const finRecherche = () => { document.documentElement.classList.remove("app-recherche"); champ.blur(); };
   $("#app-chercher").onclick = () => { document.documentElement.classList.add("app-recherche"); champ.focus(); };
@@ -524,7 +550,7 @@ if (ECRAN_TELEPHONE) {
 }
 // sur la page d'un autre : les écrans de son appli, en bas au téléphone (CSS) ; connecté, ses réglages sont dans Mon compte
 if (CHEZ_UN_AUTRE) document.body.insertAdjacentHTML("beforeend", `<nav class="app-onglets" aria-label="Mes écrans">${ECRANS_APPLI
-  .filter(([k]) => k !== "options").map(([k, l, i]) => `<a href="${MES_DECKS_URL}#/${k}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
+  .filter(([k]) => k !== "options").map(([k, l, i]) => `<a href="${lienEcran(k, MES_DECKS_URL + "#/")}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
 // après chaque écran : son titre, le retour, ses actions, et l'onglet du bas allumé
 function barreAppli(parts, qs) {
   if (!ECRAN_TELEPHONE) return;
@@ -1068,7 +1094,7 @@ function majTitre() {
 }
 
 async function route() {
-  if (PAGE_ARTICLE) return;                        // un article, ou leur liste : écrits par le serveur, rien à dessiner
+  if (PAGE_ECRITE) return;                         // un article, un outil, ou leur liste : déjà écrits, rien à dessiner
   fermerMenu();
   if (!$("#modale").hidden) fermerModale();
   cacherApercu();
@@ -1082,6 +1108,7 @@ async function route() {
     } catch (_) { /* stockage refusé : l'Atelier du PC rouvrira cette page */ }
   }
   if (TELEPHONE && !TELEPHONE.pret) return TELEPHONE.attente(vue);     // téléphone pas encore relié, ou decks en route
+  if (SITE_APPLI) claudeDemande();
   if (SITE_APPLI) {
     const s = routeActuelle.match(/^#\/slug\/([^/?]+)\/?(.*)$/s);
     if (s) {
@@ -1103,7 +1130,7 @@ async function route() {
   $("#lien-recherche").classList.toggle("actif", parts[0] === "recherche" && !new URLSearchParams(qs || "").get("deck"));   // pour un deck : son bandeau
   $("#lien-options").classList.toggle("actif", parts[0] === "options");
   $("#lien-classeur").classList.toggle("actif", parts[0] === "collection");
-  if ($("#lien-decks")) $("#lien-decks").classList.toggle("actif", !parts[0] || parts[0] === "deck");
+  if ($("#lien-decks")) $("#lien-decks").classList.toggle("actif", !CHEZ_UN_AUTRE && (!parts[0] || parts[0] === "deck"));   // chez un autre : ses decks à lui
   vue.classList.toggle("vue-large", ["recherche", "options", "collection", "proxies", "articles"].includes(parts[0]));
   vue.classList.remove("vue-pleine");                       // la page « C'est quoi » la remet : son en-tête prend toute la largeur
   document.body.classList.toggle("impression", parts[0] === "proxies");   // à l'impression, rien d'autre que les feuilles
@@ -1373,8 +1400,8 @@ async function vueAccueil() {
   brancherCorbeille(corbeille);
 }
 
-// l'accueil de l'appli en ligne (#/accueil, où mène le logo) : ses derniers decks, puis les derniers articles du site.
-// Sur téléphone, les decks en lignes et le premier article en grand
+// l'accueil de l'appli en ligne (#/accueil, où mène le logo) : ses derniers decks, les derniers articles du site, puis
+// ses outils. Sur téléphone, les decks et les outils en lignes, le premier article en grand
 async function vueAccueilAppli() {
   vue.innerHTML = `<p class="chargement">Chargement des decks…</p>`;
   const ds = await api("/api/decks");
@@ -1402,6 +1429,8 @@ async function vueAccueilAppli() {
     </section>
     ${ARTICLES.length ? `<section class="acc-section">${tete("Articles", ARTICLES_URL, "Tous les articles")}
       <div class="acc-articles">${ARTICLES.map(article).join("")}</div></section>` : ""}
+    <section class="acc-section">${tete("Outils", OUTILS_URL, "Tous les outils")}
+      <div class="acc-outils">${OUTILS_SITE.filter((o) => o.adresse).map(lienOutil).join("")}</div></section>
     ${SITE_APPLI ? `<p class="acc-pied"><a href="${ADRESSE_ACCUEIL}?presentation">C'est quoi, l'Atelier MTG ?</a></p>` : ""}
   </div>`;
   if ($("#av-creer")) { $("#av-creer").onclick = modaleNouveauDeck; $("#av-importer").onclick = modaleImportDecks; }
@@ -7365,7 +7394,20 @@ async function arreterChat() {
   try { await api("/api/discussion/arreter", { method: "POST", body: { deck: chat.cle } }); } catch (e) { erreur(e); }
 }
 
-$("#btn-chat")?.addEventListener("click", () => basculeChat());       // page d'accueil : « Créer un compte » à sa place (site_atelier.py)
+// connecté, sur une page du site ou d'un deck (son panneau n'y serait qu'une vitrine) : la discussion dans son appli
+$("#btn-chat")?.addEventListener("click", () => {
+  if (!PARTAGE || !document.documentElement.classList.contains("connecte")) return basculeChat();
+  try { sessionStorage.setItem(CLAUDE_DEMANDE, "1"); } catch (_) { /* stockage refusé : l'appli s'ouvre sans Claude */ }
+  location.href = MES_DECKS_URL + "#/accueil";
+});
+// l'appli prête : la discussion demandée depuis une page du site, ou de quoi relier le module Claude de ce PC (ouvrirChat)
+async function claudeDemande() {
+  let oui = false;
+  try { oui = !!sessionStorage.getItem(CLAUDE_DEMANDE); sessionStorage.removeItem(CLAUDE_DEMANDE); } catch (_) { return; }
+  if (!oui || claudeMasque()) return;
+  await TELEPHONE.chercherPc();
+  ouvrirChat();
+}
 // l'appli : la table de jeu s'ouvre dans le même onglet (l'appli installée sur iPhone n'en ouvre pas d'autre qui voie ses
 // decks), une fois le deck et ses jetons gardés pour elle (telephone.js › preparerJeu, jouer-appli.js)
 async function ouvrirJeu(id) {
@@ -7722,11 +7764,15 @@ async function lienVoirArticle(texte, titre, onglet = "") {
 }
 function blocAnalyse(el) {
   let res = null;                                    // la dernière analyse : redessinée quand le style change
+  let deck = "";                                     // un de ses decks, pris tel quel (sourceDeck) : sa page dans l'appli
   el.innerHTML = `<label class="bloc-titre" for="analyse-liste">Votre liste</label>
     <textarea id="analyse-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
     <div class="analyse-actions"><button type="button" class="btn btn-accent">Analyser</button></div>
     <div class="analyse-res" aria-live="polite"></div>`;
-  const zone = $(".analyse-res", el), bouton = $("button", el), champ = $("textarea", el);
+  const zone = $(".analyse-res", el), bouton = $(".analyse-actions button", el), champ = $("textarea", el), titre = $(".bloc-titre", el);
+  champ.addEventListener("input", () => { deck = ""; });
+  sourceDeck(el, { avant: titre, champ, caches: [titre, champ, $(".analyse-actions", el)], decks: mesDecksAppli(),
+    choisi: (id) => { deck = id; bouton.onclick(); } });
   const dessiner = () => {
     if (!res) return;
     const st = styleArticle(), cib = GABARIT_CIBLES[st], { cartes, inconnues, total, lien } = res;
@@ -7778,7 +7824,8 @@ function blocAnalyse(el) {
       const idx = await chargerGabarit(), cartes = [], inconnues = [];
       for (const e of lus) { const x = idx.trouver(e.nom); if (x) cartes.push({ ...e, x }); else inconnues.push(e.nom); }
       const cmd = cartes.filter((c) => c.cmd), titre = cmd.map((c) => c.x.fr || c.x.nom).join(" + ");
-      const lien = typeof CompressionStream === "function" ? await lienVoirArticle(texte, titre).catch(() => "") : "";
+      const lien = deck ? lienDeckAppli(deck)
+        : typeof CompressionStream === "function" ? await lienVoirArticle(texte, titre).catch(() => "") : "";
       res = { cartes, inconnues, total: lus.reduce((s, e) => s + e.n, 0), lien, cmd };
       dessiner();
     } catch (e) {
@@ -7796,7 +7843,7 @@ function blocBracket(el) {
     <textarea id="bracket-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
     <div class="analyse-actions"><a class="btn btn-accent" href="#" target="_blank" rel="noopener">${ico("bracket")}Voir son bracket minimum</a></div>
     <p class="analyse-res muet" aria-live="polite"></p>`;
-  const champ = $("textarea", el), lien = $("a", el), msg = $(".analyse-res", el);
+  const champ = $("textarea", el), lien = $(".analyse-actions a", el), msg = $(".analyse-res", el), titre = $(".bloc-titre", el);
   let pret = false, tour = 0;
   champ.addEventListener("input", async () => {
     const t = ++tour, texte = champ.value, lus = lireListeArticle(texte);
@@ -7806,12 +7853,17 @@ function blocBracket(el) {
     const h = await lienVoirArticle(texte, lus.filter((e) => e.cmd).map((e) => e.nom).join(" + "), "bracket").catch(() => "");
     if (t === tour && h) { lien.href = h; pret = true; }
   });
+  // un de ses decks : son onglet Bracket, dans l'appli
+  sourceDeck(el, { avant: titre, champ, caches: [titre, champ], decks: mesDecksAppli(),
+    choisi: (id) => { tour++; lien.href = lienDeckAppli(id, "bracket"); pret = true; msg.textContent = ""; } });
   lien.onclick = (ev) => {
     if (pret) return;
     ev.preventDefault();
-    msg.textContent = typeof CompressionStream !== "function" ? "Ce navigateur est trop ancien pour ouvrir le deck dans l'Atelier."
-      : "Collez d'abord une liste, une carte par ligne.";
-    champ.focus();
+    const deck = el.classList.contains("src-decks");
+    msg.textContent = deck ? "Choisissez d'abord un deck."
+      : typeof CompressionStream !== "function" ? "Ce navigateur est trop ancien pour ouvrir le deck dans l'Atelier."
+        : "Collez d'abord une liste, une carte par ligne.";
+    (deck ? $(".src-liste", el) : champ).focus();
   };
 }
 
@@ -8157,6 +8209,48 @@ async function listeDeckAppli(id) {
   const dep = await lireAppli("@depot");
   return (dep && dep.fichiers && dep.fichiers[`${id}/archidekt.txt`]) || "";
 }
+// Le deck d'un outil qui lit une liste (analyse, bracket, deck-terrains) : ouverts à tous, on y colle sa liste ;
+// connecté, on peut aussi prendre un de ses decks. Le choix « Mes decks | Coller une liste » est là dès l'affichage
+// (classe « connecte », posée avant), sur le dernier pris (gardé pour tous les outils) ; sans deck dans ce navigateur,
+// il s'efface. avant : où le mettre ; caches : ce que « Mes decks » cache (la liste à coller et son titre) ; decks : la
+// lecture de mesDecksAppli ; choisi(id) : un deck vient d'être pris, sa liste est dans le champ.
+const prefSource = () => (prefArticle().source === "coller" ? "coller" : "decks");
+function sourceDeck(el, { avant, champ, caches, decks, choisi }) {
+  if (!document.documentElement.classList.contains("connecte")) return;
+  const zone = document.createElement("div");
+  zone.className = "src-deck";
+  zone.innerHTML = `<div class="segments src-choix" role="group" aria-label="Votre deck">
+      <button type="button" data-src="decks">Mes decks</button><button type="button" data-src="coller">Coller une liste</button></div>
+    <select class="champ src-liste" aria-label="Mon deck"><option value="">Choisir un deck…</option></select>`;
+  avant.before(zone);
+  const choix = $(".src-liste", zone);
+  const montrer = () => {
+    const s = zone.isConnected ? prefSource() : "coller";
+    for (const b of $$("[data-src]", zone)) { b.classList.toggle("actif", b.dataset.src === s); b.setAttribute("aria-pressed", b.dataset.src === s); }
+    choix.hidden = s !== "decks";
+    for (const x of caches) x.hidden = s === "decks";
+    el.classList.toggle("src-decks", s === "decks");
+  };
+  montrer();
+  for (const b of $$("[data-src]", zone)) b.onclick = () => {
+    majPrefArticle({ source: b.dataset.src });
+    if (b.dataset.src === "coller") champ.focus();
+  };
+  document.addEventListener("pref-article", montrer);
+  const sans = () => { zone.remove(); montrer(); };
+  decks.then((a) => {
+    if (!a || !a.decks.length) return sans();
+    choix.insertAdjacentHTML("beforeend", a.decks.map((x) => `<option value="${esc(x.id)}">${esc(x.titre)}</option>`).join(""));
+    choix.onchange = async () => {
+      if (!choix.value) return;
+      const id = choix.value;
+      champ.value = await listeDeckAppli(id);
+      if (champ.value) choisi(id);
+    };
+  }).catch(sans);
+}
+// la page d'un de ses decks, dans l'appli (onglet : liste, bracket…)
+const lienDeckAppli = (id, onglet = "") => `${MES_DECKS_URL}#/deck/${enc(id)}${onglet ? "/" + onglet : ""}`;
 
 const prefTerrains = () => ({ ub: false, max: 5, budget: 30, onglet: "sans", possedees: true, ...(prefArticle().terrains || {}) });
 const majPrefTerrains = (m) => majPrefArticle({ terrains: { ...prefTerrains(), ...m } });
@@ -8254,7 +8348,7 @@ function blocDeckTerrains(el) {
   el.innerHTML = `<div class="segments ter-onglets" role="tablist" aria-label="Votre deck">${ONGLETS_TERRAINS.map(([k, lib]) =>
     `<button type="button" role="tab" data-onglet="${k}">${lib}</button>`).join("")}</div>
     <div class="ter-deck">
-      <div class="ter-deck-l"><label class="bloc-titre" for="ter-liste">Votre deck</label><span class="ter-mes-decks"></span></div>
+      <div class="ter-deck-l"><label class="bloc-titre" for="ter-liste">Votre deck</label></div>
       <textarea id="ter-liste" class="champ" rows="5" spellcheck="false" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;…"></textarea>
       <div class="ter-reglages"><label class="ter-budget"><span>Budget</span><input class="champ" type="number" inputmode="decimal" min="0" step="1" value="${esc(p0.budget)}"><span>€</span></label>
         <span class="ter-poss"></span><span class="ter-ub"></span></div>
@@ -8273,17 +8367,13 @@ function blocDeckTerrains(el) {
   for (const b of $$("[data-onglet]", el)) b.onclick = () => { majPrefTerrains({ onglet: b.dataset.onglet }); majOnglets(); if (res) calculer(); };
   budget.onchange = () => { majPrefTerrains({ budget: Math.max(0, +budget.value || 0) }); if (res) calculer(); };
   majOnglets();
-  // connecté : ses decks, et la case « Mes cartes comptent 0 € »
-  mesDecksAppli().then((a) => {
+  // connecté : ses decks (sourceDeck), et la case « Mes cartes comptent 0 € »
+  const decks = mesDecksAppli();
+  const titre = $(".ter-deck-l", el);
+  sourceDeck(el, { avant: titre, champ, caches: [titre, champ], decks, choisi: () => calculer() });
+  decks.then((a) => {
     appli = a;
     if (!a) return;
-    if (a.decks.length) {
-      const s = document.createElement("select");
-      s.className = "champ ter-choix-deck";
-      s.innerHTML = `<option value="">Prendre un de mes decks</option>${a.decks.map((x) => `<option value="${esc(x.id)}">${esc(x.titre)}</option>`).join("")}`;
-      s.onchange = async () => { if (!s.value) return; champ.value = await listeDeckAppli(s.value); s.value = ""; if (champ.value) calculer(); };
-      $(".ter-mes-decks", el).append(s);
-    }
     if (a.possedees.size) {
       $(".ter-poss", el).innerHTML = `<label class="ter-coche"><input type="checkbox" data-poss${prefTerrains().possedees ? " checked" : ""}> Mes cartes comptent 0 €</label>${aideCase("poss")}`;
       $("[data-poss]", el).onchange = (ev) => { majPrefTerrains({ possedees: ev.target.checked }); if (res) calculer(); };
@@ -8292,7 +8382,10 @@ function blocDeckTerrains(el) {
 
   const calculer = async () => {
     const lus = lireListeArticle(champ.value);
-    if (!lus.length) { zone.innerHTML = `<p class="muet">Collez d'abord votre deck, une carte par ligne.</p>`; return; }
+    if (!lus.length) {
+      zone.innerHTML = `<p class="muet">${el.classList.contains("src-decks") ? "Choisissez d'abord un deck." : "Collez d'abord votre deck, une carte par ligne."}</p>`;
+      return;
+    }
     bouton.disabled = true;
     if (!res) zone.innerHTML = `<p class="muet">Calcul…</p>`;
     try {
@@ -8654,4 +8747,5 @@ function sommaireArticle() {
   addEventListener("load", demander);
   maj();
 }
-if (PAGE_ARTICLE && PARTAGE.page === "article") { blocsArticle(); sommaireArticle(); }
+if (PAGE_ECRITE && PARTAGE.page === "article") { blocsArticle(); sommaireArticle(); }
+if (PAGE_ECRITE && PARTAGE.page === "outil") blocsArticle();                   // une page d'outil (site_atelier.py › outils)
