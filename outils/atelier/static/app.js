@@ -294,7 +294,6 @@ const ICONES = {
   dossier: '<path d="M3.5 7a2 2 0 0 1 2-2h3.8l2 2.5h7.2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   options: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
 };
-if (PARTAGE) $(".logo").href = PARTAGE.accueil === true ? "#/" : PARTAGE.accueil;
 const ico = (nom) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nom] || ""}</svg>`;
 $$("[data-ico]").forEach((el) => el.insertAdjacentHTML("afterbegin", ico(el.dataset.ico)));
 // page partagée : à qui est la page, et l'Atelier à installer pour faire pareil avec ses decks (sauf sur la page
@@ -310,6 +309,12 @@ const PAGE_ARTICLE = !!PARTAGE && ["article", "articles"].includes(PARTAGE.page)
 const A_PROPOS = !PARTAGE ? "#/a-propos" : PARTAGE.page === "a-propos" ? "./" : SITE_ATELIER ? PARTAGE.accueil : ACCUEIL_ATELIER;
 // l'appli en ligne (telephone_site.py), sur le même domaine que le site : il sait si l'on y est connecté
 const MES_DECKS_URL = "https://atelier-mtg.com/mes-decks/";
+// où mènent le logo et le « Atelier MTG » du fil d'Ariane : connecté, sur une page du site (accueil, recherche,
+// articles), à son accueil, comme partout ailleurs (un même bouton, une même destination)
+const CONNECTE_SITE = SITE_ATELIER && document.documentElement.classList.contains("connecte");
+const ACCUEIL_SITE = !PARTAGE ? "#/" : CONNECTE_SITE ? MES_DECKS_URL : PARTAGE.accueil === true ? "#/" : PARTAGE.accueil;
+if (PARTAGE) $(".logo").href = ACCUEIL_SITE;
+if (CONNECTE_SITE) $$(".fil > a:first-child").forEach((a) => { a.href = ACCUEIL_SITE; });    // déjà dans la page (articles)
 // les deux choix proposés partout hors de l'Atelier : un compte (l'appli en ligne) ou la version à installer ; connecté
 // (classe « connecte » : partage.TETE_COMPTE, telephone.js › marquerCompte), « Mes decks » à la place du compte
 const DEUX_CHOIX = (petit = "") => `<span class="deux-choix"><a class="btn btn-accent${petit} hors-compte" href="${MES_DECKS_URL}#inscription">${ico("plus")}Créer un compte</a>
@@ -5975,7 +5980,7 @@ async function vueRecherche(params) {
   rch.ouvrir = false;
   vue.innerHTML = `
     <div class="rch-tete">
-      <nav class="fil" aria-label="Fil d'Ariane"><a href="${PARTAGE ? esc(PARTAGE.accueil) : "#/"}">${esc(MES_DECKS)}</a><span aria-hidden="true">›</span>${rch.deck ? `<a href="#/deck/${enc(rch.deck.id)}">${esc(rch.deck.titre)}</a><span aria-hidden="true">›</span>` : ""}<span aria-current="page">Recherche avancée</span></nav>
+      <nav class="fil" aria-label="Fil d'Ariane"><a href="${esc(ACCUEIL_SITE)}">${esc(MES_DECKS)}</a><span aria-hidden="true">›</span>${rch.deck ? `<a href="#/deck/${enc(rch.deck.id)}">${esc(rch.deck.titre)}</a><span aria-hidden="true">›</span>` : ""}<span aria-current="page">Recherche avancée</span></nav>
       ${rch.deck || PARTAGE ? "" : `<div class="rch-deck">
         <label class="petit muet" for="rch-deck">Pour le deck</label>
         <select class="champ champ-petit" id="rch-deck">
@@ -6028,7 +6033,7 @@ function vueRechercheVitrine() {
   rch.fns = [];
   vue.innerHTML = `
     <div class="rch-tete">
-      <nav class="fil" aria-label="Fil d'Ariane"><a href="${esc(PARTAGE.accueil === true ? "#/" : PARTAGE.accueil)}">${esc(MES_DECKS)}</a><span aria-hidden="true">›</span>${PARTAGE.deck ? `<a href="#/">${esc(PARTAGE.deck.replace(/^Deck /, ""))}</a><span aria-hidden="true">›</span>` : ""}<span aria-current="page">Recherche avancée</span></nav>
+      <nav class="fil" aria-label="Fil d'Ariane"><a href="${esc(ACCUEIL_SITE)}">${esc(MES_DECKS)}</a><span aria-hidden="true">›</span>${PARTAGE.deck ? `<a href="#/">${esc(PARTAGE.deck.replace(/^Deck /, ""))}</a><span aria-hidden="true">›</span>` : ""}<span aria-current="page">Recherche avancée</span></nav>
     </div>
     <div class="vitrine">
       <div class="vitrine-fond" inert aria-hidden="true">${formulaireRecherche(rch.crit)}</div>

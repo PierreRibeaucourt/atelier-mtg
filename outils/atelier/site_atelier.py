@@ -55,6 +55,9 @@ FAN_CONTENT = "https://company.wizards.com/en/legal/fancontentpolicy"
 # base, publiée sur le site de l'appli (base_telephone.py) ; le navigateur du visiteur la télécharge de là
 APPLI = "https://atelier-mtg.com/mes-decks/"           # l'appli en ligne, avec un compte (telephone_site.py, branche accueil)
 APPLI_CHEMIN = "/mes-decks/"
+# les pages sans app.js (textes légaux, page introuvable) : connecté, le logo mène à son accueil, comme partout (app.js)
+LOGO_COMPTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); '
+               f'if (c && c.jeton) document.querySelector(".barre .logo").href = "{APPLI_CHEMIN}"; }} catch (e) {{}}</script>')
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE, serveur/pages.py) : la page introuvable d'un deck privé, ouverte
 # dans un nouvel onglet depuis l'appli (Ctrl+clic), renvoie son propriétaire vers l'appli avec sa route
 ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil"
@@ -332,6 +335,7 @@ def page_legale(dossier, chemin, titre, description, corps):
 </head>
 <body>
   <header class="barre"><a href="../" class="logo">Atelier MTG</a></header>
+  {LOGO_COMPTE}
   <div class="cadre">
     <main class="vue vue-pleine"><article class="a-propos legal">
       <h1>{titre}</h1>
@@ -367,6 +371,7 @@ def introuvable(dossier):
 </head>
 <body>
   <header class="barre"><a href="/fr/" class="logo">Atelier MTG</a></header>
+  {LOGO_COMPTE}
   <div class="cadre">
     <main class="vue vue-pleine"><article class="a-propos legal">
       <h1>Page introuvable</h1>
