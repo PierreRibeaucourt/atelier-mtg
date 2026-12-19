@@ -2374,7 +2374,9 @@
     local = false;
     ecrireLocal(COMPTE, null);
     if (vider) await viderIci();
-    location.hash = "#/";
+    // l'appli repart de son adresse (l'accueil, /fr/, n'est pas à elle) : sans compte, elle mène à la présentation
+    // (telephone_site.py › habillage) ; retiré du compte, on reste sur la connexion
+    history.replaceState(null, "", vider ? ICI : ICI + "#connexion");
     location.reload();
   }
 

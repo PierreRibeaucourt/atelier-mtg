@@ -123,14 +123,19 @@ def construire(dossier, base="base/"):
     with open(os.path.join(STATIQUE, "index.html"), encoding="utf-8") as f:
         html = f.read()
     # avant tout affichage : l'habillage (grand écran à la souris : la barre du PC, sans onglets en bas), le thème choisi,
-    # les fonctions Claude masquées (Options) et la connexion (le rond du compte, comme telephone.js › marquerCompte)
+    # les fonctions Claude masquées (Options) et la connexion (le rond du compte, comme telephone.js › marquerCompte).
+    # Sans compte, une adresse de l'appli (copiée, partagée) mène à la présentation, ou à la recherche publique ; restent
+    # ici la connexion, l'inscription et les decks d'avant les comptes (telephone.js › ANCIEN_LOCAL, ANCIEN_PC, DEMENAGE)
     habillage = ('<script>(function (h) { if (matchMedia("(min-width: 900px) and (pointer: fine)").matches) h.className = "ordinateur";\n'
                  '    else h.classList.add("sans-claude");\n'
                  '    try { var t = localStorage.getItem("theme"); if (t) h.dataset.theme = t;\n'
                  '      if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } catch (e) {}\n'
                  '    try { var c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); if (c && c.jeton) { h.classList.add("connecte");\n'
                  '      if (c.redacteur) h.classList.add("redacteur");\n'
-                 '      if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); } } catch (e) {}\n'
+                 '      if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); }\n'
+                 '      else if (!/^#(connexion|inscription)|appairer=/.test(location.hash) && !localStorage.getItem("telephone-local")\n'
+                 '        && !localStorage.getItem("telephone-acces") && !localStorage.getItem("atelier-demenagement"))\n'
+                 '        location.replace(/^#\\/recherche([?]|$)/.test(location.hash) ? "/fr/recherche/" + location.hash : "/fr/"); } catch (e) {}\n'
                  '  })(document.documentElement);</script>')
     tete = "\n  ".join([habillage, '<meta name="robots" content="noindex">',
                         f'<meta name="theme-color" content="{FOND}">',

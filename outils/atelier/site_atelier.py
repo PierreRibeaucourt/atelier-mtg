@@ -55,9 +55,12 @@ FAN_CONTENT = "https://company.wizards.com/en/legal/fancontentpolicy"
 # base, publiée sur le site de l'appli (base_telephone.py) ; le navigateur du visiteur la télécharge de là
 APPLI = "https://atelier-mtg.com/mes-decks/"           # l'appli en ligne, avec un compte (telephone_site.py, branche accueil)
 APPLI_CHEMIN = "/mes-decks/"
-# les pages sans app.js (textes légaux, page introuvable) : connecté, le logo mène à son accueil, comme partout (app.js)
-LOGO_COMPTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); '
-               f'if (c && c.jeton) document.querySelector(".barre .logo").href = "{APPLI_CHEMIN}"; }} catch (e) {{}}</script>')
+# une seule adresse d'accueil : connecté, la page d'accueil est son accueil à lui, celui de l'appli, avant tout affichage
+# (l'appli y remet l'adresse de la page d'accueil : app.js › adresseDeRoute). La présentation reste à « ?presentation »
+# (le lien « C'est quoi, l'Atelier MTG ? ») et à ses ancres (#installation, #module-claude)
+ACCUEIL_CONNECTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); '
+                    'if (c && c.jeton && !location.hash && !/[?&]presentation(&|=|$)/.test(location.search)) '
+                    f'location.replace("{APPLI_CHEMIN}"); }} catch (e) {{}}</script>')
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE, serveur/pages.py) : la page introuvable d'un deck privé, ouverte
 # dans un nouvel onglet depuis l'appli (Ctrl+clic), renvoie son propriétaire vers l'appli avec sa route
 ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil"
@@ -335,7 +338,6 @@ def page_legale(dossier, chemin, titre, description, corps):
 </head>
 <body>
   <header class="barre"><a href="../" class="logo">Atelier MTG</a></header>
-  {LOGO_COMPTE}
   <div class="cadre">
     <main class="vue vue-pleine"><article class="a-propos legal">
       <h1>{titre}</h1>
@@ -371,7 +373,6 @@ def introuvable(dossier):
 </head>
 <body>
   <header class="barre"><a href="/fr/" class="logo">Atelier MTG</a></header>
-  {LOGO_COMPTE}
   <div class="cadre">
     <main class="vue vue-pleine"><article class="a-propos legal">
       <h1>Page introuvable</h1>
@@ -624,7 +625,7 @@ def construire(dossier):
                   image=partage.IMAGE_ATELIER, alt=partage.ALT_ATELIER, indexer=True, tete=[donnees_structurees()])
     partage._page(fr, donnees(SOURCE_CAPTURES), entete)             # pré-rendue avec les captures de la source…
     rendu = captures(dossier, pre_rendre(fr))
-    entete["tete"] = [donnees_structurees(rendu)]                    # avec les questions fréquentes
+    entete["tete"] = [ACCUEIL_CONNECTE, donnees_structurees(rendu)]  # avec les questions fréquentes
     partage._page(fr, donnees("../a-propos/"), entete)              # … publiée avec sa copie
     inserer(fr, rendu)
     # les pages publiques des decks (outils/serveur/pages.py) : leurs modèles, et la table de jeu à côté de app.js

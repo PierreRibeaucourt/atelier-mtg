@@ -185,6 +185,9 @@ body:has(#modale:not([hidden])) .tel-bandeau { display: none; }        /* tout �
 .acc-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: .5rem 0 1rem; }
 .acc-tete h2 { font-size: 1.35rem; margin: 0; }
 .acc-tous { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
+/* la présentation de l'Atelier (/fr/?presentation), comme sous l'écran de connexion */
+.acc-pied { text-align: center; margin: 2.4rem 0 .5rem; }
+.acc-pied a { color: var(--texte-2); font-size: .9rem; }
 .acc-tous:hover { text-decoration: underline; }
 .acc-decks.grille-decks { margin-top: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .acc-articles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

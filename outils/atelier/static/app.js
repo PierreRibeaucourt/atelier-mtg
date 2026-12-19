@@ -306,15 +306,15 @@ const ACCUEIL_ATELIER = DOMAINE_ATELIER + "fr/";                    // la page d
 // (serveur/articles.py, déjà écrits dans la page : app.js n'y touche pas)
 const SITE_ATELIER = !!PARTAGE && ["a-propos", "recherche", "article", "articles"].includes(PARTAGE.page);
 const PAGE_ARTICLE = !!PARTAGE && ["article", "articles"].includes(PARTAGE.page);
-const A_PROPOS = !PARTAGE ? "#/a-propos" : PARTAGE.page === "a-propos" ? "./" : SITE_ATELIER ? PARTAGE.accueil : ACCUEIL_ATELIER;
+// connecté, l'adresse de la page d'accueil est son accueil à lui (site_atelier.py › ACCUEIL_CONNECTE) : la présentation
+// y reste à « ?presentation »
+const A_PROPOS = !PARTAGE ? "#/a-propos" : (PARTAGE.page === "a-propos" ? "./" : SITE_ATELIER ? PARTAGE.accueil : ACCUEIL_ATELIER)
+  + (document.documentElement.classList.contains("connecte") ? "?presentation" : "");
 // l'appli en ligne (telephone_site.py), sur le même domaine que le site : il sait si l'on y est connecté
 const MES_DECKS_URL = "https://atelier-mtg.com/mes-decks/";
-// où mènent le logo et le « Atelier MTG » du fil d'Ariane : connecté, sur une page du site (accueil, recherche,
-// articles), à son accueil, comme partout ailleurs (un même bouton, une même destination)
-const CONNECTE_SITE = SITE_ATELIER && document.documentElement.classList.contains("connecte");
-const ACCUEIL_SITE = !PARTAGE ? "#/" : CONNECTE_SITE ? MES_DECKS_URL : PARTAGE.accueil === true ? "#/" : PARTAGE.accueil;
+// le logo et le « Atelier MTG » du fil d'Ariane : la page d'accueil, pour tous (connecté, elle montre son accueil)
+const ACCUEIL_SITE = !PARTAGE || PARTAGE.accueil === true ? "#/" : PARTAGE.accueil;
 if (PARTAGE) $(".logo").href = ACCUEIL_SITE;
-if (CONNECTE_SITE) $$(".fil > a:first-child").forEach((a) => { a.href = ACCUEIL_SITE; });    // déjà dans la page (articles)
 // les deux choix proposés partout hors de l'Atelier : un compte (l'appli en ligne) ou la version à installer ; connecté
 // (classe « connecte » : partage.TETE_COMPTE, telephone.js › marquerCompte), « Mes decks » à la place du compte
 const DEUX_CHOIX = (petit = "") => `<span class="deux-choix"><a class="btn btn-accent${petit} hors-compte" href="${MES_DECKS_URL}#inscription">${ico("plus")}Créer un compte</a>
@@ -349,10 +349,13 @@ const SITE_APPLI = !!TELEPHONE && !PARTAGE && !window.ATELIER_VOIR;
 const CHEMIN_APPLI = SITE_APPLI ? new URL(".", document.currentScript.src).pathname : "";
 const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module", "articles", "accueil"]);
 const pseudoLocal = () => { try { return (JSON.parse(localStorage.getItem("atelier-compte") || "null") || {}).pseudo || ""; } catch (_) { return ""; } };
-// L'accueil de l'appli (#/accueil, où mène le logo) est à son adresse nue : l'appli installée s'ouvre dessus.
+// L'accueil de l'appli (#/accueil, où mène le logo) s'ouvre à son adresse nue (l'appli installée) et s'affiche à celle de
+// la page d'accueil du site : une seule adresse d'accueil, qui montre la présentation à qui n'a pas de compte, et renvoie
+// ici qui en a un (site_atelier.py › ACCUEIL_CONNECTE)
+const ADRESSE_ACCUEIL = "/fr/";
 function adresseDeRoute(h) {
   const p = pseudoLocal(), r = String(h || "").replace(/^#\/?/, "");
-  if (r === "accueil") return CHEMIN_APPLI;
+  if (r === "accueil") return ADRESSE_ACCUEIL;
   if (!p) return CHEMIN_APPLI + "#/" + r;
   if (!r) return `/decks/${p}/`;
   const m = r.match(/^deck\/([^/?]+)\/?(.*)$/s);
@@ -361,7 +364,7 @@ function adresseDeRoute(h) {
 }
 function routeDepuisAdresse() {
   const h = location.hash, r = h.replace(/^#\/?/, "");
-  if (SITE_APPLI && !h && location.pathname === CHEMIN_APPLI) return "#/accueil";
+  if (SITE_APPLI && !h && [CHEMIN_APPLI, ADRESSE_ACCUEIL].includes(location.pathname)) return "#/accueil";
   if (!SITE_APPLI || location.pathname.startsWith(CHEMIN_APPLI)) return h;
   const m = location.pathname.match(/^\/decks\/[^/]+\/(?:([^/]+)\/)?$/);
   if (!m || ECRANS_APPLI_ROUTE.has(r.split(/[/?]/)[0])) return h;
@@ -415,7 +418,7 @@ const CHEZ_UN_AUTRE = !!PARTAGE && !SITE_ATELIER && document.documentElement.cla
 if (PARTAGE) {
   const depot = PARTAGE.atelier ? esc(PARTAGE.atelier) : "";
   if (CHEZ_UN_AUTRE) {
-    $(".logo").href = MES_DECKS_URL;
+    $(".logo").href = ACCUEIL_ATELIER;
     for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-classeur", "#/collection"], ["#lien-options", "#/options"]]) $(id).href = MES_DECKS_URL + h;
   } else if (PARTAGE.recherche) $("#lien-recherche").href = PARTAGE.recherche;
   // lien instantané (voir/ de l'appli) : la liste au moment du partage
@@ -1392,6 +1395,7 @@ async function vueAccueilAppli() {
     </section>
     ${ARTICLES.length ? `<section class="acc-section">${tete("Articles", ARTICLES_URL, "Tous les articles")}
       <div class="acc-articles">${ARTICLES.map(article).join("")}</div></section>` : ""}
+    ${SITE_APPLI ? `<p class="acc-pied"><a href="${ADRESSE_ACCUEIL}?presentation">C'est quoi, l'Atelier MTG ?</a></p>` : ""}
   </div>`;
   if ($("#av-creer")) { $("#av-creer").onclick = modaleNouveauDeck; $("#av-importer").onclick = modaleImportDecks; }
 }
