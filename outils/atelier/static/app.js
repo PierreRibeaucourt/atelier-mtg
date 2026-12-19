@@ -7437,14 +7437,15 @@ function brancherStyles(el) {
 }
 
 // les couleurs du deck : seules dans le bloc « couleurs », et dans la barre du gabarit
-const choixCouleurs = () => {
-  const c = couleursArticle();
+// defaut : les couleurs montrées (et le point de départ d'un clic) tant que le lecteur n'en a choisi aucune
+const choixCouleurs = (defaut = "") => {
+  const c = couleursArticle() || defaut;
   return `<span class="bloc-titre">Vos couleurs</span><div class="couleurs-choix" role="group" aria-label="Vos couleurs">${[..."WUBRG"]
     .map((k) => `<button type="button" data-k="${k}" class="${c.includes(k) ? "actif" : ""}" aria-pressed="${c.includes(k)}" title="${NOMS_COULEURS[k]}">${symbole(k)}</button>`).join("")}</div>`;
 };
-function brancherCouleurs(el) {
+function brancherCouleurs(el, defaut = "") {
   for (const b of $$(".couleurs-choix [data-k]", el)) b.onclick = () => {
-    const k = b.dataset.k, now = couleursArticle();
+    const k = b.dataset.k, now = couleursArticle() || defaut;
     majPrefArticle({ couleurs: [..."WUBRG"].filter((x) => (x === k ? !now.includes(x) : now.includes(x))).join("") });
   };
 }
@@ -8077,16 +8078,19 @@ const caseUB = (ub) => `<label class="ter-coche"><input type="checkbox" data-ub$
 
 // ---- « terrains » : les familles dans vos couleurs
 const MAX_PRIX_TERRAINS = [[0.5, "0,50 €"], [2, "2 €"], [5, "5 €"], [15, "15 €"], [0, "Tout"]];
+// l'explorateur s'ouvre sur trois couleurs (Jund, celles de Korvold dans les articles) tant qu'aucune n'est choisie ;
+// rien n'est enregistré avant un clic (les couleurs servent aussi au gabarit des autres articles)
+const COULEURS_TERRAINS = "BRG";
 function blocTerrains(el) {
   let T = null, tout = false;
-  el.innerHTML = `<div class="gab-barre ter-barre"><div class="gab-couleurs">${choixCouleurs()}</div>
+  el.innerHTML = `<div class="gab-barre ter-barre"><div class="gab-couleurs">${choixCouleurs(COULEURS_TERRAINS)}</div>
     <div class="ter-max"><span class="bloc-titre">Prix max par terrain</span><div class="segments" role="group" aria-label="Prix max par terrain"></div></div>
     <span class="ter-ub"></span></div><div class="ter-familles" aria-live="polite"><p class="muet">Chargement…</p></div>`;
   const barre = $(".gab-barre", el), zone = $(".ter-familles", el);
-  brancherCouleurs(barre);
+  brancherCouleurs(barre, COULEURS_TERRAINS);
   brancherAides(barre);
   const dessiner = () => {
-    const c = couleursArticle(), p = prefTerrains();
+    const c = couleursArticle() || COULEURS_TERRAINS, p = prefTerrains();
     for (const b of $$("[data-k]", barre)) { b.classList.toggle("actif", c.includes(b.dataset.k)); b.setAttribute("aria-pressed", c.includes(b.dataset.k)); }
     $(".segments", barre).innerHTML = MAX_PRIX_TERRAINS.map(([v, lib]) =>
       `<button type="button" data-max="${v}" class="${v === p.max ? "actif" : ""}" aria-pressed="${v === p.max}">${lib}</button>`).join("");
