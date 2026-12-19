@@ -58,6 +58,26 @@ AIDE = """Ce que montre l'Atelier, en texte. <deck> : nom du dossier (« Deck Ke
   fonctions [texte]                       les fonctions (fn= de la recherche) ; avec un texte, les étiquettes Scryfall Tagger
   api GET|POST api/<chemin> [json]        n'importe quelle route de l'Atelier (outils/atelier/app.py), réponse JSON brute
 
+Les articles du site (atelier-mtg.com/fr/articles/) et leurs outils, avec les mêmes calculs que sur le site :
+  articles [mot]                          les articles publiés : titre, adresse, résumé
+  article <mot|adresse>                   le texte d'un article publié (ses outils notés [Outil de l'article : …])
+  gabarit [<deck>|--liste <fichier>] [--style agressif|equilibre|controle]
+                                          le gabarit des 100 cartes ; avec un deck : l'analyse de l'article « Créer un deck
+                                          Commander » (rôles comparés au gabarit, Game Changers, bracket minimum, bannies, prix)
+  terrains <deck>|--liste <fichier> [--sans|--avec] [--budget 30] [--ub] [--payer-tout]
+                                          les terrains d'un deck (article « Quels terrains jouer ») : --sans « Mon deck n'a pas
+                                          encore de terrains » (la liste complète), --avec « Mon deck a déjà des terrains » (les
+                                          échanges) ; sans l'un ni l'autre : selon le deck ; budget en euros pour tous les
+                                          terrains ; les cartes de sa collection comptent 0 € (--payer-tout : non)
+  familles <couleurs> [--max 5] [--ub] [--tout]   les familles de terrains dans ces couleurs (WUBRG), notées sur 10,
+                                          avec 3 exemples dans le prix max par terrain (0 : sans limite)
+  commandants [couleurs=BG] [style=…] [cout=3-4] [prix=5] [pop=4,5] [tri=pop|prix|simple|hasard] [--duo] [--ub] [--incolore] [--n 12]
+                                          trouver son commandant (article « Choisir son commandant ») : couleurs = identité
+                                          exacte (avec --duo : comprise dedans), prix de la carte seule, popularité en barres
+                                          sur 5 (5 : les 20% les plus joués) ; styles : jetons, tribu, cimetiere,
+                                          sacrifice, artefacts, enchantements, compteurs, sorts, terrains, equipements, vie,
+                                          attaque, degats, pioche, defausse, blink, vol, legendaires, politique
+
 Recherche (mêmes critères que la page, tous facultatifs) :
   nom=, type=, texte=     mots à trouver (anglais ou français) ; "expression exacte", !mot exclu
   coul=WUBRG(C)           couleurs permises ; oblig=… couleurs obligatoires ; id=1 : identité de couleur au lieu de la couleur
@@ -613,11 +633,14 @@ def c_bracket(args):
     il_faut(args, 1, "bracket <deck> [--gc]")
     deck = trouver_deck(args[0])
     r = api(f"/api/decks/{q(deck)}/bracket")
-    print(f"{deck} : bracket estimé {r.get('estime')} (règles officielles appliquées par l'Atelier)")
+    e = r.get("estime")
+    print(f"{deck} : " + (f"bracket {e}{' au minimum' if e < 5 else ''}" if e else "deck illégal")
+          + " (règles du 14 décembre 2026, comme l'onglet Bracket). C'est un plancher : un deck rapide, régulier ou très "
+          "synergique joue plus haut (méthode en 4 étapes de l'article « Évaluer la puissance de son deck »).")
     for x in r.get("raisons") or []:
         print(f"  - {x}")
-    for cle, lib in (("gc", "Game Changers"), ("tuteurs", "Tuteurs"), ("tours", "Tours supplémentaires"),
-                     ("mld", "Destruction massive de terrains")):
+    for cle, lib in (("gc", "Game Changers"), ("tours", "Tours supplémentaires"), ("mld", "Destruction massive de terrains"),
+                     ("tuteurs", "Tuteurs (plus de règle à eux depuis décembre 2026 : les plus forts sont des Game Changers)")):
         print(f"  {lib} : {', '.join(r.get(cle) or []) or 'aucun'}")
     sb = r.get("spellbook") or {}
     if sb:
@@ -919,6 +942,204 @@ def c_fonctions(args):
             print(f"- fn={x['cle']} : {x['nom']}")
 
 
+# ---------------------------------------------------------------- les articles du site et leurs outils (articles_site, outils_articles)
+def _outils():
+    import outils_articles
+    return outils_articles
+
+
+def c_articles(args):
+    import articles_site
+    try:
+        l = articles_site.liste()
+    except OSError:
+        sortir("Le site atelier-mtg.com ne répond pas : vérifie la connexion, puis recommence.")
+    n = norm(" ".join(args))
+    l = [a for a in l if not n or n in norm(a["titre"] + " " + a["description"])]
+    if not l:
+        sortir("Aucun article publié" + (f" ne parle de « {' '.join(args)} »." if n else "."))
+    for a in l:
+        print(f"- {a['titre']} ({a['categorie']}, {a['date']})\n  {a['url']}\n  {a['description']}")
+
+
+def c_article(args):
+    import articles_site
+    il_faut(args, 1, "article <mot|adresse>")
+    cle = " ".join(args)
+    try:
+        if cle.startswith("http"):
+            url = cle
+        else:
+            n = norm(cle)
+            l = [a for a in articles_site.liste() if n in norm(a["titre"]) or n in a["url"]]
+            if len(l) != 1:
+                sortir(f"Article « {cle} » {'ambigu' if l else 'introuvable'} parmi les articles publiés : "
+                       + " ; ".join(a["titre"] for a in (l or articles_site.liste())))
+            url = l[0]["url"]
+        a = articles_site.article(url)
+    except OSError:
+        sortir("Le site atelier-mtg.com ne répond pas : vérifie la connexion, puis recommence.")
+    print(f"# {a['titre']}\n{a['url']}\n{a['description']}\n\n{a['texte']}")
+
+
+def _liste_outil(args, o, usage):
+    """La liste à passer à un outil des articles : un deck de l'Atelier (sans Maybeboard), ou --liste <fichier> (une liste
+    collée par l'utilisateur : Moxfield, Archidekt, MTG Arena…). (lus, nom du deck ou du fichier)"""
+    oa = _outils()
+    if o.get("liste"):
+        try:
+            texte = open(o["liste"], encoding="utf-8-sig").read()
+        except OSError as e:
+            sortir(f"Fichier illisible : {e}")
+        lus = oa.lire_liste(texte)
+        if not lus:
+            sortir("Aucune carte dans ce fichier (une carte par ligne : « 1 Sol Ring »).")
+        return lus, os.path.basename(o["liste"])
+    il_faut(args, 1, usage)
+    deck = trouver_deck(args[0])
+    d = api("/api/decks/" + q(deck))
+    return [dict(n=c["n"], nom=c["nom"], cmd=c["cat"] == "Commander") for c in d["cartes"] if c["cat"] != "Maybeboard"], deck
+
+
+def _erreur_outil(e):
+    sortir(str(e) if isinstance(e, RuntimeError) else f"La base de cartes du site (app.atelier-mtg.com) ne répond pas : {e}")
+
+
+def c_gabarit(args):
+    o, args = options(args, valeurs=("style", "liste"))
+    oa = _outils()
+    style = norm(o.get("style") or "equilibre").replace(" ", "")
+    if style not in oa.GABARIT_CIBLES:
+        sortir("Style : agressif, equilibre ou controle.")
+    libs = dict(oa.GABARIT_STYLES)
+    if not args and not o.get("liste"):
+        print("Gabarit des 100 cartes (article « Créer un deck Commander ») : [au moins, au plus] par rôle ; la grille prend le "
+              "milieu, le plan de jeu le reste. Une carte peut tenir deux rôles (le total dépasse alors 99).")
+        for k, lib in oa.GABARIT_STYLES:
+            c = oa.GABARIT_CIBLES[k]
+            milieu = {r: round((a + b) / 2) for r, (a, b) in c.items()}
+            print(f"  {lib} : 1 commandant · " + " · ".join(f"{l} {c[r][0]}–{c[r][1]}" for r, l, _ in oa.GABARIT_ROLES)
+                  + f" · plan de jeu ≈ {99 - sum(milieu.values())}")
+        print("Avec un deck : python outils/atelier/demander.py gabarit <deck> [--style controle]")
+        return
+    lus, nom = _liste_outil(args, o, "gabarit <deck> [--style agressif|equilibre|controle]")
+    try:
+        a = oa.analyse(lus, style)
+    except (RuntimeError, OSError, ValueError) as e:
+        _erreur_outil(e)
+    print(f"{nom} — analyse de l'article « Créer un deck Commander », style {libs[style]} : {a['total']} cartes"
+          + ("" if a["total"] == 100 else " (un deck Commander en compte 100)"))
+    for r in a["roles"]:
+        print(f"  {r['lib']} : {r['n']} (repère {r['de'][0]}–{r['de'][1]}) — {r['texte']}")
+    print(f"  Autres cartes (plan de jeu) : {a['plan']}")
+    gc = ", ".join(nom2(c["x"]["nom"], c["x"]["fr"]) for c in a["gc"])
+    print(f"Game Changers : {a['nb_gc']}" + (f", dont {a['nb_rapides']} de mana rapide" if a["nb_rapides"] else "") + (f" ({gc})" if gc else ""))
+    print(f"Bracket : {a['bracket']} d'après les Game Changers ; les combos, les tours supplémentaires et la destruction "
+          "massive de terrains peuvent le faire monter (demander.py bracket <deck> les compte)")
+    if a["bannies"]:
+        print("Bannies en Commander : " + ", ".join(nom2(c["x"]["nom"], c["x"]["fr"]) for c in a["bannies"]))
+    if a["prix"]:
+        print(f"Prix Cardmarket : {oa.arrondi(a['prix'])} €")
+    if a["inconnues"]:
+        print("Non reconnues : " + ", ".join(a["inconnues"]))
+    print("(Rôles lus comme sur le site, commandant compris : une carte peut en avoir deux. L'onglet Statistiques, demander.py "
+          "stats, compte les mêmes rôles sur les 99, sans le commandant : d'où une carte d'écart parfois.)")
+
+
+def c_terrains(args):
+    o, args = options(args, drapeaux=("sans", "avec", "ub", "payer-tout"), valeurs=("budget", "liste"))
+    oa = _outils()
+    lus, nom = _liste_outil(args, o, "terrains <deck> [--sans|--avec] [--budget 30] [--ub] [--payer-tout]")
+    try:
+        b = float(str(o.get("budget", 30)).replace(",", "."))
+    except ValueError:
+        sortir("--budget : un nombre d'euros (30 par défaut).")
+    possedees = set()
+    if not o.get("payer-tout"):
+        try:
+            for n, v in (api("/api/ou-sont") or {}).items():
+                if (v.get("classeur") or 0) + sum(y[2] or 0 for y in v.get("decks") or []) > 0:
+                    possedees.add(n)
+        except SystemExit:
+            pass
+    avec = True if o.get("avec") else False if o.get("sans") else None
+    try:
+        texte, res = oa.terrains_deck(lus, avec=avec, budget=b, ub=bool(o.get("ub")), possedees=possedees)
+    except (RuntimeError, OSError, ValueError) as e:
+        _erreur_outil(e)
+    mode = "" if not res else " · « Mon deck a déjà des terrains » (échanges)" if res["avec"] else " · « Mon deck n'a pas encore de terrains » (liste complète)"
+    print(f"{nom} — outil « Terrains d'un deck » de l'article « Quels terrains jouer » · budget {oa.euros(b)} pour tous les terrains"
+          f"{mode}{' · Universes Beyond compris' if o.get('ub') else ''}"
+          f"{'' if o.get('payer-tout') else ' · les cartes de sa collection comptent 0 € (« J’en ai »)'}\n")
+    print(texte)
+
+
+def c_familles(args):
+    o, args = options(args, drapeaux=("ub", "tout"), valeurs=("max",))
+    oa = _outils()
+    il_faut(args, 1, "familles <couleurs WUBRG> [--max 5] [--ub] [--tout]")
+    c = "".join(k for k in "WUBRG" if k in "".join(args).upper())
+    if len(c) < 2:
+        sortir("Au moins deux couleurs (WUBRG), comme dans l'outil : « familles UB ».")
+    try:
+        mx = float(str(o.get("max", 5)).replace(",", "."))
+        l = oa.familles(c, mx, bool(o.get("ub")))
+    except ValueError:
+        sortir("--max : un prix en euros (5 par défaut, 0 : sans limite).")
+    except (RuntimeError, OSError) as e:
+        _erreur_outil(e)
+    print(f"Familles de terrains en {''.join('{' + k + '}' for k in c)} (outil de l'article « Quels terrains jouer ») · prix max par "
+          f"terrain : {oa.euros(mx) if mx else 'sans limite'}{' · Universes Beyond compris' if o.get('ub') else ''} · notes sur 10")
+    for f in (l if o.get("tout") else l[:12]):
+        if not f["dans"]:
+            print(f"- {f['nom']} ({f['comment']}) : aucun dans ce prix ({f['fourchette']})")
+            continue
+        ex = ", ".join(f"{e['fr']} [{e['nom']}] {oa.euros(e['prix'])}{' (au-dessus du prix max)' if e['hors'] else ''}"
+                       if e["fr"] != e["nom"] else f"{e['nom']} {oa.euros(e['prix'])}{' (au-dessus du prix max)' if e['hors'] else ''}"
+                       for e in f["exemples"])
+        print(f"- {f['nom']} {f['note']}/10 ({f['comment']}{' · typés' if f['types'] else ''}) : {ex}")
+    if not o.get("tout") and len(l) > 12:
+        print(f"(et {len(l) - 12} autres familles : --tout)")
+
+
+def c_commandants(args):
+    o, args = options(args, drapeaux=("duo", "ub", "incolore"), valeurs=("n",))
+    oa = _outils()
+    k = {}
+    for a in args:
+        if "=" not in a:
+            sortir(f"« {a} » : critère attendu sous la forme clé=valeur (couleurs=BG style=jetons cout=3-4 prix=5 pop=4,5 tri=prix).")
+        cle, v = a.split("=", 1)
+        k[norm(cle)] = v
+    style = norm(k.get("style", "")).replace(" ", "")
+    if style and style not in oa.STYLES_CMD:
+        sortir("Styles : " + ", ".join(oa.STYLES_CMD))
+    cout = k.get("cout", k.get("coût", ""))
+    if cout and not re.fullmatch(r"\d+-\d+", cout):
+        sortir("cout=1-2, 3-4, 5-6 ou 7-99")
+    try:
+        l = oa.commandants(couleurs=k.get("couleurs", ""), style=style, cout=cout, prix=float(k.get("prix", 0) or 0),
+                           niveaux=[int(x) for x in re.findall(r"\d", k.get("pop", ""))], duo=bool(o.get("duo")),
+                           ub=bool(o.get("ub")), incolore=bool(o.get("incolore")), tri=k.get("tri", "pop"))
+        D = oa.commandants_donnees()
+    except ValueError:
+        sortir("prix= : un nombre d'euros ; pop= : des barres de 1 à 5 (pop=4,5).")
+    except (RuntimeError, OSError) as e:
+        _erreur_outil(e)
+    n = int(o.get("n") or 12)
+    print(f"{len(l)} commandant{'s' if len(l) > 1 else ''} (outil de l'article « Choisir son commandant ») ; les {min(n, len(l))} premiers :")
+    for x in l[:n]:
+        styles = ([style] if style and style in x["styles"] else []) + [s for s in x["styles"] if s != style]
+        notes = [oa.duo_cmd(x, D)] if x["duo"] else []
+        if x["gc"]:
+            notes.append("Game Changer : bracket 3 minimum")
+        print(f"- {nom2(x['nom'], x['fr'])} {x['cout']} · popularité {oa.barres_cmd(x)}/5 · {oa.euros(x['prix'])}"
+              + (f" · {' · '.join(oa.nom_style(x, s) for s in styles[:3])}" if styles else "")
+              + (f" · {x['type']}" if x["type"] != "Créature" else "")
+              + (" · sources pour le lancer à son tour : " + ", ".join(f"{s[1]} {{{s[0]}}}" for s in x["sources"]) if x["sources"] else "")
+              + (f" · {' ; '.join(notes)}" if notes else ""))
+
+
 def c_api(args):
     il_faut(args, 2, "api GET|POST <chemin> [json]")
     # « api/decks » ou « /api/decks » ; Git Bash (Windows) change « /api/… » en « C:/Program Files/Git/api/… »
@@ -936,7 +1157,8 @@ COMMANDES = dict(decks=c_decks, deck=c_deck, stats=c_stats, suggestions=c_sugges
                  achats=c_achats, versions=c_versions, comparer=c_comparer, version=c_version, simulations=c_simulations,
                  couverture=c_couverture, simuler=c_simuler, rapport=c_rapport,
                  synergies=c_synergies, carte=c_carte, chercher=c_chercher, recherche=c_recherche, fonctions=c_fonctions,
-                 api=c_api, **{"combos-carte": c_combos_carte})
+                 api=c_api, articles=c_articles, article=c_article, gabarit=c_gabarit, terrains=c_terrains, familles=c_familles,
+                 commandants=c_commandants, **{"combos-carte": c_combos_carte})
 
 if __name__ == "__main__":
     try:

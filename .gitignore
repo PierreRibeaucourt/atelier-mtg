@@ -24,6 +24,8 @@ outils/atelier/cache_spellbook.json
 outils/atelier/cache_jetons.json
 outils/atelier/cache_version.json
 outils/atelier/cache_noms_cites.json
+# la base de cartes du site, pour les outils des articles (outils_articles.py)
+outils/atelier/cache_base_site/
 outils/cache_*.json.tmp
 outils/atelier/cache_*.json.tmp
 # le compte : connexion (jeton chiffré) et dates des derniers envois (propre à chaque PC)
