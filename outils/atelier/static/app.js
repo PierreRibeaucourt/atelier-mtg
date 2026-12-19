@@ -1567,6 +1567,24 @@ const ONGLETS = [["liste", "Liste"], ["suggestions", "Suggestions"],      // en 
   ...(PARTAGE ? [] : [["achats", "Achats"]])];                    // ce que j'ai et ce qu'il me manque : reste sur ce PC
 ICONES.achats = ICONES.panier;
 
+// des onglets qui dépassent : un fondu du côté où il en reste et, sur ordinateur, une flèche pour y aller (style.css › .ong-cadre)
+const FLECHES_ONGLETS = ["g", "d"].map((s) => `<button type="button" class="ong-fleche ong-${s}" tabindex="-1" aria-hidden="true">${ico(s === "g" ? "precedent" : "suivant")}</button>`).join("");
+function defilerOnglets(cadre) {
+  const n = cadre && $(".onglets", cadre);
+  if (!n) return;
+  const maj = () => {
+    cadre.classList.toggle("plus-g", n.scrollLeft > 2);
+    cadre.classList.toggle("plus-d", n.scrollWidth - n.clientWidth - n.scrollLeft > 2);
+  };
+  n.addEventListener("scroll", maj, { passive: true });
+  const ro = new ResizeObserver(maj);                  // la fenêtre, le panneau de Claude, les polices qui arrivent
+  [n, ...n.children].forEach((x) => ro.observe(x));
+  $$(".ong-fleche", cadre).forEach((b) => {
+    b.onclick = () => n.scrollBy({ left: (b.classList.contains("ong-g") ? -.7 : .7) * n.clientWidth, behavior: "smooth" });
+  });
+  maj();
+}
+
 async function vueDeck(id, onglet, extra = null, donnees = null) {
   if (!etat.deck || etat.deck.id !== id) {
     vue.innerHTML = `<p class="chargement">Chargement du deck…</p>`;
@@ -1598,13 +1616,14 @@ async function vueDeck(id, onglet, extra = null, donnees = null) {
     </div>
     ${d.note ? `<p class="note">${esc(d.note)}</p>` : ""}
     <div class="onglets-deck">
-      <nav class="onglets">${ONGLETS.map(([k, l]) => `<a href="#/deck/${enc(id)}/${k}" class="${k === onglet ? "actif" : ""}">${ico(k)}${l}</a>`).join("")}</nav>
+      <div class="ong-cadre"><nav class="onglets">${ONGLETS.map(([k, l]) => `<a href="#/deck/${enc(id)}/${k}" class="${k === onglet ? "actif" : ""}">${ico(k)}${l}</a>`).join("")}</nav>${FLECHES_ONGLETS}</div>
       <button class="btn btn-accent ecrit" id="btn-ajouter" title="Ajouter des cartes">${ico("plus")}<span class="txt">Ajouter des cartes</span></button>
     </div>
     <section id="contenu"></section>`;
   $("#btn-ajouter").onclick = () => modaleAjout();
   const actif = $(".onglets a.actif");                // l'onglet ouvert, en vue dans la barre qui défile (téléphone)
   if (actif) { const n = actif.parentElement; n.scrollLeft += actif.getBoundingClientRect().left - n.getBoundingClientRect().left - (n.clientWidth - actif.offsetWidth) / 2; }
+  defilerOnglets($(".onglets-deck .ong-cadre"));
   $$(".cmd-entete").forEach((x) => { x.onclick = () => ouvrirCarte(d.cartes[+x.dataset.carte]); });
   $("#btn-deck-menu").onclick = (ev) => ouvrirMenu(ev.currentTarget, menuDeck(d));
   const contenu = $("#contenu");

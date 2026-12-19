@@ -142,11 +142,16 @@ body:has(#modale:not([hidden])) .tel-bandeau { display: none; }        /* tout �
 
 /* onglets du deck, collés sous la barre du haut au défilement, avec « Ajouter des cartes » */
 .onglets-deck { position: sticky; top: var(--haut-barre, 54px); z-index: 15; display: flex; align-items: center; gap: .75rem;
-  margin: 1rem 0 .5rem; background: var(--fond); box-shadow: inset 0 -1px 0 var(--bord); }
+  margin: 1rem 0 .5rem; background: var(--fond); box-shadow: inset 0 -1px 0 var(--bord); container-type: inline-size; }
+.onglets-deck .ong-cadre { flex: 1; align-self: stretch; }
 .onglets-deck .onglets { flex: 1; min-width: 0; margin: 0; border-bottom: 0; align-self: stretch; }
 .onglets-deck .onglets a { margin-bottom: 0; }
 .onglets-deck #btn-ajouter { flex: none; }
-@media (max-width: 640px) { .onglets-deck #btn-ajouter .txt { display: none; } }
+/* moins de place (le panneau de Claude ouvert, une petite fenêtre) : les onglets sans icônes, puis « Ajouter » en icône */
+@container (max-width: 1090px) { .onglets-deck .onglets a .ico { display: none; } }
+@container (max-width: 900px) {
+  .onglets-deck #btn-ajouter .txt { display: none; }
+  html:not(.telephone) .onglets-deck .onglets a { padding-inline: .55rem; } }
 
 /* ---- mise en page */
 .cadre { display: flex; min-height: calc(100vh - 54px); }
@@ -232,7 +237,22 @@ body:has(#modale:not([hidden])) .tel-bandeau { display: none; }        /* tout �
 .entete-deck .infos { padding: .9rem 1.1rem 1rem; display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: flex-end; justify-content: space-between; }
 .entete-deck .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .note { margin: .75rem 0 0; padding: .6rem .9rem; border-radius: 8px; background: var(--accent-doux); color: var(--texte); border-left: 3px solid var(--accent); }
-.onglets { display: flex; gap: .25rem; margin: 1rem 0 .5rem; border-bottom: 1px solid var(--bord); overflow-x: auto; overflow-y: hidden; }
+.onglets { display: flex; gap: .25rem; margin: 1rem 0 .5rem; border-bottom: 1px solid var(--bord); overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; }
+.onglets::-webkit-scrollbar { display: none; }
+/* des onglets qui dépassent (app.js › defilerOnglets) : un fondu du côté où il en reste et, avec une souris, une flèche */
+.ong-cadre { position: relative; display: flex; min-width: 0; }
+.ong-cadre.plus-d .onglets { mask-image: linear-gradient(to left, transparent, #000 3rem); }
+.ong-cadre.plus-g .onglets { mask-image: linear-gradient(to right, transparent, #000 3rem); }
+.ong-cadre.plus-g.plus-d .onglets { mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.ong-fleche { display: none; position: absolute; top: 50%; z-index: 1; width: 28px; height: 28px; margin-top: -14px; padding: 0;
+  align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--bord); background: var(--surface);
+  color: var(--texte); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); cursor: pointer; }
+.ong-fleche .ico { width: 16px; height: 16px; }
+.ong-fleche:hover { color: var(--accent); border-color: var(--accent); }
+.ong-g { left: 0; }
+.ong-d { right: 0; }
+@media (hover: hover) and (pointer: fine) { .ong-cadre.plus-g .ong-g, .ong-cadre.plus-d .ong-d { display: inline-flex; } }
 .onglets a { padding: .55rem .9rem; text-decoration: none; color: var(--texte-2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .onglets a.actif { color: var(--accent); border-color: var(--accent); font-weight: 600; }
 
