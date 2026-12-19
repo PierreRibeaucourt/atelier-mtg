@@ -5,7 +5,8 @@ des comptes), gardés en base par le serveur des comptes, qui écrit à chaque p
 - <dossier>/<adresse>/index.html et donnees.js : la page de l'article, d'après les modèles fr/modeles/article.html et
   article.json (faits par site_atelier.py avec la page d'accueil : même en-tête, même pied, même interface) ;
 - <dossier>/index.html et donnees.js : la liste des articles publiés ;
-- <dossier>/sitemap.xml ;
+- <dossier>/sitemap.xml, et les mêmes adresses dans le plan du site (sitemap.xml à la racine, fait par site_atelier.py
+  avec les pages du site) ;
 - la section « Actus et guides » de la page d'accueil (fr/index.html), réécrite à sa place (app.js › vueAPropos la
   garde telle quelle) ;
 - les derniers articles dans la page de l'appli (mes-decks/index.html, <script id="articles-appli">) : son accueil et
@@ -16,8 +17,9 @@ Le HTML venu du BO est nettoyé (nettoyer) : quelques balises seulement, sans st
 <span class="nc" data-apercu="nom anglais">, avec son aperçu (image, nom français, prix) calculé par le BO : la page la
 montre au survol comme partout dans l'Atelier.
 
-Réglages (facultatifs) : « articles » {dossier, url, modeles, accueil, appli} ; par défaut, tirés de « pages » (interface :
-le dossier fr/ du site, modeles : fr/modeles/, appli : mes-decks/index.html à côté de fr/).
+Réglages (facultatifs) : « articles » {dossier, url, modeles, accueil, appli, plan} ; par défaut, tirés de « pages »
+(interface : le dossier fr/ du site, modeles : fr/modeles/, appli : mes-decks/index.html et plan : sitemap.xml, à côté
+de fr/).
 """
 import hashlib
 import html
@@ -60,8 +62,9 @@ class Reglages:
         self.origine = self.url[: len(self.url) - len(self.chemin)]            # https://atelier-mtg.com
         self.modeles = os.path.expanduser(r.get("modeles") or p.get("modeles") or os.path.join(self.interface, "modeles"))
         self.accueil = os.path.expanduser(r.get("accueil") or os.path.join(self.interface, "index.html"))
-        self.appli = os.path.expanduser(r.get("appli") or os.path.join(os.path.dirname(os.path.normpath(self.interface)),
-                                                                       "mes-decks", "index.html"))
+        racine = os.path.dirname(os.path.normpath(self.interface))
+        self.appli = os.path.expanduser(r.get("appli") or os.path.join(racine, "mes-decks", "index.html"))
+        self.plan = os.path.expanduser(r.get("plan") or os.path.join(racine, "sitemap.xml"))
 
 
 # ---------------------------------------------------------------- outils
@@ -811,15 +814,36 @@ def ecrire_appli(cfg, publies):
     return True
 
 
-def ecrire_sitemap(cfg, publies):
+def _urls_plan(cfg, publies):
+    """Les <url> du plan du site : la liste des articles, puis chaque article publié, avec sa dernière modification."""
     jour = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))           # noqa: E731
     urls = ([(cfg.url, max([max(a["publie"], a.get("modifie") or 0) for a in publies], default=0))]
             + [(cfg.url + a["adresse"] + "/", max(a["publie"], a.get("modifie") or 0)) for a in publies])
+    return "".join(f"  <url><loc>{html.escape(u)}</loc>" + (f"<lastmod>{jour(m)}</lastmod>" if m else "") + "</url>\n"
+                   for u, m in urls)
+
+
+def ecrire_sitemap(cfg, publies):
     _ecrire(os.path.join(cfg.dossier, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            + "".join(f"  <url><loc>{html.escape(u)}</loc>" + (f"<lastmod>{jour(m)}</lastmod>" if m else "") + "</url>\n"
-                      for u, m in urls)
-            + "</urlset>\n")
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + _urls_plan(cfg, publies) + "</urlset>\n")
+
+
+def ecrire_plan_racine(cfg, publies):
+    """Les articles dans le plan du site (sitemap.xml à la racine, refait par site_atelier.py à chaque déploiement) : ceux
+    d'avant retirés, ceux du moment ajoutés à la fin ; False si le plan n'est pas là."""
+    try:
+        with open(cfg.plan, encoding="utf-8") as f:
+            t = f.read()
+    except OSError:
+        return False
+    if "</urlset>" not in t:
+        return False
+    avant = re.compile(r"[ \t]*<url><loc>" + re.escape(html.escape(cfg.url)) + r"[^<]*</loc>.*?</url>\n?", re.S)
+    debut, _, fin = avant.sub("", t).rpartition("</urlset>")
+    n = debut + _urls_plan(cfg, publies) + "</urlset>" + fin
+    if n != t:
+        _ecrire(cfg.plan, n)
+    return True
 
 
 def retirer(cfg, adresse):
@@ -830,12 +854,13 @@ def retirer(cfg, adresse):
 
 
 def tout_ecrire(cfg, publies, seulement=None):
-    """Les pages des articles publiés (seulement : les adresses à refaire, None : toutes), leur liste, le plan du site,
+    """Les pages des articles publiés (seulement : les adresses à refaire, None : toutes), leur liste, leurs plans du site,
     la section de l'accueil et les derniers dans l'appli. publies : du plus récent au plus ancien."""
     for a in publies:
         if seulement is None or a["adresse"] in seulement:
             ecrire_article(cfg, a, publies)
     ecrire_liste(cfg, publies)
     ecrire_sitemap(cfg, publies)
+    ecrire_plan_racine(cfg, publies)
     ecrire_accueil(cfg, publies)
     ecrire_appli(cfg, publies)

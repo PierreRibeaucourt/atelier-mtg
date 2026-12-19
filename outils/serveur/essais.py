@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 import urllib.parse
+from xml.etree import ElementTree
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
@@ -574,6 +575,7 @@ class EssaisArticles(unittest.TestCase):
         os.makedirs(os.path.join(self.dossier, "site", "mes-decks"))                    # la page de l'appli, à côté de fr/
         with open(os.path.join(self.dossier, "site", "mes-decks", "index.html"), "w", encoding="utf-8") as f:
             f.write('<body><script id="articles-appli">window.ARTICLES = [];</script>\n<script src="app.js"></script></body>')
+        site_atelier.sitemap(os.path.join(self.dossier, "site"))                       # le plan du site, à côté de fr/
         self.reglages["pages"] = dict(dossier=os.path.join(self.dossier, "site", "decks"), url="https://atelier-mtg.com/decks/",
                                       modeles=os.path.join(self.fr, "modeles"), interface=self.fr,
                                       interface_url="https://atelier-mtg.com/fr/")
@@ -645,6 +647,18 @@ class EssaisArticles(unittest.TestCase):
         self.assertIn('<script id="articles-appli">window.ARTICLES = [{"titre":"Brackets\u00a0: ce qui change",'
                       '"url":"/fr/articles/brackets-ce-qui-change/","image":"","categorie":"Actu","publie":', appli)
         self.assertIn('<script src="app.js"></script>', appli)
+        # le plan du site : les pages du site, puis les articles ; une seule fois, même enregistré de nouveau
+        r = self.poster(id=a["id"], maj=a["maj"], contenu=a["contenu"], etat="publie", categorie="Actu", description="Le résumé.",
+                        apercus={"Mana Vault": apercu})
+        self.assertEqual(r.status_code, 200, r.json)
+        a = r.json["article"]
+        plan = self.lire("..", "sitemap.xml")
+        ElementTree.fromstring(plan)
+        self.assertIn("<loc>https://atelier-mtg.com/fr/recherche/</loc>", plan)
+        self.assertEqual(plan.count("<loc>https://atelier-mtg.com/fr/articles/</loc>"), 1)
+        self.assertEqual(plan.count("<loc>https://atelier-mtg.com/fr/articles/brackets-ce-qui-change/</loc>"), 1)
+        self.assertLess(plan.index("fr/recherche/"), plan.index("fr/articles/"))
+        self.assertTrue(plan.endswith("</url>\n</urlset>\n"))
         # changé ailleurs entre-temps : refusé
         self.assertEqual(self.poster(id=a["id"], maj=a["maj"] - 1, etat="publie").status_code, 409)
         # l'adresse d'un article publié ne change plus
@@ -655,6 +669,9 @@ class EssaisArticles(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", "brackets-ce-qui-change")))
         self.assertIn('<section id="articles" class="ap-articles"></section>', self.lire("index.html"))
         self.assertIn('<script id="articles-appli">window.ARTICLES = [];</script>', self.lire("..", "mes-decks", "index.html"))
+        plan = self.lire("..", "sitemap.xml")
+        self.assertNotIn("brackets-ce-qui-change", plan)
+        self.assertIn("<loc>https://atelier-mtg.com/fr/recherche/</loc>", plan)
 
     def test_adresses(self):
         a = self.poster().json["article"]

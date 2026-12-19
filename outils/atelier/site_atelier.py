@@ -514,6 +514,7 @@ def confidentialite(dossier):
 # ----------------------------------------------------------------------------------------------- fichiers du domaine
 
 def sitemap(dossier):
+    """Le plan du site : ses pages. Le serveur des comptes y ajoute les articles publiés (articles.py › ecrire_plan_racine)."""
     jour = time.strftime("%Y-%m-%d", time.gmtime())
     urls = "\n".join(f"  <url><loc>{SITE}{p}</loc><lastmod>{jour}</lastmod></url>"
                      for p in ("", "recherche/", "mentions-legales/", "confidentialite/"))
