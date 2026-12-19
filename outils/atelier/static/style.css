@@ -147,11 +147,9 @@ body:has(#modale:not([hidden])) .tel-bandeau { display: none; }        /* tout �
 .onglets-deck .onglets { flex: 1; min-width: 0; margin: 0; border-bottom: 0; align-self: stretch; }
 .onglets-deck .onglets a { margin-bottom: 0; }
 .onglets-deck #btn-ajouter { flex: none; }
-/* moins de place (le panneau de Claude ouvert, une petite fenêtre) : les onglets sans icônes, puis « Ajouter » en icône */
-@container (max-width: 1090px) { .onglets-deck .onglets a .ico { display: none; } }
-@container (max-width: 900px) {
-  .onglets-deck #btn-ajouter .txt { display: none; }
-  html:not(.telephone) .onglets-deck .onglets a { padding-inline: .55rem; } }
+/* moins de place (le panneau de Claude ouvert, une petite fenêtre) : « Ajouter » en icône, puis des onglets plus serrés */
+@container (max-width: 1090px) { .onglets-deck #btn-ajouter .txt { display: none; } }
+@container (max-width: 960px) { html:not(.telephone) .onglets-deck .onglets a { padding-inline: .55rem; } }
 
 /* ---- mise en page */
 .cadre { display: flex; min-height: calc(100vh - 54px); }
