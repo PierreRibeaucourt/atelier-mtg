@@ -2320,6 +2320,11 @@
   // arrivés. progres(fait, total) : où en est ce calcul (beaucoup de decks : il prend du temps). Un compte sans pseudo
   // le choisit d'abord (demanderPseudo : l'écran de connexion) ; la connexion n'est gardée qu'ensuite
   const demanderCode = (email) => serveur("/connexion/code", "POST", { email });
+  // connecté : l'appli repart de son adresse nue, qui ouvre son accueil (app.js › routeDepuisAdresse)
+  function versAccueil() {
+    history.replaceState(null, "", location.pathname + location.search);
+    location.reload();
+  }
   async function seConnecter(email, code, progres = null, demanderPseudo = null) {
     const r = await serveur("/connexion/verifier", "POST", { email, code, appareil: nomAppareil() });
     compte = { email: r.email, jeton: r.jeton, pseudo: r.pseudo || null, redacteur: !!r.redacteur };
@@ -2346,8 +2351,7 @@
       suivi = progres;
       try { await recalculer(dp, tout ? null : new Set(s.touches), true); } finally { suivi = null; }
     }
-    location.hash = "#/";
-    location.reload();
+    versAccueil();
   }
   // le pseudo du compte (serveur › choisir_pseudo), choisi une fois : il est dans l'adresse de ses decks
   async function choisirPseudo(p) {
@@ -2869,7 +2873,7 @@
         occupe(fc, true);
         try { await seConnecter(fc.dataset.email, $("#tel-code").value, progres, pseudo); }
         catch (err) {
-          if (prepare) { location.hash = "#/"; location.reload(); return; }   // connecté : l'appli finit au démarrage
+          if (prepare) return versAccueil();                                    // connecté : l'appli finit au démarrage
           erreur(err.message);
           occupe(fc, false);
         }

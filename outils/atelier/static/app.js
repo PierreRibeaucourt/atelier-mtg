@@ -6142,7 +6142,7 @@ function vueAPropos(installation = false) {
           <p class="ap-accroche">Le deck builder Commander complet&nbsp;: recherche multicritère, prix Cardmarket, combos, bracket et simulateur de parties.</p>
           <ul class="ap-puces">${["Suggestions", "Base de mana", "Combos", "Bracket", "Simulation", "Table de jeu", "Recherche avancée", "Claude"].map((x) => `<li>${x}</li>`).join("")}</ul>
           <p class="ap-cta"><a class="btn btn-accent hors-compte" href="${APPLI_TELEPHONE}#inscription" id="ap-creer">${ico("plus")}Créer un compte</a>
-            <a class="btn btn-accent en-compte" href="${APPLI_TELEPHONE}" id="ap-mes-decks">${ico("cartes")}Mes decks</a>
+            <a class="btn btn-accent en-compte" href="${APPLI_TELEPHONE}#/" id="ap-mes-decks">${ico("cartes")}Mes decks</a>
             <a class="ap-voir" href="${EXEMPLES_ATELIER}">Voir à quoi ça ressemble</a></p>
           <p class="ap-mention"><b>Gratuit</b> · open source · navigateur et téléphone</p>
         </div>
