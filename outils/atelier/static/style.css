@@ -740,6 +740,9 @@ a.btn-accent { color: var(--accent-texte); }      /* un lien en bouton orange : 
 /* ---- recherche de cartes (moteur façon Magic-Ville) */
 .lien-recherche.actif { color: var(--accent); font-weight: 600; }
 #lien-options.actif { color: var(--accent); }
+/* connecté, les réglages sont dans Mon compte (le rond en haut à droite, app.js › reglagesEnCompte) : ni l'engrenage du
+   haut ni l'onglet Options du bas. L'Atelier du PC n'est jamais « connecte » : il garde ses Options */
+html.connecte :is(#lien-options, .app-onglets [data-ecran="options"]) { display: none !important; }
 .rch-deck { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
 .rch-deck .identite { margin-left: 0; }
 .rch-deck a { color: var(--accent); }
@@ -1021,7 +1024,7 @@ button.aller-item { width: 100%; border: 0; background: none; font: inherit; col
 .voir-attente .barre > :not(.logo) { visibility: hidden; }     /* lien instantané (voir/) : rien d'inerte avant app.js */
 /* connecté, sur la page d'un autre (app.js › CHEZ_UN_AUTRE) : sa navigation, celle de l'appli ; Claude reste dans son appli.
    Au téléphone (habillage de l'appli : pas « ordinateur »), ses écrans en bas, comme dans l'appli */
-.partage.connecte:not(.site-atelier) :is(#lien-options, #lien-classeur) { display: inline-flex !important; }
+.partage.connecte:not(.site-atelier) #lien-classeur { display: inline-flex !important; }
 .partage.connecte:not(.site-atelier) #btn-chat { display: none !important; }
 @media not all and (min-width: 900px) and (pointer: fine) {
   .partage.connecte:not(.site-atelier) .barre :is(#lien-recherche, #lien-classeur, #lien-options, #btn-theme) { display: none !important; }
@@ -1293,6 +1296,7 @@ button.badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .opt-lignes > * { padding: .8rem 0; }
 .opt-lignes > * + * { border-top: 1px solid var(--bord); }
 .opt-lignes > :last-child { padding-bottom: 0; }
+.opt-bloc > .opt-lignes:first-child > :first-child { padding-top: 0; margin-top: 0; }    /* sans titre (Mon compte) : collé en haut */
 #opt-github { display: grid; padding: 0; }          /* ses lignes (compte, sauvegarde) séparées comme les autres */
 #opt-github > * { padding: .8rem 0; }
 #opt-github > * + * { border-top: 1px solid var(--bord); }
@@ -1618,7 +1622,8 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
   .tag::after, a.prix::after, .aide-q::after, .fil a::after, .rch-nom::after { content: ""; position: absolute; inset: -8px -4px; }
 }
 /* ---------------------------------------------------------------- l'appli du téléphone, comme une appli (app.js › barreAppli)
-   En haut : le retour (ou le chaudron), le titre de l'écran, la recherche, « … ». En bas : Decks, Recherche, Options.
+   En haut : le retour (ou le chaudron), le titre de l'écran, la recherche, « … », le rond du compte. En bas : Accueil, Decks,
+   Collection, Recherche (et Options, d'avant les comptes).
    Le « + » de l'écran flotte au-dessus. */
 #app-retour, #app-titre, #app-chercher, #app-menu, #app-fin-recherche, .app-onglets, .outils-plus { display: none; }
 .telephone .barre { gap: 0; min-height: 56px; box-sizing: border-box; padding: .3rem .35rem; }

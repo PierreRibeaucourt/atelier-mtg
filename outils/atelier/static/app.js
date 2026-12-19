@@ -44,6 +44,9 @@ function masquerClaude(oui) {
   document.documentElement.classList.toggle("sans-claude", claudeMasque());
 }
 if (TELEPHONE) document.documentElement.classList.toggle("sans-claude", claudeMasque());
+// en ligne, connecté : les réglages sont dans « Mon compte » (le rond en haut à droite), plus d'Options à part ; d'avant
+// les comptes (sans rond) et dans l'Atelier du PC, les Options restent. La connexion ne recharge pas la page : lu à chaque fois
+const reglagesEnCompte = () => !!TELEPHONE && document.documentElement.classList.contains("connecte");
 async function surPC(quoi) {
   if (!(TELEPHONE && TELEPHONE.local)) return ouvrirModale(`<h2>Sur le PC</h2>
     <p>${esc(SUR_PC[quoi] || "Ça se fait sur le PC.")}</p>`);
@@ -53,10 +56,10 @@ async function surPC(quoi) {
     <p>${vu ? "Le module Claude de ce PC ne répond pas : lance l'Atelier." : "Claude répond depuis ton PC Windows : le module Claude relie ce site à ton PC."}</p>
     <p>Il faut aussi Claude Code sur ce PC, avec un abonnement Claude Pro ou plus.</p>${vu ? "" : `
     <p class="muet petit">Si Windows le bloque : « Informations complémentaires », puis « Exécuter quand même ».</p>`}
-    <p class="muet petit">Sans abonnement Claude, tu peux masquer tout ce qui concerne Claude dans les Options.</p>
+    <p class="muet petit">Sans abonnement Claude, tu peux masquer tout ce qui concerne Claude dans ${reglagesEnCompte() ? "Mon compte" : "les Options"}.</p>
     <div class="boutons">${vu ? `<a class="btn btn-accent" id="mc-lancer" href="atelier-mtg://lancer">${ico("lancer")}Lancer l'Atelier</a>`
       : `<a class="btn btn-accent" href="${MODULE_CLAUDE}">${ico("telecharger")}Télécharger le module</a>`}
-      <a class="btn btn-discret" href="#/options">Masquer Claude</a></div>`, (b) => {
+      <a class="btn btn-discret" href="${reglagesEnCompte() ? "#/compte" : "#/options"}">Masquer Claude</a></div>`, (b) => {
     if ($("#mc-lancer", b)) $("#mc-lancer", b).addEventListener("click", () => attendreModule(quoi));
   });
 }
@@ -419,7 +422,7 @@ if (PARTAGE) {
   const depot = PARTAGE.atelier ? esc(PARTAGE.atelier) : "";
   if (CHEZ_UN_AUTRE) {
     $(".logo").href = ACCUEIL_ATELIER;
-    for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-classeur", "#/collection"], ["#lien-options", "#/options"]]) $(id).href = MES_DECKS_URL + h;
+    for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-classeur", "#/collection"]]) $(id).href = MES_DECKS_URL + h;
   } else if (PARTAGE.recherche) $("#lien-recherche").href = PARTAGE.recherche;
   // lien instantané (voir/ de l'appli) : la liste au moment du partage
   if (PARTAGE.instantane && CHEZ_UN_AUTRE) $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-partage"><p>Deck tel qu'il était au moment du partage.</p></div>`);
@@ -491,7 +494,8 @@ function erreur(e) {
 
 // ------------------------------------------------------------------ l'appli du téléphone : comme une appli
 // En haut : le retour (ou le chaudron), le titre de l'écran, la recherche et « … » pour les actions de l'écran. En bas :
-// les trois écrans principaux. Le « + » de l'écran flotte au-dessus. Le thème passe dans les Options.
+// les écrans principaux. Le « + » de l'écran flotte au-dessus. Le thème passe dans Mon compte (connecté : le rond en
+// haut à droite, qui prend la place de l'onglet Options, caché en CSS) ou dans les Options (d'avant les comptes).
 ICONES.engrenage = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
 ICONES.reglages = '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>';
 ICONES.maison = '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/>';
@@ -518,9 +522,9 @@ if (ECRAN_TELEPHONE) {
   $("#app-menu").onclick = (ev) => { if (etat.menuEcran) ouvrirMenu(ev.currentTarget, etat.menuEcran()); };
   hauteurBarre();
 }
-// sur la page d'un autre : les écrans de son appli, en bas au téléphone (CSS)
-if (CHEZ_UN_AUTRE) document.body.insertAdjacentHTML("beforeend", `<nav class="app-onglets" aria-label="Mes écrans">${ECRANS_APPLI.map(([k, l, i]) =>
-  `<a href="${MES_DECKS_URL}#/${k}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
+// sur la page d'un autre : les écrans de son appli, en bas au téléphone (CSS) ; connecté, ses réglages sont dans Mon compte
+if (CHEZ_UN_AUTRE) document.body.insertAdjacentHTML("beforeend", `<nav class="app-onglets" aria-label="Mes écrans">${ECRANS_APPLI
+  .filter(([k]) => k !== "options").map(([k, l, i]) => `<a href="${MES_DECKS_URL}#/${k}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
 // après chaque écran : son titre, le retour, ses actions, et l'onglet du bas allumé
 function barreAppli(parts, qs) {
   if (!ECRAN_TELEPHONE) return;
@@ -547,7 +551,9 @@ function barreAppli(parts, qs) {
   if (retour) r.href = retour;
   $(".barre .logo").hidden = !!retour;
   $("#app-menu").hidden = !etat.menuEcran;
-  const ecran = ["accueil", "recherche", "options", "collection"].includes(parts[0]) && !rd ? parts[0] : "";
+  // Decks pour la liste et un deck ; aucun pour Mon compte (le rond en haut) et les autres écrans à part
+  const ecran = ["accueil", "recherche", "options", "collection"].includes(parts[0]) && !rd ? parts[0]
+    : !parts[0] || parts[0] === "deck" || rd ? "" : null;
   $$(".app-onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.ecran === ecran));
 }
 
@@ -1053,8 +1059,8 @@ function majTitre() {
   } else if (parts[0] === "recherche") {
     const p = new URLSearchParams(qs || "");
     t = ["Recherche avancée", p.get("nom") && `« ${p.get("nom")} »`, (p.get("deck") || "").replace(/^Deck /, "")].filter(Boolean).join(" · ");
-  } else if (parts[0] === "options" || parts[0] === "collection" || parts[0] === "articles" || (parts[0] === "accueil" && SITE_APPLI)) {
-    t = { options: "Options", collection: "Collection", articles: "Rédaction", accueil: "Accueil" }[parts[0]];
+  } else if (["options", "collection", "articles"].includes(parts[0]) || (parts[0] === "accueil" && SITE_APPLI) || (parts[0] === "compte" && TELEPHONE)) {
+    t = { options: "Options", collection: "Collection", articles: "Rédaction", accueil: "Accueil", compte: "Mon compte" }[parts[0]];
   } else if (parts[0] === "proxies") {
     t = "Proxies · " + (new URLSearchParams(qs || "").get("deck") || "").replace(/^Deck /, "");
   }
@@ -1087,6 +1093,7 @@ async function route() {
     if (location.href !== voulue) history.replaceState(history.state, "", voulue);
   }
   if (/^#\/classeur(\?|$)/.test(routeHash())) remplacerRoute("#/collection");          // l'ancienne adresse
+  if (reglagesEnCompte() && /^#\/options(\?|$)/.test(routeHash())) remplacerRoute("#/compte");   // ses réglages sont là
   majTitre();
   const [chemin, qs] = routeHash().replace(/^#\/?/, "").split(/\?(.*)/s);
   const parts = chemin.split("/");
@@ -2442,14 +2449,17 @@ async function vueOptions() {
   optionsGenerales($("#opt-general"), await api("/api/options"));
 }
 
-// téléphone et navigateur : le compte, les réglages des cartes, le thème
+// téléphone et navigateur : le compte, les réglages des cartes, Claude, le thème. Connecté, c'est « Mon compte » (le rond
+// en haut à droite : reglagesEnCompte) ; d'avant les comptes, les Options
 function optionsTelephone() {
-  vue.innerHTML = `<nav class="fil" aria-label="Fil d'Ariane"><a href="#/">Mes decks</a><span aria-hidden="true">›</span><span aria-current="page">Options</span></nav>
+  const compte = reglagesEnCompte();
+  const installer = ECRAN_TELEPHONE && TELEPHONE.installee && !TELEPHONE.installee()
+    ? `<p><button class="btn btn-accent" id="tel-installer-app">${ico("plus")}Ajouter à l'écran d'accueil</button></p>` : "";
+  vue.innerHTML = `${compte ? `<div class="titre-page"><h1>Mon compte</h1></div>
+    <section class="panneau options opt-bloc">${installer}<div class="opt-lignes" id="opt-compte"><p class="chargement">Chargement…</p></div></section>`
+    : `<nav class="fil" aria-label="Fil d'Ariane"><a href="#/">Mes decks</a><span aria-hidden="true">›</span><span aria-current="page">Options</span></nav>
     <section class="panneau options"><div class="opt-titre"><h2>${ico("nuage")}Compte</h2></div>
-      <div class="opt-lignes">${ECRAN_TELEPHONE && TELEPHONE.installee && !TELEPHONE.installee() ? `
-        <p><button class="btn btn-accent" id="tel-installer-app">${ico("plus")}Ajouter à l'écran d'accueil</button></p>` : ""}
-        <div id="opt-compte"><p class="chargement">Chargement…</p></div>
-      </div></section>
+      <div class="opt-lignes">${installer}<div id="opt-compte"><p class="chargement">Chargement…</p></div></div></section>`}
     <section class="panneau options opt-bloc" id="opt-cartes"></section>
     ${ECRAN_TELEPHONE ? "" : `<section class="panneau options"><div class="opt-titre"><h2>${ico("discussion")}Claude</h2></div>
       <div class="segments" role="group" aria-label="Fonctions Claude" id="opt-claude">${[["", "Afficher"], ["non", "Masquer"]].map(([k, l]) => {
@@ -2479,12 +2489,8 @@ function optionsTelephone() {
 
 // le compte : l'adresse, la dernière synchronisation, les appareils connectés ; exporter, se déconnecter, supprimer
 // (telephone.js › routeCompte ; sur le PC, app.py et compte.py : pas connecté, la connexion ; Envoyer et Récupérer)
-// Mon compte (l'appli, menu du rond en haut à droite) : ce que montre aussi Options › Compte
-function vueCompte() {
-  vue.innerHTML = `<div class="titre-page"><h1>Mon compte</h1></div>
-    <section class="panneau options opt-bloc"><div class="opt-lignes" id="opt-compte"><p class="chargement">Chargement…</p></div></section>`;
-  optionsCompte($("#opt-compte"));
-}
+// Mon compte (l'appli, menu du rond en haut à droite) : le compte, puis les réglages (optionsTelephone)
+function vueCompte() { optionsTelephone(); }
 // « Se déconnecter » du menu du compte (aussi depuis le site : MES_DECKS_URL#/deconnexion)
 async function deconnexionDemandee() {
   if (!confirm(`Se déconnecter ? Tes decks quittent ${CET_APPAREIL} ; ils restent dans ton compte.`)) return location.replace("#/");
