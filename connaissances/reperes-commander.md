@@ -231,8 +231,8 @@ L'article « Quels terrains jouer dans son deck Commander ? » et ses deux outil
 L'outil `terrains <deck>` lit la couleur des sorts (le commandant et les sorts à 1 ou 2 manas comptent davantage), les
 symboles doubles, ce que le deck va chercher (un type de base, un vrai terrain de base) et les places libres. Sans
 terrains, il fait la liste complète, terrains de base compris ; avec des terrains, il garde la base et propose les
-meilleurs échanges. Le budget vaut pour tous les terrains (30 € par défaut) ; les cartes de sa collection comptent 0 €
-(`--payer-tout` : non). Chaque terrain proposé a sa raison.
+meilleurs échanges. Le budget vaut pour tous les terrains (30 € par défaut) ; les cartes libres dans ses classeurs
+comptent 0 € (`--payer-tout` : non) ; celles de ses autres decks gardent leur prix, comme dans les Achats. Chaque terrain proposé a sa raison.
 
 ### Combien de sources pour chaque couleur (Karsten)
 

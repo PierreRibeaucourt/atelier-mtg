@@ -8115,10 +8115,8 @@ async function mesDecksAppli() {
   const idx = await lireAppli("index.json.gz"), api = idx && idx.donnees && idx.donnees.api;
   if (!api) return null;
   const decks = (api["/api/decks"] || []).filter((x) => x && x.id && !String(x.id).startsWith("Corbeille"));
-  const possedees = new Set();
-  for (const [nom, v] of Object.entries(api["/api/ou-sont"] || {})) {
-    if ((v.classeur || 0) + (v.decks || []).reduce((s, y) => s + (y[2] || 0), 0) > 0) possedees.add(nom);
-  }
+  // les cartes libres dans les classeurs ; celle d'un autre deck reste à acheter, comme dans les Achats
+  const possedees = new Set(Object.entries(api["/api/ou-sont"] || {}).filter(([, v]) => (v.classeur || 0) > 0).map(([nom]) => nom));
   return { decks: decks.map((x) => ({ id: x.id, titre: x.titre || x.id })), possedees };
 }
 async function listeDeckAppli(id) {
@@ -8134,7 +8132,7 @@ const pipsCouleurs = (cs) => [...cs].map(symbole).join("");
 // le « ? » d'une case : une fenêtre qui l'explique, comme les pense-bêtes de la recherche avancée
 const AIDES_TERRAINS = {
   ub: ["Universes Beyond", "Les cartes Universes Beyond reprennent d'autres univers : Marvel, Final Fantasy, Le Seigneur des Anneaux… Certaines tables n'en veulent pas. Cochez la case pour que l'outil les propose aussi."],
-  poss: ["Mes cartes comptent 0 €", "Les terrains que vous avez déjà, dans vos classeurs ou vos decks, ne coûtent rien : ils ne prennent rien sur votre budget, et l'outil les marque « J'en ai »."],
+  poss: ["Mes cartes comptent 0 €", "Les terrains libres dans vos classeurs ne coûtent rien : ils ne prennent rien sur votre budget, et l'outil les marque « J'en ai ». Un terrain déjà joué dans un autre deck garde son prix."],
   cibles: ["Terrains à viser par couleur", "Pour chaque carte, l'outil compte les terrains de sa couleur qu'il faut pour la lancer à temps 9 fois sur 10 environ (au tour 3 pour une carte à 3 manas), d'après les calculs de Frank Karsten. Les cailloux, les créatures qui donnent du mana et les sorts qui vont chercher un terrain en donnent déjà une partie : ils sont déduits. La carte la plus exigeante fixe le chiffre de sa couleur. Un terrain qui donne deux couleurs compte pour les deux."],
   repere: ["Combien de terrains", "La formule de Frank Karsten : 31,42 + 3,13 × le coût moyen de vos sorts, moins 0,28 par sort de pioche ou de ramp à 2 manas ou moins. Une carte sort // terrain compte pour un peu plus d'un tiers de terrain (trois quarts si elle est mythique)."],
 };

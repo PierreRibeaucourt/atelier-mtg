@@ -70,7 +70,7 @@ Les articles du site (atelier-mtg.com/fr/articles/) et leurs outils, avec les m�
                                           les terrains d'un deck (article « Quels terrains jouer ») : --sans « Mon deck n'a pas
                                           encore de terrains » (la liste complète), --avec « Mon deck a déjà des terrains » (les
                                           échanges) ; sans l'un ni l'autre : selon le deck ; budget en euros pour tous les
-                                          terrains ; les cartes de sa collection comptent 0 € (--payer-tout : non)
+                                          terrains ; les cartes libres dans ses classeurs comptent 0 € (--payer-tout : non)
   familles <couleurs> [--max 5] [--ub] [--tout]   les familles de terrains dans ces couleurs (WUBRG), notées sur 10,
                                           avec 3 exemples dans le prix max par terrain (0 : sans limite)
   commandants [couleurs=BG] [style=…] [cout=3-4] [prix=5] [pop=4,5] [tri=pop|prix|simple|hasard] [--duo] [--ub] [--incolore] [--n 12]
@@ -694,17 +694,20 @@ def c_collection(args, classeurs=False):
     total = sum(c["n"] for c in cartes)
     print(f"{'Mes classeurs (cartes hors des decks, libres)' if classeurs else 'Ma collection (classeurs et decks)'}"
           f"{f' contenant « {t} »' if t else ''} : {len(cartes)} cartes différentes, {total} exemplaires")
-    print("Classeurs : " + (", ".join(f"{x['nom']} ({x['n']})" for x in r["classeurs"]) or "aucun"))
+    if not classeurs:
+        print("Libre = dans un classeur. Une carte qui n'est que dans un deck n'est pas libre : la prendre, c'est la retirer"
+              " de ce deck (pour un autre deck, elle est à acheter).")
     lim = len(cartes) if o.get("tout") else 150
     for c in cartes[:lim]:
         i = c["info"] or {}
-        ou = [", ".join(f"{cl} {k}" for cl, k in c["classeurs"].items())]
+        ou = "classeurs : " + (", ".join(f"{cl} {k}" for cl, k in c["classeurs"].items()) or "aucun")
         if c["decks"] and _decks_txt(c["decks"]):
-            ou.append("decks : " + _decks_txt(c["decks"]))
+            ou += " · decks : " + _decks_txt(c["decks"])
         print(f"  {c['n']}x {nom2(c['nom'], i.get('fr'))} — {i.get('cout') or ''} — {i.get('type') or ''} — {euros(i.get('prix'))}"
-              f" — couleurs {''.join(i.get('couleurs') or []) or 'incolore'} — {' · '.join(x for x in ou if x)}")
+              f" — couleurs {''.join(i.get('couleurs') or []) or 'incolore'} — {ou}")
     if len(cartes) > lim:
         print(f"  … et {len(cartes) - lim} autres (filtre par un mot, ou --tout)")
+    print("Ses classeurs (toutes leurs cartes) : " + (", ".join(f"{x['nom']} ({x['n']} cartes)" for x in r["classeurs"]) or "aucun"))
 
 
 def c_achats(args):
@@ -1075,12 +1078,10 @@ def c_terrains(args):
         b = float(str(o.get("budget", 30)).replace(",", "."))
     except ValueError:
         sortir("--budget : un nombre d'euros (30 par défaut).")
-    possedees = set()
+    possedees = set()                   # libres dans les classeurs ; celle d'un autre deck reste à acheter (comme les Achats)
     if not o.get("payer-tout"):
         try:
-            for n, v in (api("/api/ou-sont") or {}).items():
-                if (v.get("classeur") or 0) + sum(y[2] or 0 for y in v.get("decks") or []) > 0:
-                    possedees.add(n)
+            possedees = {n for n, v in (api("/api/ou-sont") or {}).items() if (v.get("classeur") or 0) > 0}
         except SystemExit:
             pass
     avec = True if o.get("avec") else False if o.get("sans") else None
@@ -1091,7 +1092,7 @@ def c_terrains(args):
     mode = "" if not res else " · « Mon deck a déjà des terrains » (échanges)" if res["avec"] else " · « Mon deck n'a pas encore de terrains » (liste complète)"
     print(f"{nom} — outil « Terrains d'un deck » de l'article « Quels terrains jouer » · budget {oa.euros(b)} pour tous les terrains"
           f"{mode}{' · Universes Beyond compris' if o.get('ub') else ''}"
-          f"{'' if o.get('payer-tout') else ' · les cartes de sa collection comptent 0 € (« J’en ai »)'}\n")
+          f"{'' if o.get('payer-tout') else ' · les cartes libres dans ses classeurs comptent 0 € (« J’en ai ») ; celles de ses autres decks gardent leur prix'}\n")
     print(texte)
 
 

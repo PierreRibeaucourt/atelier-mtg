@@ -579,7 +579,7 @@ def repartir_bases(n, les_terrains, ident, cible, depart=None, fixes=None):
 
 def composer_terrains(d, T, avec, budget, ub, possedees):
     """Les terrains d'un deck (composerTerrains) : avec ou sans ses terrains actuels ; budget en euros ; ub : les cartes
-    Universes Beyond aussi ; possedees : les noms des cartes qu'on a (elles ne coûtent rien)."""
+    Universes Beyond aussi ; possedees : les noms des cartes libres dans ses classeurs (elles ne coûtent rien)."""
     ident = d["ident"]
     actuels = d["terrains"] if avec else []
     utilitaires = len(d["autres"])
