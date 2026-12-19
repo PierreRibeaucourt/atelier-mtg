@@ -571,6 +571,9 @@ class EssaisArticles(unittest.TestCase):
         site_atelier.modele_article(self.fr)
         with open(os.path.join(self.fr, "index.html"), "w", encoding="utf-8") as f:
             f.write('<main id="vue"><h2>Bases</h2><section id="articles" class="ap-articles"></section><h2>FAQ</h2></main>')
+        os.makedirs(os.path.join(self.dossier, "site", "mes-decks"))                    # la page de l'appli, à côté de fr/
+        with open(os.path.join(self.dossier, "site", "mes-decks", "index.html"), "w", encoding="utf-8") as f:
+            f.write('<body><script id="articles-appli">window.ARTICLES = [];</script>\n<script src="app.js"></script></body>')
         self.reglages["pages"] = dict(dossier=os.path.join(self.dossier, "site", "decks"), url="https://atelier-mtg.com/decks/",
                                       modeles=os.path.join(self.fr, "modeles"), interface=self.fr,
                                       interface_url="https://atelier-mtg.com/fr/")
@@ -637,6 +640,11 @@ class EssaisArticles(unittest.TestCase):
         accueil = self.lire("index.html")
         self.assertIn('<section id="articles" class="ap-articles"><h2>Actus et guides</h2>', accueil)
         self.assertIn("<h2>FAQ</h2>", accueil)
+        # l'appli : les derniers articles dans sa page, pour son accueil et sa recherche
+        appli = self.lire("..", "mes-decks", "index.html")
+        self.assertIn('<script id="articles-appli">window.ARTICLES = [{"titre":"Brackets\u00a0: ce qui change",'
+                      '"url":"/fr/articles/brackets-ce-qui-change/","image":"","categorie":"Actu","publie":', appli)
+        self.assertIn('<script src="app.js"></script>', appli)
         # changé ailleurs entre-temps : refusé
         self.assertEqual(self.poster(id=a["id"], maj=a["maj"] - 1, etat="publie").status_code, 409)
         # l'adresse d'un article publié ne change plus
@@ -646,6 +654,7 @@ class EssaisArticles(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.json)
         self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", "brackets-ce-qui-change")))
         self.assertIn('<section id="articles" class="ap-articles"></section>', self.lire("index.html"))
+        self.assertIn('<script id="articles-appli">window.ARTICLES = [];</script>', self.lire("..", "mes-decks", "index.html"))
 
     def test_adresses(self):
         a = self.poster().json["article"]

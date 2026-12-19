@@ -57,7 +57,7 @@ APPLI = "https://atelier-mtg.com/mes-decks/"           # l'appli en ligne, avec 
 APPLI_CHEMIN = "/mes-decks/"
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE, serveur/pages.py) : la page introuvable d'un deck privé, ouverte
 # dans un nouvel onglet depuis l'appli (Ctrl+clic), renvoie son propriétaire vers l'appli avec sa route
-ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles"
+ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil"
 ARTICLES = "/fr/articles/"                              # actus et guides : écrits par le serveur des comptes
 AUTEUR = {"@id": RACINE + "#auteur", "name": "PierreRibeaucourt", "url": "https://github.com/PierreRibeaucourt"}
 BASE_CARTES = "https://app.atelier-mtg.com/base/"      # la base de cartes, toujours publiée avec l'ancienne adresse de l'appli
@@ -218,7 +218,7 @@ def inserer(dossier, rendu, installation="#installation", classe="vue vue-pleine
     creer = (f'<a href="{APPLI}#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" '
              f'aria-label="Connexion"><span class="txt">Connexion</span></a>\n      '
              f'<a href="{APPLI}#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>\n      '
-             f'<a href="{APPLI}" id="btn-mes-decks" class="btn btn-accent en-compte" data-ico="cartes">Mes decks</a>\n      '
+             f'<a href="{APPLI}#/" id="btn-mes-decks" class="btn btn-accent en-compte" data-ico="cartes">Mes decks</a>\n      '
              f'<button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>')
     rch = re.search(r'<a href="#/recherche" id="lien-recherche".*?</a>', html)
     if not rch:

@@ -55,7 +55,7 @@
     vue.innerHTML = `<div class="bo"><p class="muet">Chargement…</p></div>`;
     const r = await T.serveur("/articles");
     vue.innerHTML = `<div class="bo">
-      <div class="bo-tete"><h1>Articles</h1>
+      <div class="bo-tete"><h1>Rédaction</h1>
         <a class="btn btn-discret" href="/fr/articles/" target="_blank" rel="noopener">Voir le site</a>
         <a class="btn btn-accent" href="#/articles/nouveau">${ico("plus")}Nouvel article</a></div>
       ${r.articles.length ? `<ul class="bo-liste">${r.articles.map((a) => `<li><a href="#/articles/${a.id}">
@@ -80,7 +80,7 @@
     const x = ed.a;
     vue.innerHTML = `<div class="bo bo-edition">
       <div class="bo-barre">
-        <nav class="fil" aria-label="Fil d'Ariane"><a href="#/articles">Articles</a><span aria-hidden="true">›</span><span aria-current="page" id="bo-fil"></span></nav>
+        <nav class="fil" aria-label="Fil d'Ariane"><a href="#/articles">Rédaction</a><span aria-hidden="true">›</span><span aria-current="page" id="bo-fil"></span></nav>
         <span id="bo-etat" class="bo-etat"></span>
         <div class="bo-actions">
           <button type="button" class="btn btn-discret" id="bo-apercu" aria-label="Aperçu" title="Aperçu">${icone("oeil")}<span class="bo-apercu-txt">Aperçu</span></button>
@@ -197,7 +197,7 @@
     $("#bo-fil").textContent = t || "Nouvel article";
     $("#bo-seo").placeholder = t;
     if (ed.adresseAuto) $("#bo-adresse").value = adresseDe(t);
-    document.title = (t || "Nouvel article") + " · Articles — Atelier MTG";
+    document.title = (t || "Nouvel article") + " · Rédaction — Atelier MTG";
   }
   function compter() {
     const s = $("#bo-seo").value.trim() || $("#bo-titre").value.trim(), d = $("#bo-desc").value.trim();

@@ -8,14 +8,16 @@ des comptes), gardés en base par le serveur des comptes, qui écrit à chaque p
 - <dossier>/sitemap.xml ;
 - la section « Actus et guides » de la page d'accueil (fr/index.html), réécrite à sa place (app.js › vueAPropos la
   garde telle quelle) ;
+- les derniers articles dans la page de l'appli (mes-decks/index.html, <script id="articles-appli">) : son accueil et
+  sa recherche les montrent dès le premier affichage (app.js › ARTICLES) ;
 et garde dans <dossier>/medias/ les images envoyées depuis le BO, dans <dossier>/apercu/ les aperçus (ecrire_apercu).
 
 Le HTML venu du BO est nettoyé (nettoyer) : quelques balises seulement, sans style ni script. Une carte citée est un
 <span class="nc" data-apercu="nom anglais">, avec son aperçu (image, nom français, prix) calculé par le BO : la page la
 montre au survol comme partout dans l'Atelier.
 
-Réglages (facultatifs) : « articles » {dossier, url, modeles, accueil} ; par défaut, tirés de « pages » (interface : le
-dossier fr/ du site, modeles : fr/modeles/).
+Réglages (facultatifs) : « articles » {dossier, url, modeles, accueil, appli} ; par défaut, tirés de « pages » (interface :
+le dossier fr/ du site, modeles : fr/modeles/, appli : mes-decks/index.html à côté de fr/).
 """
 import hashlib
 import html
@@ -38,6 +40,8 @@ RECENTS = 3                          # sur l'accueil et sous chaque article
 MEDIA_MAX = 4 * 2**20
 MEDIAS = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg", b"GIF87a": "gif", b"GIF89a": "gif"}
 SECTION = re.compile(r'<section id="articles" class="ap-articles">.*?</section>', re.S)
+APPLI = re.compile(r'<script id="articles-appli">.*?</script>', re.S)
+ARTICLES_APPLI = 4                   # l'accueil de l'appli en montre 4, sa recherche 3
 APERCUS = "apercu"                   # <dossier>/apercu/<n>-<jeton>/ : les aperçus du BO (une adresse réservée)
 APERCU_DUREE = 7 * 86400
 
@@ -56,6 +60,8 @@ class Reglages:
         self.origine = self.url[: len(self.url) - len(self.chemin)]            # https://atelier-mtg.com
         self.modeles = os.path.expanduser(r.get("modeles") or p.get("modeles") or os.path.join(self.interface, "modeles"))
         self.accueil = os.path.expanduser(r.get("accueil") or os.path.join(self.interface, "index.html"))
+        self.appli = os.path.expanduser(r.get("appli") or os.path.join(os.path.dirname(os.path.normpath(self.interface)),
+                                                                       "mes-decks", "index.html"))
 
 
 # ---------------------------------------------------------------- outils
@@ -782,6 +788,29 @@ def ecrire_accueil(cfg, publies):
     return True
 
 
+def donnees_appli(cfg, publies):
+    """Les derniers articles, pour l'appli : titre, adresse, image, catégorie, date de publication (secondes)."""
+    return [dict(titre=_typo(a["titre"]), url=_lien(cfg, a), image=a.get("image") or "", categorie=a.get("categorie") or "",
+                 publie=int(a["publie"])) for a in publies[:ARTICLES_APPLI]]
+
+
+def ecrire_appli(cfg, publies):
+    """Les derniers articles dans la page de l'appli, à la place de son <script id="articles-appli"> ; False si la page
+    n'est pas là ou n'en a pas (ancienne appli)."""
+    try:
+        with open(cfg.appli, encoding="utf-8") as f:
+            t = f.read()
+    except OSError:
+        return False
+    if not APPLI.search(t):
+        return False
+    js = json.dumps(donnees_appli(cfg, publies), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    n = APPLI.sub(lambda m: f'<script id="articles-appli">window.ARTICLES = {js};</script>', t, count=1)
+    if n != t:
+        _ecrire(cfg.appli, n)
+    return True
+
+
 def ecrire_sitemap(cfg, publies):
     jour = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))           # noqa: E731
     urls = ([(cfg.url, max([max(a["publie"], a.get("modifie") or 0) for a in publies], default=0))]
@@ -801,11 +830,12 @@ def retirer(cfg, adresse):
 
 
 def tout_ecrire(cfg, publies, seulement=None):
-    """Les pages des articles publiés (seulement : les adresses à refaire, None : toutes), leur liste, le plan du site
-    et la section de l'accueil. publies : du plus récent au plus ancien."""
+    """Les pages des articles publiés (seulement : les adresses à refaire, None : toutes), leur liste, le plan du site,
+    la section de l'accueil et les derniers dans l'appli. publies : du plus récent au plus ancien."""
     for a in publies:
         if seulement is None or a["adresse"] in seulement:
             ecrire_article(cfg, a, publies)
     ecrire_liste(cfg, publies)
     ecrire_sitemap(cfg, publies)
     ecrire_accueil(cfg, publies)
+    ecrire_appli(cfg, publies)

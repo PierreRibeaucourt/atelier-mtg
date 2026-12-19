@@ -313,8 +313,28 @@ const MES_DECKS_URL = "https://atelier-mtg.com/mes-decks/";
 // les deux choix proposés partout hors de l'Atelier : un compte (l'appli en ligne) ou la version à installer ; connecté
 // (classe « connecte » : partage.TETE_COMPTE, telephone.js › marquerCompte), « Mes decks » à la place du compte
 const DEUX_CHOIX = (petit = "") => `<span class="deux-choix"><a class="btn btn-accent${petit} hors-compte" href="${MES_DECKS_URL}#inscription">${ico("plus")}Créer un compte</a>
-  <a class="btn btn-accent${petit} en-compte" href="${MES_DECKS_URL}">${ico("cartes")}Mes decks</a>
+  <a class="btn btn-accent${petit} en-compte" href="${MES_DECKS_URL}#/">${ico("cartes")}Mes decks</a>
 </span>`;
+// ------------------------------------------------------------------ les articles du site, dans l'appli
+// Les derniers publiés : le serveur des comptes les écrit dans la page de l'appli (serveur/articles.py › ecrire_appli),
+// pour son accueil (vueAccueilAppli) et sa recherche, avant de taper. « Nouveau » : paru depuis moins de 30 jours et pas
+// encore ouvert sur cet appareil (la page d'un article le note : même domaine que l'appli).
+const ARTICLES = Array.isArray(window.ARTICLES) ? window.ARTICLES : [];
+const ARTICLES_URL = "/fr/articles/", ARTICLES_LUS = "atelier-articles-lus", NOUVEAU_JOURS = 30;
+function articlesLus() {
+  try { const l = JSON.parse(localStorage.getItem(ARTICLES_LUS) || "[]"); return Array.isArray(l) ? l : []; } catch (_) { return []; }
+}
+function marquerArticleLu(url) {
+  try { localStorage.setItem(ARTICLES_LUS, JSON.stringify([url, ...articlesLus().filter((u) => u !== url)].slice(0, 60))); } catch (_) { /* stockage refusé */ }
+}
+const articleNouveau = (a, lus) => !lus.includes(a.url) && Date.now() / 1000 - a.publie < NOUVEAU_JOURS * 86400;
+// « 17 décembre 2026 », « 17 déc. » (court) ; « 1er »
+function dateArticle(t, court = false) {
+  const d = new Date(t * 1000), j = d.getDate();
+  return `${j === 1 ? "1er" : j} ${d.toLocaleDateString("fr-FR", { month: court ? "short" : "long" })}${court ? "" : " " + d.getFullYear()}`;
+}
+const BADGE_NOUVEAU = `<span class="badge badge-nouveau">Nouveau</span>`;
+if (PARTAGE && PARTAGE.page === "article" && !location.pathname.includes("/apercu/")) marquerArticleLu(location.pathname);
 // ------------------------------------------------------------------ l'adresse, dans l'appli en ligne (site unique)
 // L'appli montre l'adresse publique de ce qu'on regarde, celle qu'on partage : ses decks à /decks/<pseudo>/, un deck à
 // /decks/<pseudo>/<slug>/ (#/onglet ensuite), le reste à l'adresse de l'appli (/mes-decks/#/…). Sa route reste
@@ -322,11 +342,13 @@ const DEUX_CHOIX = (petit = "") => `<span class="deux-choix"><a class="btn btn-a
 // route écrite dans l'adresse (lien « #/… », location.hash = …) est traduite (hashchange, plus bas).
 const SITE_APPLI = !!TELEPHONE && !PARTAGE && !window.ATELIER_VOIR;
 const CHEMIN_APPLI = SITE_APPLI ? new URL(".", document.currentScript.src).pathname : "";
-const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module", "articles"]);
+const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module", "articles", "accueil"]);
 const pseudoLocal = () => { try { return (JSON.parse(localStorage.getItem("atelier-compte") || "null") || {}).pseudo || ""; } catch (_) { return ""; } };
+// L'accueil de l'appli (#/accueil, où mène le logo) est à son adresse nue : l'appli installée s'ouvre dessus.
 function adresseDeRoute(h) {
   const p = pseudoLocal(), r = String(h || "").replace(/^#\/?/, "");
-  if (!p) return CHEMIN_APPLI + (r ? "#/" + r : "");
+  if (r === "accueil") return CHEMIN_APPLI;
+  if (!p) return CHEMIN_APPLI + "#/" + r;
   if (!r) return `/decks/${p}/`;
   const m = r.match(/^deck\/([^/?]+)\/?(.*)$/s);
   if (m) return `/decks/${p}/${TELEPHONE.slug(decodeURIComponent(m[1]))}/` + (m[2] ? "#/" + m[2] : "");
@@ -334,6 +356,7 @@ function adresseDeRoute(h) {
 }
 function routeDepuisAdresse() {
   const h = location.hash, r = h.replace(/^#\/?/, "");
+  if (SITE_APPLI && !h && location.pathname === CHEMIN_APPLI) return "#/accueil";
   if (!SITE_APPLI || location.pathname.startsWith(CHEMIN_APPLI)) return h;
   const m = location.pathname.match(/^\/decks\/[^/]+\/(?:([^/]+)\/)?$/);
   if (!m || ECRANS_APPLI_ROUTE.has(r.split(/[/?]/)[0])) return h;
@@ -376,7 +399,7 @@ function menuCompte() {
     try { c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); } catch (_) { /* stockage refusé */ }
     const ici = !!window.TELEPHONE && !PARTAGE, aller = (h) => () => { if (ici) location.hash = h; else location.href = MES_DECKS_URL + h; };
     ouvrirMenu(b, [(c && (c.pseudo || c.email)) || "", ["Mes decks", aller("#/"), "", "cartes"], ["Mon compte", aller("#/compte"), "", "compte"],
-      ...(c && c.redacteur ? [["Articles", aller("#/articles"), "", "journal"]] : []),      // le BO des articles du site
+      ...(c && c.redacteur ? [["Rédaction", aller("#/articles"), "", "journal"]] : []),     // le BO des articles du site
       null, ["Se déconnecter", aller("#/deconnexion"), "", "sortir"]].filter((x) => x !== ""));
   });
 }
@@ -463,7 +486,10 @@ function erreur(e) {
 // les trois écrans principaux. Le « + » de l'écran flotte au-dessus. Le thème passe dans les Options.
 ICONES.engrenage = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
 ICONES.reglages = '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>';
-const ECRANS_APPLI = [["", "Decks", "cartes"], ["collection", "Collection", "livre"], ["recherche", "Recherche", "chercher"], ["options", "Options", "engrenage"]];
+ICONES.maison = '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/>';
+// l'appli en ligne (et sa navigation chez un autre) : l'accueil d'abord, où mène aussi le logo
+const ECRANS_APPLI = [...(SITE_APPLI || CHEZ_UN_AUTRE ? [["accueil", "Accueil", "maison"]] : []), ["", "Decks", "cartes"],
+  ["collection", "Collection", "livre"], ["recherche", "Recherche", "chercher"], ["options", "Options", "engrenage"]];
 if (ECRAN_TELEPHONE) {
   const barre = $(".barre"), champ = $("#aller");
   barre.insertAdjacentHTML("afterbegin", `<a id="app-retour" class="btn btn-discret btn-icone" aria-label="Retour" hidden>${ico("precedent")}</a>`);
@@ -502,8 +528,9 @@ function barreAppli(parts, qs) {
     if (rd) retour = `#/deck/${enc(rd)}`;
   } else if (parts[0] === "options") titre = "Options";
   else if (parts[0] === "compte") { titre = "Mon compte"; retour = "#/"; }
-  else if (parts[0] === "articles") { titre = "Articles"; retour = parts[1] ? "#/articles" : "#/"; }
+  else if (parts[0] === "articles") { titre = "Rédaction"; retour = parts[1] ? "#/articles" : "#/"; }
   else if (parts[0] === "collection") { titre = "Collection"; etat.menuEcran = () => (col.menu ? col.menu() : []); }
+  else if (parts[0] === "accueil" && SITE_APPLI) titre = "Accueil";
   else if (parts[0]) retour = "#/";
   else etat.menuEcran = () => [["Importer des decks…", modaleImportDecks, "", "dossier"], ...(claudeMasque() ? [] : [["Demander à Claude", () => (TELEPHONE && TELEPHONE.pc ? ouvrirChat() : surPC("claude")), "", "discussion"]])];
   $("#app-titre").textContent = titre;
@@ -512,7 +539,7 @@ function barreAppli(parts, qs) {
   if (retour) r.href = retour;
   $(".barre .logo").hidden = !!retour;
   $("#app-menu").hidden = !etat.menuEcran;
-  const ecran = ["recherche", "options", "collection"].includes(parts[0]) && !rd ? parts[0] : "";
+  const ecran = ["accueil", "recherche", "options", "collection"].includes(parts[0]) && !rd ? parts[0] : "";
   $$(".app-onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.ecran === ecran));
 }
 
@@ -1018,8 +1045,8 @@ function majTitre() {
   } else if (parts[0] === "recherche") {
     const p = new URLSearchParams(qs || "");
     t = ["Recherche avancée", p.get("nom") && `« ${p.get("nom")} »`, (p.get("deck") || "").replace(/^Deck /, "")].filter(Boolean).join(" · ");
-  } else if (parts[0] === "options" || parts[0] === "collection" || parts[0] === "articles") {
-    t = { options: "Options", collection: "Collection", articles: "Articles" }[parts[0]];
+  } else if (parts[0] === "options" || parts[0] === "collection" || parts[0] === "articles" || (parts[0] === "accueil" && SITE_APPLI)) {
+    t = { options: "Options", collection: "Collection", articles: "Rédaction", accueil: "Accueil" }[parts[0]];
   } else if (parts[0] === "proxies") {
     t = "Proxies · " + (new URLSearchParams(qs || "").get("deck") || "").replace(/^Deck /, "");
   }
@@ -1061,6 +1088,7 @@ async function route() {
   $("#lien-recherche").classList.toggle("actif", parts[0] === "recherche" && !new URLSearchParams(qs || "").get("deck"));   // pour un deck : son bandeau
   $("#lien-options").classList.toggle("actif", parts[0] === "options");
   $("#lien-classeur").classList.toggle("actif", parts[0] === "collection");
+  if ($("#lien-decks")) $("#lien-decks").classList.toggle("actif", !parts[0] || parts[0] === "deck");
   vue.classList.toggle("vue-large", ["recherche", "options", "collection", "proxies", "articles"].includes(parts[0]));
   vue.classList.remove("vue-pleine");                       // la page « C'est quoi » la remet : son en-tête prend toute la largeur
   document.body.classList.toggle("impression", parts[0] === "proxies");   // à l'impression, rien d'autre que les feuilles
@@ -1079,6 +1107,7 @@ async function route() {
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "deconnexion") await deconnexionDemandee();
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "module") await vueModule(parts[1], parts[2]);
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "articles") await vueArticles(parts[1]);
+    else if (SITE_APPLI && parts[0] === "accueil") await vueAccueilAppli();
     else if (!PARTAGE && parts[0] === "options") await vueOptions();
     else if (!PARTAGE && parts[0] === "collection") await vueCollection(new URLSearchParams(qs || ""));
     else if (!PARTAGE && parts[0] === "proxies") await vueProxies(new URLSearchParams(qs || ""));
@@ -1145,9 +1174,11 @@ function deckOuvert() {
     const enConstruction = !!base && !base.prete, cb = (base && base.construction) || {};
     if (k !== numero) return;
     const score = (d) => !q ? 0 : sansAccent(d.titre).startsWith(q) ? 0 : sansAccent(d.titre).includes(q) ? 1 : 2;
+    // avant de taper, dans l'appli en ligne : les derniers articles du site, puis ses decks
+    const arts = SITE_APPLI && !q ? ARTICLES.slice(0, 3) : [], lus = articlesLus();
     const decksTrouves = ds.filter((d) => !q || sansAccent(`${d.titre} ${nomsCommandants(d)}`).includes(q))
-      .sort((a, b) => score(a) - score(b) || recence(b) - recence(a) || a.titre.localeCompare(b.titre)).slice(0, q ? 4 : 10);
-    items = [...cartes.map((c, i) => ({ carte: c, i, cartes })), ...decksTrouves.map((d) => ({ deck: d }))];
+      .sort((a, b) => score(a) - score(b) || recence(b) - recence(a) || a.titre.localeCompare(b.titre)).slice(0, q ? 4 : arts.length ? 5 : 10);
+    items = [...arts.map((a) => ({ article: a })), ...cartes.map((c, i) => ({ carte: c, i, cartes })), ...decksTrouves.map((d) => ({ deck: d }))];
     actif = 0;
     const ligneCarte = (it, n) => {
       const c = it.carte, cher = (c.prix || 0) > BUDGET;
@@ -1163,15 +1194,21 @@ function deckOuvert() {
         <span class="aller-nom">${esc(it.deck.titre)}</span>
         <span class="aller-cmd">${esc(nomsCommandants(it.deck))}</span>
       </a>`;
-    const nc = cartes.length;
-    liste.innerHTML = (q.length >= 2 ? `<div class="aller-section">Cartes</div>` + (nc ? items.slice(0, nc).map(ligneCarte).join("")
+    const ligneArticle = (it, n) => `<a href="${esc(it.article.url)}" class="aller-item aller-article ${n === actif ? "choisi" : ""}" role="option" data-n="${n}">
+        ${ico("journal")}<span class="aller-nom">${esc(it.article.titre)}</span>
+        ${articleNouveau(it.article, lus) ? BADGE_NOUVEAU : `<span class="aller-date">${dateArticle(it.article.publie, true)}</span>`}
+      </a>`;
+    const na = arts.length, nc = cartes.length;
+    liste.innerHTML = (na ? `<div class="aller-section">Articles</div>` + items.slice(0, na).map(ligneArticle).join("")
+        + `<div class="aller-pied petit"><a href="${ARTICLES_URL}">Tous les articles →</a></div>` : "")
+      + (q.length >= 2 ? `<div class="aller-section">Cartes</div>` + (nc ? items.slice(0, nc).map(ligneCarte).join("")
         : enConstruction && BASE_WEB ? (cb.erreur ? `<div class="aller-vide petit erreur">${esc(cb.erreur)}</div>`
           : `<div class="aller-vide petit muet">La base de cartes arrive${cb.total ? ` · ${Math.round((100 * cb.fait) / cb.total)}%` : "…"}
               ${barreProg(cb.total ? Math.round((100 * cb.fait) / cb.total) : null, "fine")}</div>`)
         : enConstruction ? `<div class="aller-vide petit">La base de cartes ${TELEPHONE ? "arrive" : "se construit"} : la recherche marchera quand elle sera prête.
             <a href="${esc(tous(brut))}">Voir l'avancement →</a></div>`
         : `<div class="aller-vide muet petit">Aucune carte.</div>`) : "")
-      + (decksTrouves.length ? (q.length >= 2 ? `<div class="aller-section">Decks</div>` : "") + items.slice(nc).map((it, j) => ligneDeck(it, nc + j)).join("") : "")
+      + (decksTrouves.length ? (q.length >= 2 || na ? `<div class="aller-section">Decks</div>` : "") + items.slice(na + nc).map((it, j) => ligneDeck(it, na + nc + j)).join("") : "")
       + (q.length >= 2 && !enConstruction ? `<div class="aller-pied petit"><a href="${esc(tous(brut))}">Toutes les cartes « ${esc(brut)} » →</a></div>` : "");
     liste.hidden = !liste.innerHTML;
     if (enConstruction && BASE_WEB && !cb.erreur) setTimeout(() => { if (k === numero && document.activeElement === champ) rendre(); }, 300);
@@ -1185,6 +1222,7 @@ function deckOuvert() {
   };
   const choisir = (it) => {
     if (!it) return;
+    if (it.article) { location.href = it.article.url; return; }
     if (it.deck) { location.hash = `#/deck/${enc(it.deck.id)}`; fermer(); champ.blur(); return; }
     fermer();
     champ.blur();
@@ -1207,7 +1245,7 @@ function deckOuvert() {
     const a = ev.target.closest(".aller-item");
     if (a && +a.dataset.n !== actif) { actif = +a.dataset.n; marque(); }
   });
-  liste.addEventListener("mousedown", (ev) => { if (ev.target.closest("button.aller-item")) ev.preventDefault(); });
+  liste.addEventListener("mousedown", (ev) => { if (ev.target.closest(".aller-item, .aller-pied a")) ev.preventDefault(); });   // le champ garde la main
   liste.addEventListener("click", (ev) => {
     const b = ev.target.closest("button.aller-item");
     if (b) choisir(items[+b.dataset.n]);
@@ -1318,6 +1356,39 @@ async function vueAccueil() {
     if (tr && !ev.target.closest("a")) location.href = lienDeck(tr.dataset.deck);
   });
   brancherCorbeille(corbeille);
+}
+
+// l'accueil de l'appli en ligne (#/accueil, où mène le logo) : ses derniers decks, puis les derniers articles du site.
+// Sur téléphone, les decks en lignes et le premier article en grand
+async function vueAccueilAppli() {
+  vue.innerHTML = `<p class="chargement">Chargement des decks…</p>`;
+  const ds = await api("/api/decks");
+  etat.decks = ds;
+  const lus = articlesLus();
+  const tete = (titre, lien, libelle) => `<div class="acc-tete"><h2>${titre}</h2>${lien ? `<a class="acc-tous" href="${lien}">${libelle} →</a>` : ""}</div>`;
+  const ligneDeck = (d) => `<a class="acc-deck" href="${esc(lienDeck(d.id))}">
+      ${d.art ? `<img class="acc-deck-art" src="${esc(d.art)}" alt="" loading="lazy">` : `<span class="acc-deck-art"></span>`}
+      <span class="acc-deck-texte"><span class="acc-deck-titre">${esc(d.titre)} <span class="identite">${identiteHtml(d.identite)}</span></span>
+        <span class="muet petit">${esc(nomsCommandants(d) || "pas encore de commandant")}</span></span></a>`;
+  const article = (a) => `<a class="acc-art" href="${esc(a.url)}">
+      ${a.image ? `<img class="acc-art-img" src="${esc(a.image)}" alt="" loading="lazy" decoding="async">` : ""}
+      <span class="acc-art-texte"><span class="acc-art-meta">${articleNouveau(a, lus) ? BADGE_NOUVEAU : ""}<span>${[a.categorie, dateArticle(a.publie, ECRAN_TELEPHONE)].filter(Boolean).map(esc).join(" · ")}</span></span>
+        <span class="acc-art-titre">${esc(a.titre)}</span></span></a>`;
+  const recents = [...ds].sort(TRIS_DECKS.recent).slice(0, ECRAN_TELEPHONE ? 3 : 4);
+  vue.innerHTML = `<div class="accueil-appli">
+    <section class="acc-section">${tete(esc(MES_DECKS), ds.length ? "#/" : "", "Tous mes decks")}
+      ${!ds.length ? `<div class="accueil-vide">
+          <button type="button" class="av-choix" id="av-creer">${ico("plus")}<strong>Créer mon premier deck</strong>
+            <span>À partir de son commandant, ou d'une liste copiée depuis Moxfield, Archidekt ou MTG Arena.</span></button>
+          <button type="button" class="av-choix" id="av-importer">${ico("dossier")}<strong>Importer mes decks</strong>
+            <span>Exportés de ManaBox, Moxfield, Archidekt… : un fichier par deck.</span></button></div>`
+        : ECRAN_TELEPHONE ? `<div class="acc-decks-lignes">${recents.map(ligneDeck).join("")}</div>`
+        : `<div class="grille-decks acc-decks">${recents.map((d) => carteDeck(d)).join("")}</div>`}
+    </section>
+    ${ARTICLES.length ? `<section class="acc-section">${tete("Articles", ARTICLES_URL, "Tous les articles")}
+      <div class="acc-articles">${ARTICLES.map(article).join("")}</div></section>` : ""}
+  </div>`;
+  if ($("#av-creer")) { $("#av-creer").onclick = modaleNouveauDeck; $("#av-importer").onclick = modaleImportDecks; }
 }
 
 function brancherCorbeille(corbeille) {

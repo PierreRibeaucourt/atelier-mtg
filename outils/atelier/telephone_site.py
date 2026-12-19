@@ -145,11 +145,19 @@ def construire(dossier, base="base/"):
          '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">\n  ' + tete),
         ('href="/static/style.css"', f'href="style.css?v={v["style.css"]}"'),
         ('  <script src="/reglages.js"></script>\n', ""),
+        # les derniers articles d'abord, que le serveur des comptes écrit ici à chaque publication (serveur/articles.py ›
+        # ecrire_appli) : l'accueil et la recherche les ont dès le premier affichage
         ('<script src="/static/app.js"></script>',
+         '<script id="articles-appli">window.ARTICLES = [];</script>\n  '
          f'<script src="moteur.js?v={v["moteur.js"]}"></script>\n  <script src="pages.js?v={v["pages.js"]}"></script>\n'
          f'  <script src="partage.js?v={v["partage.js"]}"></script>\n'
          f'  <script src="telephone.js?v={v["telephone.js"]}"></script>\n'
          f'  <script src="app.js?v={v["app.js"]}"></script>'),
+        # le logo mène à l'accueil de l'appli (app.js › vueAccueilAppli) ; sur ordinateur, « Mes decks » avant la recherche
+        ('<a href="#/" class="logo">', '<a href="#/accueil" class="logo">'),
+        ('<a href="#/recherche" id="lien-recherche"',
+         '<a href="#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>\n    '
+         '<a href="#/recherche" id="lien-recherche"'),
         # en haut à droite, le rond du compte (app.js › menuCompte)
         ('<span class="txt">Demander à Claude</span></button>',
          '<span class="txt">Demander à Claude</span></button>\n'
