@@ -5,8 +5,7 @@ des comptes), gardés en base par le serveur des comptes, qui écrit à chaque p
 - <dossier>/<adresse>/index.html et donnees.js : la page de l'article, d'après les modèles fr/modeles/article.html et
   article.json (faits par site_atelier.py avec la page d'accueil : même en-tête, même pied, même interface) ;
 - <dossier>/index.html et donnees.js : la liste des articles publiés ;
-- <dossier>/sitemap.xml, et les mêmes adresses dans le plan du site (sitemap.xml à la racine, fait par site_atelier.py
-  avec les pages du site) ;
+- leurs adresses dans le plan du site (sitemap.xml à la racine, fait par site_atelier.py avec les pages du site) ;
 - la section « Actus et guides » de la page d'accueil (fr/index.html), réécrite à sa place (app.js › vueAPropos la
   garde telle quelle) ;
 - les derniers articles dans la page de l'appli (mes-decks/index.html, <script id="articles-appli">) : son accueil et
@@ -823,11 +822,6 @@ def _urls_plan(cfg, publies):
                    for u, m in urls)
 
 
-def ecrire_sitemap(cfg, publies):
-    _ecrire(os.path.join(cfg.dossier, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + _urls_plan(cfg, publies) + "</urlset>\n")
-
-
 def ecrire_plan_racine(cfg, publies):
     """Les articles dans le plan du site (sitemap.xml à la racine, refait par site_atelier.py à chaque déploiement) : ceux
     d'avant retirés, ceux du moment ajoutés à la fin ; False si le plan n'est pas là."""
@@ -854,13 +848,12 @@ def retirer(cfg, adresse):
 
 
 def tout_ecrire(cfg, publies, seulement=None):
-    """Les pages des articles publiés (seulement : les adresses à refaire, None : toutes), leur liste, leurs plans du site,
+    """Les pages des articles publiés (seulement : les adresses à refaire, None : toutes), leur liste, le plan du site,
     la section de l'accueil et les derniers dans l'appli. publies : du plus récent au plus ancien."""
     for a in publies:
         if seulement is None or a["adresse"] in seulement:
             ecrire_article(cfg, a, publies)
     ecrire_liste(cfg, publies)
-    ecrire_sitemap(cfg, publies)
     ecrire_plan_racine(cfg, publies)
     ecrire_accueil(cfg, publies)
     ecrire_appli(cfg, publies)

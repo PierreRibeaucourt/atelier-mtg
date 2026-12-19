@@ -527,7 +527,7 @@ def sitemap(dossier):
 
 def robots(dossier):
     partage._ecrire(os.path.join(dossier, "robots.txt"), f"User-agent: *\nAllow: /\nDisallow: /fr/modeles/\n\n"
-                    f"Sitemap: {RACINE}sitemap.xml\nSitemap: {RACINE}decks/sitemap.xml\nSitemap: {SITE}articles/sitemap.xml\n")
+                    f"Sitemap: {RACINE}sitemap.xml\nSitemap: {RACINE}decks/sitemap.xml\n")
 
 
 def htaccess(dossier):

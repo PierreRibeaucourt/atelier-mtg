@@ -638,7 +638,7 @@ class EssaisArticles(unittest.TestCase):
         self.assertIn('"page":"article"', donnees)
         self.assertIn("brackets-ce-qui-change/", self.lire("articles", "index.html"))
         self.assertIn('<meta property="og:type" content="website">', self.lire("articles", "index.html"))
-        self.assertIn("brackets-ce-qui-change/", self.lire("articles", "sitemap.xml"))
+        self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", "sitemap.xml")))       # un seul plan : celui du site
         accueil = self.lire("index.html")
         self.assertIn('<section id="articles" class="ap-articles"><h2>Actus et guides</h2>', accueil)
         self.assertIn("<h2>FAQ</h2>", accueil)
