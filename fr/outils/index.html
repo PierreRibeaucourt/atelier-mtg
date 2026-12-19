@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr" class="partage site-atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outils gratuits pour construire un deck Commander | Atelier MTG</title>
+  <meta name="description" content="Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse et le bracket d'un deck : les outils de l'Atelier MTG, gratuits et sans compte.">
+  <link rel="canonical" href="https://atelier-mtg.com/fr/outils/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atelier MTG">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://atelier-mtg.com/fr/outils/">
+  <meta property="og:title" content="Outils gratuits pour construire un deck Commander | Atelier MTG">
+  <meta property="og:description" content="Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse et le bracket d'un deck : les outils de l'Atelier MTG, gratuits et sans compte.">
+  <meta property="og:image" content="https://atelier-mtg.com/a-propos/atelier.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="L'Atelier MTG : deck builder Commander gratuit et open source">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "https://atelier-mtg.com/fr/outils/",
+      "url": "https://atelier-mtg.com/fr/outils/",
+      "name": "Outils gratuits pour construire un deck Commander",
+      "description": "Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse et le bracket d'un deck : les outils de l'Atelier MTG, gratuits et sans compte.",
+      "inLanguage": "fr",
+      "isPartOf": {
+        "@id": "https://atelier-mtg.com/#site"
+      },
+      "mainEntity": {
+        "@type": "ItemList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "url": "https://atelier-mtg.com/fr/outils/trouver-mon-commandant/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "url": "https://atelier-mtg.com/fr/outils/gabarit-100-cartes/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "url": "https://atelier-mtg.com/fr/outils/familles-de-terrains/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 4,
+            "url": "https://atelier-mtg.com/fr/recherche/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 5,
+            "url": "https://atelier-mtg.com/fr/outils/analyse-de-deck/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 6,
+            "url": "https://atelier-mtg.com/fr/outils/bracket-de-deck/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 7,
+            "url": "https://atelier-mtg.com/fr/outils/terrains-de-deck/"
+          }
+        ]
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Atelier MTG",
+          "item": "https://atelier-mtg.com/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://atelier-mtg.com/fr/outils/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fr/style.css?v=65d5a83a96">
+</head>
+<body>
+  <header class="barre">
+    <a href="#/" class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">Outils</span>
+    <div class="aller">
+      <input id="aller" class="champ" type="search" placeholder="Rechercher une carte…" autocomplete="off"
+        aria-label="Rechercher une carte" aria-controls="aller-liste" aria-autocomplete="list">
+      <div id="aller-liste" class="aller-liste" role="listbox" hidden></div>
+    </div>
+    <a href="#/recherche" id="lien-recherche" class="btn btn-discret lien-recherche" data-ico="chercher" aria-label="Recherche avancée"><span>Recherche<span class="long">&nbsp;avancée</span></span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/collection" id="lien-classeur" class="btn btn-discret lien-recherche" data-ico="livre"><span>Collection</span></a>
+    <a href="/fr/outils/" id="lien-outils" class="btn btn-discret lien-recherche actif" data-ico="outils"><span>Outils</span></a>
+    <a href="/fr/articles/" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal"><span>Articles</span></a>
+    <div class="espace"></div>
+    <div class="barre-droite">
+      <span id="etat-maj" class="etat-maj"></span>
+      <button id="btn-rafraichir" class="btn btn-discret" data-ico="rafraichir" title="Rafraîchir les prix du jour et la liste officielle des Game Changers">Rafraîchir</button>
+      <a href="#/options" id="lien-options" class="btn btn-discret" data-ico="options" title="Options" aria-label="Options"></a>
+      <button id="btn-theme" class="btn btn-discret" data-ico="theme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre"></button>
+      <button id="btn-chat" class="btn btn-accent en-compte" data-ico="discussion" data-pc="claude"><span class="txt">Demander à Claude</span></button>
+      <a href="https://atelier-mtg.com/mes-decks/#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" aria-label="Connexion"><span class="txt">Connexion</span></a>
+      <a href="https://atelier-mtg.com/mes-decks/#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>
+      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>
+    </div>
+  </header>
+  <div class="cadre">
+    <main id="vue" class="vue vue-pleine"><article class="a-propos art outils-index"><nav class="fil" aria-label="Fil d'Ariane"><a href="/fr/">Atelier MTG</a><span aria-hidden="true">›</span><span aria-current="page">Outils</span></nav><h1>Outils</h1><p class="outil-chapo">Pour choisir son commandant, construire son deck Commander et le vérifier. Gratuits, sans compte.</p><div class="outils-groupes"><section class="outils-groupe"><h2>Choisir</h2><ul class="outils-liste"><li><a class="outil-lien" href="/fr/outils/trouver-mon-commandant/"><span class="outil-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 7.5 12 12 5l4.5 7L21 7.5 19 19H5z"/></svg></span><span class="outil-texte"><b>Trouver mon commandant</b><span>Selon vos couleurs, votre style et votre budget.</span></span></a></li></ul></section><section class="outils-groupe"><h2>Construire</h2><ul class="outils-liste"><li><a class="outil-lien" href="/fr/outils/gabarit-100-cartes/"><span class="outil-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="outil-texte"><b>Gabarit des 100 cartes</b><span>Combien de terrains, de ramp, de pioche…</span></span></a></li><li><a class="outil-lien" href="/fr/outils/familles-de-terrains/"><span class="outil-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m2.5 19 6.5-11 4 6.5 2.5-3.5 6 8z"/></svg></span><span class="outil-texte"><b>Familles de terrains</b><span>Les terrains de vos couleurs, avec leur prix.</span></span></a></li><li><a class="outil-lien" href="/fr/recherche/"><span class="outil-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="outil-texte"><b>Recherche avancée</b><span>Tous les critères, avec les prix.</span></span></a></li></ul></section><section class="outils-groupe"><h2>Vérifier</h2><ul class="outils-liste"><li><a class="outil-lien" href="/fr/outils/analyse-de-deck/"><span class="outil-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.25" fill="currentColor" stroke="none"/></svg></span><span class="outil-texte"><b>Analyse d'une liste</b><span>Rôles, Game Changers, prix.</span></span></a></li><li><a class="outil-lien" href="/fr/outils/bracket-de-deck/"><span class="outil-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-3.3 7-9.2V5.6L12 3 5 5.6v6.2C5 17.7 12 21 12 21z"/></svg></span><span class="outil-texte"><b>Bracket d'un deck</b><span>Son bracket, et pourquoi.</span></span></a></li><li><a class="outil-lien" href="/fr/outils/terrains-de-deck/"><span class="outil-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-6"/></svg></span><span class="outil-texte"><b>Terrains d'un deck</b><span>Les terrains à mettre ou à changer.</span></span></a></li></ul></section></div></article></main>
+    <aside id="chat" class="chat" hidden></aside>
+  </div>
+  <nav class="app-onglets onglets-site" aria-label="Écrans">
+    <a href="/fr/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg><span>Accueil</span></a>
+    <a href="/mes-decks/#/" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/></svg><span>Decks</span></a>
+    <a href="/mes-decks/#/collection" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg><span>Collection</span></a>
+    <a href="/fr/outils/" class="actif"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Outils</span></a>
+    <a href="/fr/articles/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Articles</span></a>
+    <a href="/fr/recherche/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+    <a href="/mes-decks/#/recherche" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+  </nav>
+  <div id="modale" class="modale" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="apercu" class="apercu" hidden><img alt=""><div class="legende" hidden></div></div>
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  <div id="fiche-survol" class="fiche-survol" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="donnees.js?v=c89f8599c3"></script>
+  <script src="/fr/app.js?v=dd8e99c5ae"></script>
+</body>
+</html>
