@@ -8125,7 +8125,7 @@ function blocTerrains(el) {
 }
 
 // ---- « deck-terrains » : les terrains de votre deck (deux onglets : sans ses terrains, avec)
-const ONGLETS_TERRAINS = [["sans", "Deck sans terrains"], ["avec", "Deck avec terrains"]];
+const ONGLETS_TERRAINS = [["sans", "Mon deck n'a pas encore de terrains"], ["avec", "Mon deck a déjà des terrains"]];
 function blocDeckTerrains(el) {
   let res = null, appli = null;
   const p0 = prefTerrains();
@@ -8184,7 +8184,7 @@ function blocDeckTerrains(el) {
       res = { d, avec, inconnues, lus, cartes };
       if (d.ident.length < 2) { zone.innerHTML = besoinsTerrains(d) + `<p class="muet">Un deck d'une seule couleur n'a besoin que de terrains de base (et de terrains à effet) : rien à proposer ici.</p>`; return; }
       if (avec && !d.terrains.length && !Object.values(d.bases).some(Boolean)) {
-        zone.innerHTML = `<p class="muet">Ce deck n'a pas de terrains : passez à l'onglet « Deck sans terrains ».</p>`; return;
+        zone.innerHTML = `<p class="muet">Ce deck n'a pas de terrains : passez à l'onglet « Mon deck n'a pas encore de terrains ».</p>`; return;
       }
       const r = composerTerrains(d, T, { avec, budget: Math.max(0, +budget.value || 0), ub: p.ub, possedees });
       zone.innerHTML = besoinsTerrains(d) + (avec ? echangesTerrains(d, r) : listeTerrains(d, r))

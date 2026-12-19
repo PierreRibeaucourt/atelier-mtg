@@ -1975,8 +1975,13 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .ter-carte .ter-prix { font-size: .82rem; font-weight: 700; }
 .ter-carte.trop .ter-prix { color: var(--alerte); }
 .ter-carte.trop .gab-carte { opacity: .4; }
-.ter-onglets { display: flex; width: 100%; max-width: 26rem; margin-bottom: 1rem; }
+.ter-onglets { display: flex; width: 100%; margin-bottom: 1rem; }
 .ter-onglets button { flex: 1; min-height: 2.75rem; padding: .3rem .5rem; }
+/* téléphone : les deux choix l'un sous l'autre, chacun sur une ligne */
+@media (max-width: 600px) {
+  .ter-onglets { flex-direction: column; }
+  .ter-onglets button + button { border-left: 0; border-top: 1px solid var(--bord); }
+}
 .ter-deck { display: grid; gap: .6rem; }
 .ter-deck-l { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; }
 .ter-deck-l .bloc-titre { margin: 0; }
