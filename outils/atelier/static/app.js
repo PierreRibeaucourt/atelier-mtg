@@ -1609,6 +1609,10 @@ function actionsSugg(x, images = false) {                  // en images : « Éc
     <button type="button" class="btn btn-petit btn-discret ${images ? "btn-icone" : ""}" data-act="ecarter" title="Ne plus proposer" ${images ? 'aria-label="Écarter"' : ""}>${ico("fermer")}${images ? "" : "Écarter"}</button>`;
 }
 
+// le bracket d'une combo : celui de Commander Spellbook, mais une combo à 2 cartes met le deck en bracket 4 au moins
+// (règles du 14 décembre 2026, comme bracket.py)
+const bracketCombo = (c) => (c.cartes.length <= 2 ? Math.max(4, c.bracket || 0) : c.bracket);
+
 // la seule étiquette d'une suggestion : « Combo avec … » (Commander Spellbook), qui déplie l'explication de la combo
 function comboSugg(x) {
   const combos = x.combos || [];
@@ -1618,7 +1622,7 @@ function comboSugg(x) {
   if (!combos.some((c) => c.description)) return `<div class="sg-combo"><span class="sg-puce">${titre}</span></div>`;
   return `<details class="sg-combo"><summary class="sg-puce">${titre}</summary>${combos.map((c) => `<div class="sg-combo-bloc">
     <div><strong>${c.cartes.map((n) => nc(n)).join(" + ")}</strong>
-      ${c.tag ? `<span class="badge">${esc(c.tag)}${c.bracket ? ` · bracket ${c.bracket}` : ""}</span>` : ""}</div>
+      ${c.tag ? `<span class="badge">${esc(c.tag)}${bracketCombo(c) ? ` · bracket ${bracketCombo(c)}` : ""}</span>` : ""}</div>
     ${c.produit.length ? `<div class="petit muet">${c.produit.map(esc).join(" · ")}</div>` : ""}
     ${detailsCombo(c)}</div>`).join("")}</details>`;
 }
@@ -4293,10 +4297,19 @@ function modaleAjout() {
 const COULEURS = [["W", "Blanc"], ["U", "Bleu"], ["B", "Noir"], ["R", "Rouge"], ["G", "Vert"]];
 const nbCartes = (l) => l.reduce((s, c) => s + c.n, 0);
 const estTerrain = (c) => typeCarte(c.info.type) === "Terrains";
-const REPERES = [[/^(ramp|acc[eé]l[eé]ration)$/i, "≈ 10"], [/^(draw|card draw|pioche)$/i, "≈ 10"],
-  [/^(removal|d[eé]gagement|anti-?cr[eé]atures?)$/i, "5 à 10"], [/^(board ?wipes?|wipes?|rase-?boards?|balayages?)$/i, "≈ 5"],
-  [/^(lands?|terrains?)$/i, "37-38"]];
-const repere = (t) => (REPERES.find(([r]) => r.test(t.trim())) || [])[1] || "";
+// repères : le gabarit de l'article « Créer un deck Commander » (GABARIT_CIBLES), dans le style choisi (le même que dans
+// les articles) ; les tags de l'utilisateur sont reconnus par leur nom
+const REPERES = [[/^(ramp|acc[eé]l[eé]ration)$/i, "ramp"], [/^(draw|card draw|pioche)$/i, "pioche"],
+  [/^(removal|d[eé]gagement|anti-?cr[eé]atures?|r[eé]ponses?( cibl[eé]es?)?|interactions?)$/i, "reponses"],
+  [/^(board ?wipes?|wipes?|rase-?boards?|balayages?)$/i, "balayages"], [/^(lands?|terrains?)$/i, "terrains"]];
+const repereRole = (k) => { const [a, b] = GABARIT_CIBLES[styleArticle()][k]; return `${a} à ${b}`; };
+const repere = (t) => { const r = REPERES.find(([m]) => m.test(t.trim())); return r ? repereRole(r[1]) : ""; };
+// les rôles des sorts des 99, comptés comme le gabarit des articles (base_telephone.py › _roles : un rase-board n'est
+// pas une réponse ciblée), puis les autres fonctions ; [libellé, rôle du gabarit, test sur les fonctions de la carte]
+const ROLES_STATS = [["Ramp", "ramp", (f) => f.includes("Ramp")], ["Pioche", "pioche", (f) => f.includes("Pioche")],
+  ["Réponses ciblées", "reponses", (f) => !f.includes("Balayages") && (f.includes("Removal") || f.includes("Contresorts"))],
+  ["Rase-board", "balayages", (f) => f.includes("Balayages")], ["Tuteurs", "", (f) => f.includes("Tuteurs")],
+  ["Recursion", "", (f) => f.includes("Recursion")], ["Protection", "", (f) => f.includes("Protection")], ["Autres", "", (f) => !f.length]];
 
 function nomsBulle(titre, cartes) {
   const noms = cartes.map((c) => (c.n > 1 ? c.n + "× " : "") + c.nom);
@@ -4572,14 +4585,13 @@ function ongletStats(el, d) {
   const repTerrains = rep ? String(Math.round(rep.val)) : "";
   const tags = {};
   for (const c of S.jeu) for (const t of c.tags) if (t !== "Commander" && t !== "Maybeboard") (tags[t] ||= []).push(c);
-  const lignesTags = Object.entries(tags).sort((a, b) => nbCartes(b[1]) - nbCartes(a[1]))
+  const lignesTags = () => Object.entries(tags).sort((a, b) => nbCartes(b[1]) - nbCartes(a[1]))
     .map(([t, l]) => ({ label: esc(t), valeur: nbCartes(l), bulle: nomsBulle(`${t} : ${nbCartes(l)}`, l),
       repere: repTerrains && /^(lands?|terrains?)$/i.test(t.trim()) ? repTerrains : repere(t) }));
-  // fonctions des sorts des 99 (une carte compte dans chacune des siennes), comparées au gabarit
-  const lignesFonctions = ORDRE_FONCTIONS.filter((f) => f !== "Terrains")
-    .map((f) => [f, S.sorts.filter((c) => (f === "Autres" ? !(c.fonctions || []).length : (c.fonctions || []).includes(f)))])
-    .filter(([, l]) => l.length)
-    .map(([f, l]) => ({ label: esc(f), valeur: nbCartes(l), bulle: nomsBulle(`${f} : ${nbCartes(l)}`, l), repere: repere(f) }));
+  // rôles des sorts des 99 (une carte compte dans chacun des siens), comparés au gabarit ; recalculés quand le style change
+  const lignesFonctions = () => ROLES_STATS.map(([f, k, ok]) => [f, k, S.sorts.filter((c) => ok(c.fonctions || []))])
+    .filter(([, k, l]) => l.length || k)
+    .map(([f, k, l]) => ({ label: esc(f), valeur: nbCartes(l), bulle: nomsBulle(`${f} : ${nbCartes(l)}`, l), repere: k ? repereRole(k) : "" }));
   const chers = S.jeu.filter((c) => c.info.prix).sort((a, b) => b.info.prix - a.info.prix).slice(0, 10);
   el.innerHTML = `
     <div class="tuiles">
@@ -4623,14 +4635,17 @@ function ongletStats(el, d) {
         ${c.info.prix_lien ? `<a class="prix ${c.info.prix > BUDGET ? "cher" : ""}" href="${esc(c.info.prix_lien)}" target="_blank" rel="noopener">${euros(c.info.prix)}</a>` : `<span class="prix">${euros(c.info.prix)}</span>`}
       </div>`).join("")}
     </div>`;
-  // fonctions ou tags : la même question (ce que font les cartes), un seul panneau avec son sélecteur
+  // fonctions ou tags : la même question (ce que font les cartes), un seul panneau avec son sélecteur ; le style du deck
+  // (celui des articles) choisit les repères
   const roles = () => {
     const z = $("#st-roles", el), v = PREF.get("stats-roles", "fonctions");
-    const lignes = v === "tags" ? lignesTags : lignesFonctions;
+    const lignes = v === "tags" ? lignesTags() : lignesFonctions();
     z.innerHTML = `<div class="panneau-tete"><h3>${v === "tags" ? "Tags" : "Fonctions"}</h3>
         ${segments("stats-roles", [["fonctions", "Fonctions"], ["tags", "Tags"]], "fonctions").replace('class="segments"', 'class="segments segments-petits"')}</div>
+      ${segmentsStyle(styleArticle()).replace('class="segments bloc-styles"', 'class="segments segments-petits bloc-styles st-styles"')}
       ${lignes.length ? hbarres(lignes) : `<p class="muet petit">Aucun tag.</p>`}`;
     $$("[data-pref]", z).forEach((b) => (b.onclick = () => { PREF.set("stats-roles", b.dataset.val); roles(); }));
+    $$("[data-style]", z).forEach((b) => (b.onclick = () => { majPrefArticle({ style: b.dataset.style }); roles(); }));
   };
   roles();
   montageMain(el, S);

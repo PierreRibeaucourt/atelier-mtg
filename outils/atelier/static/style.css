@@ -1872,6 +1872,9 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .couleurs-choix .sym { width: 1.7rem; height: 1.7rem; vertical-align: 0; }
 .bloc-styles { display: flex; width: 100%; max-width: 24rem; margin-bottom: 1rem; }
 .bloc-styles button { flex: 1; padding: .45rem .3rem; }
+/* onglet Statistiques : le style du deck, qui choisit les repères des rôles */
+.st-styles { max-width: 20rem; margin: 0 0 .8rem; }
+.st-styles button { padding: .2rem .3rem; }
 /* en haut du gabarit, collés sous la barre du site tant que le bloc est à l'écran : les couleurs et le style du deck */
 .gab-barre { position: sticky; top: var(--haut-barre, 54px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.4rem;
   margin: -1rem -1rem 1rem; padding: .8rem 1rem; background: var(--surface); border-bottom: 1px solid var(--bord);

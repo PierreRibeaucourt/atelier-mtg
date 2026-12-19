@@ -27,8 +27,10 @@ AIDE = """Ce que montre l'Atelier, en texte. <deck> : nom du dossier (« Deck Ke
 
   decks                                   tous les decks : commandant, cartes, prix, bracket
   deck <deck> [--texte]                   la liste par catégorie (Maybeboard compris), prix, fonctions ; --texte : textes Oracle
-  stats <deck>                            onglet Statistiques : courbe, types, fonctions et tags comparés aux repères,
-                                          base de mana (sources de chaque couleur, à la Karsten), main de départ, cartes les plus chères
+  stats <deck> [--style agressif|equilibre|controle]
+                                          onglet Statistiques : courbe, types, rôles (ramp, pioche, réponses ciblées,
+                                          rase-board) et tags comparés au gabarit du style (Équilibré par défaut), base de
+                                          mana (sources de chaque couleur, à la Karsten), main de départ, cartes les plus chères
   suggestions <deck> [theme|combos|classeur|tout] [--n 20] [--type Créatures] [--fonction Ramp] [--prixmax 2] [--texte]
                                           onglet Suggestions : cartes à ajouter, déjà filtrées (couleurs, légalité, budget,
                                           hors deck et Maybeboard), triées par intérêt ; sans groupe : les trois groupes
@@ -92,10 +94,18 @@ Recherche (mêmes critères que la page, tous facultatifs) :
 ORDRE_TYPES = ["Créatures", "Planeswalkers", "Batailles", "Éphémères", "Rituels", "Artefacts", "Enchantements", "Terrains", "Autres"]
 TYPES_EN = [("Land", "Terrains"), ("Creature", "Créatures"), ("Planeswalker", "Planeswalkers"), ("Battle", "Batailles"),
             ("Instant", "Éphémères"), ("Sorcery", "Rituels"), ("Artifact", "Artefacts"), ("Enchantment", "Enchantements")]
-ORDRE_FONCTIONS = ["Ramp", "Pioche", "Tuteurs", "Removal", "Balayages", "Contresorts", "Recursion", "Protection", "Autres"]
-REPERES = [(r"^(ramp|acc[eé]l[eé]ration)$", "≈ 10"), (r"^(draw|card draw|pioche)$", "≈ 10"),
-           (r"^(removal|d[eé]gagement|anti-?cr[eé]atures?)$", "5 à 10"), (r"^(board ?wipes?|wipes?|rase-?boards?|balayages?)$", "≈ 5"),
-           (r"^(lands?|terrains?)$", "37-38")]
+# repères : le gabarit de l'article « Créer un deck Commander » (outils_articles.GABARIT_CIBLES), dans le style choisi ;
+# les tags de l'utilisateur sont reconnus par leur nom (comme REPERES, app.js)
+REPERES = [(r"^(ramp|acc[eé]l[eé]ration)$", "ramp"), (r"^(draw|card draw|pioche)$", "pioche"),
+           (r"^(removal|d[eé]gagement|anti-?cr[eé]atures?|r[eé]ponses?( cibl[eé]es?)?|interactions?)$", "reponses"),
+           (r"^(board ?wipes?|wipes?|rase-?boards?|balayages?)$", "balayages"), (r"^(lands?|terrains?)$", "terrains")]
+# les rôles des sorts des 99, comptés comme le gabarit (un rase-board n'est pas une réponse ciblée) : ROLES_STATS, app.js
+ROLES_STATS = [("Ramp", "ramp", lambda f: "Ramp" in f), ("Pioche", "pioche", lambda f: "Pioche" in f),
+               ("Réponses ciblées", "reponses", lambda f: "Balayages" not in f and ("Removal" in f or "Contresorts" in f)),
+               ("Rase-board", "balayages", lambda f: "Balayages" in f), ("Tuteurs", "", lambda f: "Tuteurs" in f),
+               ("Recursion", "", lambda f: "Recursion" in f), ("Protection", "", lambda f: "Protection" in f),
+               ("Autres", "", lambda f: not f)]
+STYLES = {"agressif": "Agressif", "equilibre": "Équilibré", "controle": "Contrôle"}
 COULEURS = [("W", "Blanc"), ("U", "Bleu"), ("B", "Noir"), ("R", "Rouge"), ("G", "Vert")]
 BASIQUES = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
 GROUPES = {"theme": "Thème", "combos": "Combos", "classeur": "Classeur", "tout": "Tout"}
@@ -195,8 +205,14 @@ def type_carte(t):
     return next((fr for en, fr in TYPES_EN if re.search(rf"\b{en}\b", t or "")), "Autres")
 
 
-def repere(t):
-    return next((r for motif, r in REPERES if re.match(motif, t.strip(), re.I)), "")
+def repere_role(k, style):
+    import outils_articles
+    a, b = outils_articles.GABARIT_CIBLES[style][k]
+    return f"{a} à {b}"
+
+
+def repere(t, style="equilibre"):
+    return next((repere_role(k, style) for motif, k in REPERES if re.match(motif, t.strip(), re.I)), "")
 
 
 def options(args, drapeaux=(), valeurs=()):
@@ -416,7 +432,11 @@ def _repere_terrains(sorts, mdfc, mv_moy):
 
 
 def c_stats(args):
-    il_faut(args, 1, "stats <deck>")
+    o, args = options(args, valeurs=("style",))
+    il_faut(args, 1, "stats <deck> [--style agressif|equilibre|controle]")
+    style = norm(o.get("style") or "equilibre").replace(" ", "")
+    if style not in STYLES:
+        sortir("Style : agressif, equilibre ou controle.")
     d = api("/api/decks/" + q(trouver_deck(args[0])))
     nb = lambda l: sum(c["n"] for c in l)                       # noqa: E731
     noms = lambda l: ", ".join((f"{c['n']}× " if c["n"] > 1 else "") + c["nom"] for c in l)      # noqa: E731
@@ -446,12 +466,13 @@ def c_stats(args):
     print("\nCourbe de mana (sorts des 99) : " + " · ".join(f"{'7+' if k == 7 else k} : {nb(l)}" for k, l in enumerate(courbe)))
     print("Types : " + " · ".join(f"{t} {nb(l)}" for t in ORDRE_TYPES
                                    for l in [[c for c in bib if type_carte(c["info"].get("type")) == t]] if l))
-    print("\nFonctions des sorts des 99 (une carte compte dans chacune des siennes) :")
-    for f in ORDRE_FONCTIONS:
-        l = [c for c in sorts if (not c.get("fonctions") if f == "Autres" else f in (c.get("fonctions") or []))]
-        if l:
-            r = repere(f)
-            print(f"  {f} : {nb(l)}{f' (repère {r})' if r else ''} — {noms(l)}")
+    print(f"\nRôles des sorts des 99, comptés comme le gabarit de l'article « Créer un deck Commander » (une carte compte dans"
+          f" chacun des siens, un rase-board n'est pas une réponse ciblée) ; repères du style {STYLES[style]} (--style) :")
+    for f, k, ok in ROLES_STATS:
+        l = [c for c in sorts if ok(c.get("fonctions") or [])]
+        if l or k:
+            r = repere_role(k, style) if k else ""
+            print(f"  {f} : {nb(l)}{f' (repère {r})' if r else ''}{' — ' + noms(l) if l else ''}")
     tags = {}
     for c in jeu:
         for t in c.get("tags") or []:
@@ -460,7 +481,7 @@ def c_stats(args):
     if tags:
         print("\nTags de l'utilisateur :")
         for t, l in sorted(tags.items(), key=lambda x: -nb(x[1])):
-            r = rep_terrains if rep_terrains and re.match(r"^(lands?|terrains?)$", t.strip(), re.I) else repere(t)
+            r = rep_terrains if rep_terrains and re.match(r"^(lands?|terrains?)$", t.strip(), re.I) else repere(t, style)
             print(f"  {t} : {nb(l)}{f' (repère {r})' if r else ''}")
     # base de mana : comme tableauBaseMana (app.js) ; seul le manque est un défaut
     ident = d.get("identite") or []
