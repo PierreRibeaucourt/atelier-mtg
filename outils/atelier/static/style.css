@@ -658,6 +658,9 @@ button.puce-dispo:hover { border-color: var(--accent); color: var(--accent); }
 .hb-cible.hb-intervalle { border-right: 2px solid var(--texte); background: color-mix(in srgb, var(--texte) 10%, transparent); border-radius: 2px; }
 .panneau-tete { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .2rem; }
 .panneau-tete h3 { margin: 0; }
+/* la base de mana (Statistiques) : son titre sur une ligne ; au téléphone, « Optimiser » seul (l'outil des terrains) */
+.bm-tete h3 { white-space: nowrap; }
+@media (max-width: 480px) { .bm-outil-suite { display: none; } }
 .segments-petits button { font-size: .8rem; padding: .2rem .6rem; }
 .hb:hover .hb-barre, .hb:focus-visible .hb-barre { filter: brightness(1.18); }
 .ligne-3 { grid-template-columns: minmax(0, 1fr) auto 4.6rem; }

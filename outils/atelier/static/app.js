@@ -4648,7 +4648,7 @@ function resumeStats(d) {
     <div class="panneau"><h3>Cartes par couleur</h3>${grapheCouleurs(S)}</div>
     <div class="panneau"><h3>Courbe de mana</h3>${grapheCourbe(S)}<div class="muet petit" style="margin-top:.4rem">coût moyen ${virgule(S.mvMoy, 2)}</div></div>
   </div>
-  <div class="panneau"><h3>Base de mana</h3>${tableauBaseMana(S, d)}</div>`;
+  <div class="panneau">${teteBaseMana(S, d)}${tableauBaseMana(S, d)}</div>`;
 }
 
 // ---- base de mana, à la manière de Frank Karsten (2022). Pour chaque sort, les sources de sa couleur qu'il faut pour le
@@ -4793,6 +4793,18 @@ function tuile(lib, val, sous = "", bulle = "") {
   return `<div class="tuile"${bulle ? ` data-bulle="${esc(bulle)}"` : ""}><div class="lib">${lib}</div><div class="val">${val}</div>${sous ? `<div class="sous">${sous}</div>` : ""}</div>`;
 }
 
+// le titre du panneau, et l'outil « Terrains d'un deck » sur ce deck (blocDeckTerrains › arriveeTerrains) : son id
+// (connecté, l'outil le prend dans ses decks) et sa liste (sinon, collée), dans l'adresse ; sur le site, la même
+// adresse ; dans l'Atelier du PC, le site, dans un autre onglet
+function teteBaseMana(S, d) {
+  const liste = d.cartes.filter((c) => c.cat !== "Maybeboard")
+    .map((c) => `${c.n} ${c.nom}${c.cat === "Commander" ? " [Commander]" : ""}`).join("\n");
+  const h = new URLSearchParams({ deck: d.id || "", onglet: nbCartes(S.terrains) ? "avec" : "sans", liste });
+  const site = !!(PARTAGE || TELEPHONE);
+  const lien = (site ? "" : DOMAINE_ATELIER.slice(0, -1)) + OUTILS_URL + "terrains-de-deck/#" + h;
+  return `<div class="panneau-tete bm-tete"><h3>Base de mana</h3><a class="btn btn-petit bm-outil" href="${esc(lien)}" aria-label="Optimiser les terrains"${site ? "" : ' target="_blank" rel="noopener"'}>${ico("stats")}<span>Optimiser<span class="bm-outil-suite"> les terrains</span></span></a></div>`;
+}
+
 // base de mana : un tableau par couleur, avec la jauge (onglet Statistiques et sous la liste)
 function tableauBaseMana(S, d) {
   const L = nbCartes(S.terrains);
@@ -4883,7 +4895,7 @@ function ongletStats(el, d) {
       <div class="panneau" id="st-roles"></div>
     </div>
     <div class="panneau">
-      <h3 style="margin-top:0">Base de mana</h3>
+      ${teteBaseMana(S, d)}
       ${tableauBaseMana(S, d)}
     </div>
     <div class="panneau" id="st-jetons" hidden></div>
@@ -8593,8 +8605,19 @@ function blocTerrains(el) {
 
 // ---- « deck-terrains » : les terrains de votre deck (deux onglets : sans ses terrains, avec)
 const ONGLETS_TERRAINS = [["sans", "Mon deck n'a pas encore de terrains"], ["avec", "Mon deck a déjà des terrains"]];
+// arrivé de la base de mana d'un deck (teteBaseMana) : #deck=…&onglet=…&liste=… sur la page de l'outil, lu une fois, puis
+// effacé de l'adresse
+function arriveeTerrains() {
+  if (!PARTAGE || PARTAGE.page !== "outil" || !/^#deck=/.test(location.hash)) return null;
+  const h = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(history.state, "", location.pathname + location.search);
+  const onglet = ONGLETS_TERRAINS.some(([k]) => k === h.get("onglet")) ? h.get("onglet") : "";
+  return { deck: h.get("deck") || "", onglet, liste: h.get("liste") || "" };
+}
 function blocDeckTerrains(el) {
   let res = null, appli = null, deck = "";               // deck : un de ses decks, pris tel quel (sourceDeck)
+  const arrivee = arriveeTerrains();
+  if (arrivee && arrivee.onglet) majPrefTerrains({ onglet: arrivee.onglet });
   const p0 = prefTerrains();
   el.innerHTML = `<div class="segments ter-onglets" role="tablist" aria-label="Votre deck">${ONGLETS_TERRAINS.map(([k, lib]) =>
     `<button type="button" role="tab" data-onglet="${k}">${lib}</button>`).join("")}</div>
@@ -8631,6 +8654,21 @@ function blocDeckTerrains(el) {
       $("[data-poss]", el).onchange = (ev) => { majPrefTerrains({ possedees: ev.target.checked }); if (res) calculer(); };
     }
   }).catch(() => {});
+  // arrivé d'un deck : un des siens, choisi dans « Mes decks » (« Appliquer au deck » possible) ; sinon sa liste, collée
+  if (arrivee) {
+    const coller = () => { if (!arrivee.liste) return; champ.value = arrivee.liste; calculer(); };
+    decks.then((a) => {
+      const choix = $(".src-liste", el);
+      if (a && choix && a.decks.some((x) => x.id === arrivee.deck)) {
+        majPrefArticle({ source: "decks" });
+        choix.value = arrivee.deck;
+        choix.onchange();
+        return;
+      }
+      if (choix) majPrefArticle({ source: "coller" });
+      coller();
+    }).catch(coller);
+  }
 
   const calculer = async () => {
     const lus = lireListeArticle(champ.value);
