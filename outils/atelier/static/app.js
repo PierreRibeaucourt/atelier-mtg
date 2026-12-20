@@ -4696,6 +4696,8 @@ function couleursCherchees(s, basiques) {
 }
 // les terrains qui dépendent des autres : Exotic Orchard (ceux des adversaires), Reflecting Pool (les vôtres) : 3/4
 const SOURCES_TROIS_QUARTS = new Set(["Exotic Orchard", "Reflecting Pool"]);
+// les cartes qui font de chaque terrain une source de toutes les couleurs : comptées comme un caillou de chaque couleur
+const FIXEUR = /lands you control are every basic land type/i;
 function sourcesKarsten(S, ids) {
   const basiques = Object.keys(BASIQUES).filter((x) => S.terrains.some((t) => /\bBasic\b/.test(t.info.type || "") && new RegExp(`\\b${BASIQUES[x]}\\b`).test(t.info.type || "")));
   const choix = ids.length >= 3 ? 2 / 3 : 1;
@@ -4717,6 +4719,8 @@ function sourcesKarsten(S, ids) {
         src = { w: /\bCreature\b/.test(t) || c.nom === "Fellwar Stone" ? 0.5 : 0.75, mvMin: mv + 1 };
       } else if (/onto the battlefield/i.test(s) && couleursCherchees(s, basiques).includes(x)) {
         src = mv <= 2 ? { w: 0.75, mvMin: mv + 1 } : { w: 0.5, mvMin: mv + 2 };        // Rampant Growth, Cultivate
+      } else if (FIXEUR.test(s)) {
+        src = { w: /\bCreature\b/.test(t) ? 0.5 : 0.75, mvMin: mv + 1 };              // Prismatic Omen
       }
       if (src) res[x].autres.push({ c, ...src });
     }
@@ -4727,20 +4731,31 @@ const sommeW = (l) => l.reduce((s, e) => s + e.w * e.c.n, 0);
 const fracSources = (x) => (Math.abs(x - Math.round(x)) < 0.05 ? String(Math.round(x)) : virgule(x, 1));
 const POIDS_SOURCES = [[0.75, "3/4"], [0.5, "1/2"], [2 / 3, "2/3"]];
 const poidsSource = (w) => (POIDS_SOURCES.find(([v]) => Math.abs(v - w) < 0.01) || [0, virgule(w, 1)])[1];
-// sources de x qui comptent pour un sort de valeur de mana mv
+// le tour où l'on veut lancer un sort, pour compter ses sources (Karsten : sa valeur de mana). X compte pour 2. En
+// Commander, les deux premiers tours servent aux terrains et au ramp : un sort qui n'est ni du ramp (une source de mana,
+// ou du ramp à 2 manas ou moins) ni un commandant compte comme lancé au tour 3 au plus tôt. terrains.py › tour_prevu,
+// demander.py et outils_articles.py : la même règle
+const TOUR_MIN = 3, X_VAUT = 2;
+const tourPrevu = (mv, { x = false, rampe = false, cmd = false } = {}) => {
+  const t = Math.max(1, Math.ceil(mv || 0)) + (x ? X_VAUT : 0);
+  return rampe || cmd ? t : Math.max(TOUR_MIN, t);
+};
+const aX = (c) => /\{X\}/.test((c.info.cout || "").split(" // ")[0]);
+// sources de x qui comptent pour un sort lancé au tour mv
 function sourcesPour(src, mv) {
   const terrains = src.terrains, autres = src.autres.filter((e) => mv >= e.mvMin);
   return { terrains, autres, t: sommeW(terrains), a: sommeW(autres) };
 }
-// une couleur : pour chaque carte qui la demande (commandants compris), le seuil et l'écart ; la plus exigeante à part
-function besoinCouleur(lanceurs, L, x, src) {
+// une couleur : pour chaque carte qui la demande (commandants compris), le seuil et l'écart à son tour prévu (tourDe) ;
+// la plus exigeante à part
+function besoinCouleur(lanceurs, L, x, src, tourDe) {
   const lignes = [];
   for (const c of lanceurs) {
     const k = pipsPurs(c, x);
     if (!k) continue;
-    const multi = COULEURS.filter(([y]) => pipsPurs(c, y) > 0).length >= 2;
-    const besoin = seuilSources(L, c.info.mv, k) + (multi ? 1 : 0), p = sourcesPour(src, c.info.mv || 0);
-    lignes.push({ c, besoin, p, ecart: besoin - p.t - p.a, cmd: c.cat === "Commander" });
+    const multi = COULEURS.filter(([y]) => pipsPurs(c, y) > 0).length >= 2, tour = tourDe(c);
+    const besoin = seuilSources(L, tour, k) + (multi ? 1 : 0), p = sourcesPour(src, tour);
+    lignes.push({ c, tour, besoin, p, ecart: besoin - p.t - p.a, cmd: c.cat === "Commander" });
   }
   const atteignables = lignes.filter((l) => l.besoin < Infinity);
   const pire = atteignables.sort((a, b) => b.ecart - a.ecart || b.cmd - a.cmd || b.besoin - a.besoin)[0] || null;
@@ -4752,18 +4767,21 @@ const niveauMana = (ecart) => NIVEAUX_MANA.find(([s]) => ecart < s);
 
 // le nombre de terrains d'après la formule de Karsten (2022) : 31,42 + 3,13 × coût moyen des sorts des 99 − 0,28 × sorts
 // de pioche ou de ramp à 2 manas ou moins (ses définitions, d'après le texte Oracle)
-function pasCher(c) {
-  if ((c.info.mv || 0) > 2) return false;
+// { pioche, rampe } : un sort de pioche, un sort de ramp (terrains.py › _pas_cher)
+function pasCherParts(c) {
+  if ((c.info.mv || 0) > 2) return { pioche: false, rampe: false };
   const o = sansRappels(c.info.texte).toLowerCase(), crea = /\bCreature\b/.test(c.info.type || "");
   const pioche = (/draw a card|draw two cards|draw three cards|draws cards|draws two cards|draws three cards/.test(o)
       && !/\{4\}|blood token|investigate/.test(o) && (!crea || (/when/.test(o) && /enters/.test(o))))
     || (!crea && /look/.test(o) && /library/.test(o) && /put/.test(o) && /your hand/.test(o) && !/pay |pays/.test(o))
     || /cycling (\{1\}|\{[wubrgc]\})(?!\{)/.test(o);
-  return pioche || (/add /.test(o) && !/add its ability|add a lore counter/.test(o) && !(crea && /dies/.test(o)))
+  const rampe = (/add /.test(o) && !/add its ability|add a lore counter/.test(o) && !(crea && /dies/.test(o)))
     || (/search/.test(o) && /your library/.test(o) && /land|basic/.test(o) && !/sacrifice/.test(o))
     || (/enchanted land is tapped/.test(o) && /adds an additional/.test(o))
     || (/put a creature card with/.test(o) && /from your hand onto the battlefield/.test(o));
+  return { pioche: !!pioche, rampe: !!rampe };
 }
+const pasCher = (c) => { const p = pasCherParts(c); return p.pioche || p.rampe; };
 function repereTerrains(S) {
   if (!nbCartes(S.sorts)) return null;
   const pasChers = nbCartes(S.sorts.filter(pasCher));
@@ -4789,8 +4807,11 @@ function tableauBaseMana(S, d) {
   const monoDe = (x) => S.terrains.filter((t) => { const p = (t.info.produit || []).filter((y) => ids.includes(y)); return p.length === 1 && p[0] === x; });
   const lanceurs = [...S.sorts, ...S.jeu.filter((c) => c.cat === "Commander")];
   const sources = sourcesKarsten(S, ids);
+  // le ramp, lancé à son tour : les sources de mana (hors cartes sort // terrain) et le ramp à 2 manas ou moins
+  const rampes = new Set(Object.values(sources).flatMap((s) => s.autres.filter((e) => e.mvMin > 0).map((e) => e.c)));
+  const tourDe = (c) => tourPrevu(c.info.mv, { x: aX(c), rampe: rampes.has(c) || pasCherParts(c).rampe, cmd: c.cat === "Commander" });
   const baseMana = coul.map((c) => {
-    const b = besoinCouleur(lanceurs, L, c.x, sources[c.x]), mono = monoDe(c.x);
+    const b = besoinCouleur(lanceurs, L, c.x, sources[c.x], tourDe), mono = monoDe(c.x);
     const marge = b.lignes.length ? (b.pire ? -b.pire.ecart : 0) : Infinity;
     return { c, pd: demande(c) / totD, b, mono, cederait: Math.max(0, Math.min(nbCartes(mono), Math.floor(marge + 1e-9))) };
   });
@@ -4804,13 +4825,13 @@ function tableauBaseMana(S, d) {
           if (!b.pire) return `<tr><td>${symbole(c.x)} <span class="bm-nom">${c.nom}</span></td><td class="num">${nbCartes(c.cartes)}</td><td class="num">${demande(c)}</td>
             <td class="num" data-bulle="${esc(liste(`Terrains qui produisent du ${c.nom.toLowerCase()} : ${fracSources(p0.t)}`, nomsW(p0.terrains)))}">${fracSources(p0.t)}</td>
             <td class="num">${fracSources(p0.a)}</td><td class="muet">${b.horsPortee.length ? "hors de portée" : "—"}</td></tr>`;
-          const { pire } = b, p = pire.p, niv = niveauMana(pire.ecart), tot = p.t + p.a, mv = Math.max(1, Math.ceil(pire.c.info.mv || 0));
+          const { pire } = b, p = pire.p, niv = niveauMana(pire.ecart), tot = p.t + p.a, tour = pire.tour;
           const pistes = pire.ecart > 0.05 ? baseMana.filter((m) => m !== e && m.cederait >= 1)
             .map((m) => { const k = Math.min(m.cederait, Math.ceil(pire.ecart - 1e-9));
               return `${k} terrain${k > 1 ? "s" : ""} ${m.c.nom.toLowerCase()}${k > 1 ? "s" : ""} (${[...new Set(m.mono.map(nomAffiche))].join(", ")})`; }) : [];
           const autresSous = b.sous.filter((l) => l !== pire).map((l) => nomAffiche(l.c));
-          const detail = `${c.nom} : ${fracSources(tot)} sources pour un sort à ${mv} mana${mv > 1 ? "s" : ""}, il en faut ${pire.besoin}`
-            + `\nLa plus exigeante : ${nomAffiche(pire.c)} ${pire.c.info.cout || ""}, à lancer au tour ${mv}`
+          const detail = `${c.nom} : ${fracSources(tot)} sources au tour ${tour}, il en faut ${pire.besoin}`
+            + `\nLa plus exigeante : ${nomAffiche(pire.c)} ${pire.c.info.cout || ""}, à lancer au tour ${tour}${aX(pire.c) ? ` (X = ${X_VAUT})` : ""}`
             + (autresSous.length ? `\nAussi sous leur seuil : ${autresSous.slice(0, 8).join(", ")}${autresSous.length > 8 ? ` et ${autresSous.length - 8} autres` : ""}` : "")
             + (b.horsPortee.length ? `\nHors de portée à leur tour : ${b.horsPortee.map((l) => nomAffiche(l.c)).join(", ")}` : "")
             + (pistes.length ? `\nPiste : remplacer ${pistes.join(" ou ")} par des terrains ${c.nom.toLowerCase()}s` : "");
@@ -8163,8 +8184,9 @@ const chargerTerrains = () => donneesTerrains || (donneesTerrains = (async () =>
   const d = await fichierBase(idx.terrains);
   const liste = d.t.map(([nom, fr, fam, cols, types, prix, img, drap, rk]) =>
     ({ nom, fr, fam, cols, types, prix: prix < 0 ? null : prix / 100, img, ub: !!(drap & 1), rk: rk || 1e7 }));
+  // r (le ramp à 2 manas ou moins) : un fichier d'avant prend les sorts de pioche ou de ramp (p)
   return { liste, parNom: new Map(liste.map((t) => [t.nom, t])), k: d.k, s: d.s, m: d.m || {},
-    p: d.p ? new Set(d.p) : null, date: d.date };
+    p: d.p ? new Set(d.p) : null, r: new Set(d.r || d.p || []), x: new Set(d.x || []), date: d.date };
 })().catch((e) => { donneesTerrains = null; throw e; }));
 
 // les couleurs qu'un terrain donne vraiment dans ce deck : une fetchland, aussi celles des terrains typés qu'elle peut
@@ -8219,9 +8241,10 @@ function valeurTerrain(t, x) {
 
 // ce que demande un deck : ses couleurs, ses cartes qui vont chercher un terrain, ses terrains. Pour chaque couleur, les
 // terrains qui doivent la donner (cible), comme la base de mana des Statistiques (Karsten) : pour chaque carte, les
-// sources qu'il faut pour la lancer à son tour (seuilSources, + 1 si elle a plusieurs couleurs), moins celles que
-// donnent déjà les autres cartes (cailloux, créatures, sorts qui vont chercher un terrain : T.m) ; la plus exigeante
-// fixe la cible. La part d'une couleur (ce que vaut une source de cette couleur) suit sa cible.
+// sources qu'il faut pour la lancer à son tour prévu (tourPrevu, seuilSources, + 1 si elle a plusieurs couleurs), moins
+// celles que donnent déjà les autres cartes (cailloux, créatures, sorts qui vont chercher un terrain : T.m) ; la plus
+// exigeante fixe la cible. La part d'une couleur (ce que vaut une source de cette couleur) suit sa cible. tot1 : les
+// cartes de ramp à 1 ou 2 manas de chaque couleur (à lancer dès le tour 2).
 function lireDeckTerrains(cartes, T) {
   const w = { W: 0, U: 0, B: 0, R: 0, G: 0 }, lourds = { W: 0, U: 0, B: 0, R: 0, G: 0 }, tot = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   const tot1 = { W: 0, U: 0, B: 0, R: 0, G: 0 }, max = { W: 0, U: 0, B: 0, R: 0, G: 0 };
@@ -8250,15 +8273,17 @@ function lireDeckTerrains(cartes, T) {
     const m = /^(\d+)([WUBRG]*)$/.exec(T.k[e.x.i] || "");
     if (!m) continue;
     const mv = +m[1], poids = e.n * (e.cmd ? 3 : 1) * (mv <= 2 ? 1.5 : 1), parC = {};
+    const rampe = !!(src && src[2]) || T.r.has(e.x.i);
     if (!e.cmd) { mv99 += mv * e.n; n99 += e.n; if (T.p && T.p.has(e.x.i)) pasChers += e.n; }
     for (const c of m[2]) { w[c] += poids; parC[c] = (parC[c] || 0) + 1; }
     for (const [c, k] of Object.entries(parC)) {
       tot[c] += e.n;
-      if (mv <= 2) tot1[c] += e.n;
+      if (mv <= 2 && rampe && !e.cmd) tot1[c] += e.n;
       if (k >= 2) lourds[c] += e.n;
       max[c] = Math.max(max[c], k);
     }
-    if (m[2]) lanceurs.push({ nom: (e.x.fr || e.x.nom).split(" // ")[0], mv, parC, multi: Object.keys(parC).length >= 2, cmd: !!e.cmd });
+    if (m[2]) lanceurs.push({ nom: (e.x.fr || e.x.nom).split(" // ")[0], parC, multi: Object.keys(parC).length >= 2, cmd: !!e.cmd,
+      tour: tourPrevu(mv, { x: T.x.has(e.x.i), rampe, cmd: !!e.cmd }) });
   }
   const ident = [..."WUBRG"].filter((c) => w[c] > 0).join("");
   const places = Math.max(0, 100 - sorts);
@@ -8275,9 +8300,9 @@ function lireDeckTerrains(cartes, T) {
     let p = null;
     for (const l of lanceurs) {
       if (!l.parC[c]) continue;
-      const besoin = seuilSources(places, l.mv, l.parC[c]) + (l.multi ? 1 : 0);
+      const besoin = seuilSources(places, l.tour, l.parC[c]) + (l.multi ? 1 : 0);
       if (besoin === Infinity) continue;
-      const deja = sources.filter((y) => y.m & bit && l.mv >= y.mvMin).reduce((s, y) => s + y.w * y.n, 0);
+      const deja = sources.filter((y) => y.m & bit && l.tour >= y.mvMin).reduce((s, y) => s + y.w * y.n, 0);
       const v = besoin - deja;
       if (!p || v > p.v + 1e-9 || (Math.abs(v - p.v) < 1e-9 && (l.cmd - p.l.cmd || besoin - p.besoin) > 0)) p = { v, l, besoin, deja };
     }
@@ -8485,7 +8510,7 @@ const pipsCouleurs = (cs) => [...cs].map(symbole).join("");
 const AIDES_TERRAINS = {
   ub: ["Universes Beyond", "Les cartes Universes Beyond reprennent d'autres univers : Marvel, Final Fantasy, Le Seigneur des Anneaux… Certaines tables n'en veulent pas. Cochez la case pour que l'outil les propose aussi."],
   poss: ["Mes cartes comptent 0 €", "Les terrains libres dans vos classeurs ne coûtent rien : ils ne prennent rien sur votre budget, et l'outil les marque « J'en ai ». Un terrain déjà joué dans un autre deck garde son prix."],
-  cibles: ["Terrains à viser par couleur", "Pour chaque carte, l'outil compte les terrains de sa couleur qu'il faut pour la lancer à temps 9 fois sur 10 environ (au tour 3 pour une carte à 3 manas), d'après les calculs de Frank Karsten. Les cailloux, les créatures qui donnent du mana et les sorts qui vont chercher un terrain en donnent déjà une partie : ils sont déduits. La carte la plus exigeante fixe le chiffre de sa couleur. Un terrain qui donne deux couleurs compte pour les deux."],
+  cibles: ["Terrains à viser par couleur", "Pour chaque carte, l'outil compte les terrains de sa couleur qu'il faut pour la lancer à temps 9 fois sur 10 environ (au tour 3 pour une carte à 3 manas), d'après les calculs de Frank Karsten. Les deux premiers tours servent au ramp : une autre carte à 1 ou 2 manas compte comme lancée au tour 3. Un sort à X compte avec X = 2. Les cailloux, les créatures qui donnent du mana et les sorts qui vont chercher un terrain en donnent déjà une partie : ils sont déduits. La carte la plus exigeante fixe le chiffre de sa couleur. Un terrain qui donne deux couleurs compte pour les deux."],
   repere: ["Combien de terrains", "La formule de Frank Karsten : 31,42 + 3,13 × le coût moyen de vos sorts, moins 0,28 par sort de pioche ou de ramp à 2 manas ou moins. Une carte sort // terrain compte pour un peu plus d'un tiers de terrain (trois quarts si elle est mythique)."],
 };
 const aideCase = (k) => `<button type="button" class="aide-q" data-aide="${k}" aria-label="${esc(AIDES_TERRAINS[k][0])} : explication">?</button>`;
@@ -8672,7 +8697,7 @@ function besoinsTerrains(d) {
   const tot = [...d.ident].filter((c) => d.tot1[c] >= 2).sort((a, b) => d.tot1[b] - d.tot1[a]);
   if (tot.length) {
     const n = tot.reduce((s, c) => s + d.tot1[c], 0);
-    l.push(`<b>${tot.map(symbole).join(" et ")} dès le tour 2</b> : ${n} cartes à 1 ou 2 manas`);
+    l.push(`<b>${tot.map(symbole).join(" et ")} dès le tour 2</b> : ${n} cartes de ramp à 1 ou 2 manas`);
   }
   const cyc = d.trouveurs.filter((y) => y.cyc), autres = d.trouveurs.filter((y) => !y.cyc && !d.terrains.some((t) => t.nom === y.nom));
   const typesDe = (l) => couleursMasque(l.reduce((m, y) => m | y.m, 0));

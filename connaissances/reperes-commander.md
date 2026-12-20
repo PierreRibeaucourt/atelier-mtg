@@ -285,6 +285,7 @@ Comment compter ses sources (Karsten) :
 | Sort à 2 manas qui met un terrain en jeu (Rampant Growth) | 3/4, pour les sorts de 3 manas ou plus |
 | Sort à 3 manas qui met des terrains en jeu (Cultivate) | 1/2, pour les sorts de 5 manas ou plus |
 | Trésor | 1/4 par Trésor, pour les sorts de 3 manas ou plus |
+| Carte qui rend tous vos terrains de tous les types (Prismatic Omen) | 3/4 de chaque couleur (1/2 pour une créature), pour les sorts plus chers qu'elle |
 
 Pour un sort du premier tour, seules comptent les sources qui arrivent dégagées. Dès le tour 2, Karsten compte tous
 les terrains, engagés ou non, tant qu'ils restent en nombre raisonnable.
@@ -299,9 +300,21 @@ L'Atelier fait ce calcul pour chaque couleur (onglet Statistiques, `demander.py 
 deck (tableaux de 30 à 44 terrains) : le seuil de chaque carte qui demande la couleur (commandants compris, une source
 de plus pour une carte multicolore ; les symboles hybrides et phyrexians ne comptent pas), les sources comptées avec
 les poids ci-dessus (sans les Trésors), et la carte la plus exigeante. Confortable : la couleur atteint son seuil ;
-juste : il manque 2 sources au plus ; insuffisant au-delà. Il compte tous les terrains, même engagés, y compris pour
-les sorts à 1 mana : en Commander, le tour 1 compte peu. Il donne aussi le repère de la formule de Karsten et la chance
-d'avoir 4 terrains au tour 4, mulligans compris. L'outil `terrains` part des mêmes seuils.
+juste : il manque 2 sources au plus ; insuffisant au-delà. Il compte tous les terrains, même engagés : en Commander, le
+tour 1 compte peu. Il donne aussi le repère de la formule de Karsten et la chance d'avoir 4 terrains au tour 4,
+mulligans compris. L'outil `terrains` part des mêmes seuils.
+
+Le tour où l'on veut lancer chaque sort (son « tour prévu », depuis le 2026-12-20) : sa valeur de mana, comme Karsten,
+avec deux corrections pour le Commander :
+- **les deux premiers tours servent aux terrains et au ramp** : une carte qui n'est ni du ramp (une source de mana, un
+  sort de ramp à 2 manas ou moins) ni un commandant compte comme lancée au tour 3 au plus tôt. Un Swords to Plowshares
+  ou un charme à 2 manas ne se joue pas au tour 1 ou 2 ; au tour 3, le ramp du tour 2 compte déjà dans ses sources.
+  Sinon, les petites réponses d'une couleur secondaire fixaient seules son seuil (18 ou 19 sources pour un sort à
+  1 mana), et l'Atelier demandait de retirer les terrains de la couleur du ramp, celle qui va chercher les autres ;
+- **un sort à X compte avec X = 2** (Sphinx's Revelation {X}{W}{U}{U} : au tour 5, pas au tour 3).
+Le ramp, lui, reste à son tour : ses couleurs sont celles qu'il faut tôt (« {G} dès le tour 2 : 9 cartes de ramp à 1
+ou 2 manas » dans l'outil `terrains`). Les sources d'une carte (cailloux, ramp) comptent pour les sorts lancés à partir
+du tour indiqué dans le tableau ci-dessus.
 
 ## Garder ou refaire sa main de départ
 

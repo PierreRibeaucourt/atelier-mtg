@@ -13,7 +13,9 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : terrains-
         valeur de mana ; un terrain : les couleurs qu'il donne, [couleurs, 100, 0] (app.js s'en sert pour les terrains
         à effet qu'il garde),
      p: [indices dans le gabarit des sorts de pioche ou de ramp à 2 manas ou moins, d'après ses définitions (pas_cher) :
-        pour sa formule du nombre de terrains]}
+        pour sa formule du nombre de terrains],
+     r: [indices des sorts de ramp à 2 manas ou moins (rampe_pas_chere) : lancés à leur tour (tour_prevu)],
+     x: [indices des sorts à {X} dans leur coût : X compte pour 2 (tour_prevu)]}
 couleurs : "WU"… ce que le terrain donne (une fetchland : les types qu'elle va chercher ; Thriving : sa couleur, l'autre
 est au choix), "*" : n'importe laquelle (Reflecting Pool : celles de vos autres terrains) ;
 types, recherches et couleurs des sources : masques des types de base (Plains 1, Island 2, Swamp 4, Mountain 8, Forest 16 ;
@@ -21,6 +23,7 @@ types, recherches et couleurs des sources : masques des types de base (Plains 1,
 drapeaux : 1 = seulement dans des éditions Universes Beyond ; rang : popularité EDHREC (0 : inconnue).
 Les familles sont nommées et notées dans app.js (TERRAINS_FAMILLES) : ici, seulement le classement.
 """
+import math
 import re
 
 TYPES_BASE = ("Plains", "Island", "Swamp", "Mountain", "Forest")
@@ -192,11 +195,17 @@ def _cherchees(s):
     return nommes or (31 if re.search(r"\bbasic land|land card with a basic land type", m.group(1), re.I) else 0)
 
 
+# les cartes qui font de chaque terrain une source de toutes les couleurs (Prismatic Omen, Dryad of the Ilysian Grove) :
+# comptées comme un caillou (une créature : 1/2) de chaque couleur
+FIXEUR = re.compile(r"lands you control are every basic land type", re.I)
+
+
 def source_mana(x):
     """[couleurs, poids × 100, valeur de mana minimale des sorts pour lesquels elle compte] d'une carte, ou None : un
     terrain 100 (les couleurs qu'il donne), une carte sort // terrain 80 (100 pour les mythiques, qui arrivent
     dégagées), un caillou ou un enchantement qui donne du mana 75 et une créature 50 (Fellwar Stone aussi) pour les sorts
-    plus chers qu'eux, un sort qui va chercher un terrain 75 jusqu'à 2 manas, 50 au-delà, et seulement 2 manas plus tard."""
+    plus chers qu'eux, un sort qui va chercher un terrain 75 jusqu'à 2 manas, 50 au-delà, et seulement 2 manas plus tard,
+    une carte qui rend tous vos terrains de tous les types (FIXEUR) 75 de chaque couleur, 50 pour une créature."""
     t = x.get("t") or ""
     face, dos = (t.split(" // ") + [""])[:2]
     pm = sum(MASQUE[TYPES_BASE["WUBRG".index(c)]] for c in set(x.get("pm") or []) if c in "WUBRG")
@@ -213,24 +222,54 @@ def source_mana(x):
         c = _cherchees(s)
         if c:
             return [c, 75, mv + 1] if mv <= 2 else [c, 50, mv + 2]
+    if FIXEUR.search(s):
+        return [31, 50 if re.search(r"\bCreature\b", t) else 75, mv + 1]
     return None
 
 
-def pas_cher(x):
-    """Un sort de pioche ou de ramp à 2 manas ou moins, selon les définitions de Karsten (texte Oracle) ; app.js › pasCher
-    et demander.py › _pas_cher."""
+def _pas_cher(x):
+    """(pioche, ramp) : un sort de pioche, un sort de ramp à 2 manas ou moins, selon les définitions de Karsten (texte
+    Oracle) ; app.js › pasCherParts et demander.py › _pas_cher_parts."""
     if "Land" in (x.get("t") or "").split(" // ")[0] or (x.get("mv") or 0) > 2:
-        return False
+        return False, False
     o = _sans_rappels(_face(x.get("o"))).lower()
     crea = bool(re.search(r"\bCreature\b", x.get("t") or ""))
     pioche = ((re.search(r"draw a card|draw two cards|draw three cards|draws cards|draws two cards|draws three cards", o)
                and not re.search(r"\{4\}|blood token|investigate", o) and (not crea or ("when" in o and "enters" in o)))
               or (not crea and all(m in o for m in ("look", "library", "put", "your hand")) and not re.search(r"pay |pays", o))
               or re.search(r"cycling (\{1\}|\{[wubrgc]\})(?!\{)", o))
-    return bool(pioche or ("add " in o and not re.search(r"add its ability|add a lore counter", o) and not (crea and "dies" in o))
-                or ("search" in o and "your library" in o and re.search(r"land|basic", o) and "sacrifice" not in o)
-                or ("enchanted land is tapped" in o and "adds an additional" in o)
-                or ("put a creature card with" in o and "from your hand onto the battlefield" in o))
+    rampe = (("add " in o and not re.search(r"add its ability|add a lore counter", o) and not (crea and "dies" in o))
+             or ("search" in o and "your library" in o and re.search(r"land|basic", o) and "sacrifice" not in o)
+             or ("enchanted land is tapped" in o and "adds an additional" in o)
+             or ("put a creature card with" in o and "from your hand onto the battlefield" in o))
+    return bool(pioche), bool(rampe)
+
+
+def pas_cher(x):
+    """Un sort de pioche ou de ramp à 2 manas ou moins (formule du nombre de terrains de Karsten)."""
+    return any(_pas_cher(x))
+
+
+def rampe_pas_chere(x):
+    """Un sort de ramp à 2 manas ou moins : lancé à son tour (tour_prevu)."""
+    return _pas_cher(x)[1]
+
+
+def a_x(x):
+    """{X} dans le coût de la face avant."""
+    return "{X}" in (x.get("c") or "").split(" // ")[0]
+
+
+# le tour où l'on veut lancer un sort, pour compter ses sources (Karsten : sa valeur de mana). X compte pour 2. En
+# Commander, les deux premiers tours servent aux terrains et au ramp : un sort qui n'est ni du ramp (une source de mana,
+# ou du ramp à 2 manas ou moins) ni un commandant compte comme lancé au tour 3 au plus tôt. app.js › tourPrevu,
+# demander.py › _tour_prevu et outils_articles.py : la même règle
+TOUR_MIN, X_VAUT = 3, 2
+
+
+def tour_prevu(mv, x=False, rampe=False, cmd=False):
+    t = max(1, math.ceil(mv or 0)) + (X_VAUT if x else 0)
+    return t if rampe or cmd else max(TOUR_MIN, t)
 
 
 def donnees(b, roles, illustration):
@@ -248,7 +287,7 @@ def donnees(b, roles, illustration):
         t.append([x["n"], "" if fr == x["n"] else fr, f[0], f[1], masque(types_base(x)),
                   -1 if eur is None else round(eur * 100), illustration(x), UB if _ub_seulement(x) else 0, x.get("rk") or 0])
     t.sort(key=lambda r: (r[2], r[8] or 10 ** 7, r[0]))
-    k, s, m, p = [], {}, {}, []
+    k, s, m, p, rp, xs = [], {}, {}, [], [], []
     for i, (x, d) in enumerate(roles):
         k.append(cout(x))
         r = recherches(x)
@@ -257,6 +296,11 @@ def donnees(b, roles, illustration):
         src = source_mana(x)
         if src:
             m[str(i)] = src
-        if pas_cher(x):
+        pioche, rampe = _pas_cher(x)
+        if pioche or rampe:
             p.append(i)
-    return dict(v=1, date=b["date"], t=t, k=k, s=s, m=m, p=p)
+        if rampe:
+            rp.append(i)
+        if a_x(x) and k[-1]:
+            xs.append(i)
+    return dict(v=1, date=b["date"], t=t, k=k, s=s, m=m, p=p, r=rp, x=xs)

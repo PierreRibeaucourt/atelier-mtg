@@ -338,8 +338,10 @@ def terrains():
         d = fichier_base("terrains")
         liste = [dict(nom=nom, fr=fr, fam=fam, cols=cols, types=types, prix=None if prix < 0 else prix / 100, img=img,
                       ub=bool(drap & 1), rk=rk or 1e7) for nom, fr, fam, cols, types, prix, img, drap, rk in d["t"]]
+        # r (le ramp à 2 manas ou moins) : un fichier d'avant prend les sorts de pioche ou de ramp (p)
         _terrains = dict(liste=liste, par_nom={t["nom"]: t for t in liste}, k=d["k"], s=d["s"],
-                         m=d.get("m") or {}, p=set(d["p"]) if d.get("p") else None, date=d["date"])
+                         m=d.get("m") or {}, p=set(d["p"]) if d.get("p") else None,
+                         r=set(d.get("r") or d.get("p") or []), x=set(d.get("x") or []), date=d["date"])
     return _terrains
 
 
@@ -421,7 +423,9 @@ def niveau_mana(ecart):
 
 def lire_deck_terrains(cartes, T):
     """Ce que demande un deck (lireDeckTerrains) : ses couleurs, ses cartes qui vont chercher un terrain, ses terrains, et
-    pour chaque couleur les terrains qui doivent la donner (cible), à la manière de Karsten."""
+    pour chaque couleur les terrains qui doivent la donner (cible), à la manière de Karsten, chaque carte à son tour prévu
+    (terrains.tour_prevu) ; tot1 : les cartes de ramp à 1 ou 2 manas de chaque couleur."""
+    from terrains import tour_prevu
     W = "WUBRG"
     w, lourds, tot, tot1, mx = ({c: 0 for c in W} for _ in range(5))
     trouveurs, les_terrains, bases, autres, lanceurs, sources, gardes = [], [], {c: 0 for c in W}, [], [], [], []
@@ -462,6 +466,7 @@ def lire_deck_terrains(cartes, T):
             continue
         mv = int(m.group(1))
         poids = e["n"] * (3 if e["cmd"] else 1) * (1.5 if mv <= 2 else 1)
+        rampe = bool(src and src[2]) or k in T["r"]
         par_c = {}
         if not e["cmd"]:
             mv99 += mv * e["n"]
@@ -473,13 +478,14 @@ def lire_deck_terrains(cartes, T):
             par_c[c] = par_c.get(c, 0) + 1
         for c, kk in par_c.items():
             tot[c] += e["n"]
-            if mv <= 2:
+            if mv <= 2 and rampe and not e["cmd"]:
                 tot1[c] += e["n"]
             if kk >= 2:
                 lourds[c] += e["n"]
             mx[c] = max(mx[c], kk)
         if m.group(2):
-            lanceurs.append(dict(nom=(x["fr"] or x["nom"]).split(" // ")[0], mv=mv, par_c=par_c, multi=len(par_c) >= 2, cmd=bool(e["cmd"])))
+            lanceurs.append(dict(nom=(x["fr"] or x["nom"]).split(" // ")[0], par_c=par_c, multi=len(par_c) >= 2, cmd=bool(e["cmd"]),
+                                 tour=tour_prevu(mv, x=k in T["x"], rampe=rampe, cmd=bool(e["cmd"]))))
     ident = "".join(c for c in W if w[c] > 0)
     places = max(0, 100 - sorts)
     fixes = {}
@@ -494,10 +500,10 @@ def lire_deck_terrains(cartes, T):
         for l in lanceurs:
             if not l["par_c"].get(c):
                 continue
-            besoin = seuil_sources(places, l["mv"], l["par_c"][c]) + (1 if l["multi"] else 0)
+            besoin = seuil_sources(places, l["tour"], l["par_c"][c]) + (1 if l["multi"] else 0)
             if besoin == INF:
                 continue
-            deja = sum(y["w"] * y["n"] for y in sources if y["m"] & bit and l["mv"] >= y["mv_min"])
+            deja = sum(y["w"] * y["n"] for y in sources if y["m"] & bit and l["tour"] >= y["mv_min"])
             v = besoin - deja
             if not p or v > p["v"] + 1e-9 or (abs(v - p["v"]) < 1e-9 and ((l["cmd"] - p["l"]["cmd"]) or (besoin - p["besoin"])) > 0):
                 p = dict(v=v, l=l, besoin=besoin, deja=deja)
@@ -686,7 +692,7 @@ def besoins_texte(d):
                  + (f", jusqu'à {symbole(princ) * d['max'][princ]}" if d["max"][princ] >= 3 else ""))
     tot = sorted([c for c in d["ident"] if d["tot1"][c] >= 2], key=lambda c: -d["tot1"][c])
     if tot:
-        l.append(f"{' et '.join(symbole(c) for c in tot)} dès le tour 2 : {sum(d['tot1'][c] for c in tot)} cartes à 1 ou 2 manas")
+        l.append(f"{' et '.join(symbole(c) for c in tot)} dès le tour 2 : {sum(d['tot1'][c] for c in tot)} cartes de ramp à 1 ou 2 manas")
     cyc = [y for y in d["trouveurs"] if y["cyc"]]
     autres = [y for y in d["trouveurs"] if not y["cyc"] and not any(t["nom"] == y["nom"] for t in d["terrains"])]
 
