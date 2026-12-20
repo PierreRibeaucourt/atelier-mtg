@@ -81,9 +81,12 @@ Partir de ce qui plaît : un style de jeu, des couleurs, une carte fétiche ou u
 - **Identité de couleur** : tous les symboles de mana de la carte (coût, texte, face arrière), sauf le texte de rappel.
   Chatterfang coûte {2}{G}, mais le {B} de sa capacité le rend noir-vert. Un symbole dans le texte d'une carte du deck
   compte aussi (Talisman of Dominance est bleu-noir).
-- L'outil `commandants` : couleurs = identité exacte (avec `--duo` : comprise dedans, partenaires compris), popularité
-  en barres sur 5 (5 = les 20% les plus joués, d'après le rang EDHREC de Scryfall), prix de la carte seule,
-  Universes Beyond seulement avec `--ub`.
+- L'outil `commandants` : couleurs = identité exacte, popularité en barres sur 5 (5 = les 20% les plus joués, d'après
+  le classement Top Commanders d'EDHREC), prix de la carte (des deux pour une paire), Universes Beyond seulement avec
+  `--ub`. Une PAIRE de commandants (partenaires, Background, Docteur…) est un choix à part, avec sa propre popularité :
+  EDHREC compte chaque paire à part (Tymna + Kraum, Frodo + Sam), jamais pour une de ses cartes. Un partenaire seul
+  hors du classement passe après tous les autres. `--duo` : seulement les paires (celles d'EDHREC et chaque « Partner
+  with »).
 
 ## Plan de jeu et conditions de victoire
 

@@ -1,15 +1,23 @@
 """Les commandants, pour l'article « Comment choisir son commandant » (app.js › bloc « commandants ») : chaque carte qui
-peut mener un deck seule, avec ses styles de jeu, sa popularité et les sources de mana qu'elle demande.
+peut mener un deck seule, et les paires de commandants (partenaires, Background…), avec leurs styles de jeu, leur
+popularité et les sources de mana qu'ils demandent.
 
 Publié avec la base de cartes du site (base_telephone.py › ecrire : commandants-<empreinte>.json.gz) :
     {v, date, pop: [source, date], st: [clés des STYLES], c: [[nom, nom français ou "", image, coût, identité, prix en centimes (-1 : inconnu),
-       drapeaux, popularité, styles, tribu, tribu en français, duo, duo avec, valeur de mana, sources]], ex}
-Les commandants vont du plus populaire au moins populaire.
+       drapeaux, popularité, styles, tribu, tribu en français, duo, duo avec, valeur de mana, sources]],
+     b: [les cartes qui ne mènent un deck qu'en paire (Backgrounds…), comme c, popularité 0],
+     pa: [[carte, carte, popularité, après]], ex}
+Les commandants seuls vont du plus populaire au moins populaire. Une paire : ses deux cartes (indices dans c, puis b à
+la suite : len(c) + i ; le Background ou le compagnon du Docteur en second), sa popularité, et le commandant seul classé
+juste avant elle (indice dans c, -1 : aucun) ; les paires vont aussi de la plus populaire à la moins populaire.
+Les paires : celles du classement d'EDHREC, et chaque « Partner with » (deux cartes faites l'une pour l'autre).
 drapeaux : 1 = seulement dans des éditions Universes Beyond, 2 = Game Changer, 4 = planeswalker, 8 = véhicule ou vaisseau,
 16 = créature ;
-popularité : de 1 à 100, la part des commandants moins joués que lui (100 : le plus joué ; 90 : plus joué que 90% des
-autres) ; l'ordre est celui d'EDHREC (commandants_populaires.json), puis, pour ceux qui n'y sont pas, le rang EDHREC de
-Scryfall (la carte dans tous les decks) ;
+popularité : de 1 à 100, la part des commandants (seuls ou en paire) moins joués que lui (100 : le plus joué ; 90 : plus
+joué que 90% des autres) ; l'ordre est celui d'EDHREC (commandants_populaires.json), qui compte chaque paire à part ; puis,
+pour ceux qui n'y sont pas, le rang EDHREC de Scryfall (la carte dans tous les decks), une paire au rang de sa carte la
+moins jouée ; ce rang compte aussi les decks où la carte joue en paire : un partenaire seul qui n'est pas dans le
+classement passe après tous les autres ;
 styles : masque des STYLES (bit i = STYLES[i]) ;
 tribu : le type de créature qu'il récompense ("" : aucun ; s'il en a plusieurs, celui qui a le plus de cartes à 2 € au
 plus dans ses couleurs), en anglais (la recherche) et en français ;
@@ -21,7 +29,8 @@ sources : pour chaque couleur de son coût, les sources de mana qu'il faut dans 
 ex : {tribu: [mots]} les mots de types qui contiennent le nom d'une tribu, que le lien vers ses cartes exclut.
 
 La popularité vient du classement Top Commanders d'EDHREC (deux ans), enregistré à la main depuis un navigateur : on n'en
-garde que l'ordre, jamais les nombres de decks.
+garde que l'ordre, jamais les nombres de decks. Une paire y a son propre rang (« Tymna the Weaver » avec « Kraum,
+Ludevic's Opus ») : elle est gardée en paire, [nom, nom], jamais comptée pour l'une de ses cartes.
     python outils/atelier/commandants.py <page enregistrée « Top Commanders | EDHREC ».mhtml>
 réécrit commandants_populaires.json.
 """
@@ -118,13 +127,20 @@ def ub_seulement(x):
 
 
 def populaires():
-    """{nom: rang} d'après commandants_populaires.json, et [source, date] ; rien si le fichier manque."""
+    """({nom: rang}, {frozenset des deux noms: (rang, [nom, nom])}, [source, date]) d'après commandants_populaires.json ;
+    rien si le fichier manque."""
     try:
         with open(POPULAIRES, encoding="utf-8") as f:
             p = json.load(f)
     except (OSError, ValueError):
-        return {}, ["", ""]
-    return {n: i for i, n in reversed(list(enumerate(p["ordre"])))}, [p.get("source", ""), p.get("date", "")]
+        return {}, {}, ["", ""]
+    seuls, paires = {}, {}
+    for i, n in enumerate(p["ordre"]):
+        if isinstance(n, list):
+            paires.setdefault(frozenset(n), (i, n))
+        else:
+            seuls.setdefault(n, i)
+    return seuls, paires, [p.get("source", ""), p.get("date", "")]
 
 
 def donnees(b, roles, illustration):
@@ -167,31 +183,66 @@ def donnees(b, roles, illustration):
                     types.append(nom)
         return max(types, key=lambda s: (soutien_tribu(s, _masque(x.get("ci"))), s)) if types else ""
 
-    pop, source = populaires()
-    res = []
+    def ligne(x, d):
+        t0 = (x.get("t") or "").split(" // ")[0]
+        tr = tribu(x)
+        styles = sum(1 << i for i in range(len(STYLES)) if (bool(tr) if i == TRIBU else x["_tg"] & (cmd_tags[i] - exclus[i])))
+        drap = (1 if ub_seulement(x) else 0) | (2 if d & GAME_CHANGER else 0) | (4 if "Planeswalker" in t0 else 0) \
+            | (8 if "Vehicle" in t0 or "Spacecraft" in t0 else 0) | (16 if "Creature" in t0 else 0)
+        code, avec = duo(x)
+        fr = x.get("fr") or ""
+        return [x["n"], "" if fr == x["n"] else fr, illustration(x), (x.get("c") or "").split(" // ")[0],
+                "".join(c for c in "WUBRG" if c in (x.get("ci") or ())), round(x["eur"] * 100) if x.get("eur") is not None else -1,
+                drap, 0, styles, tr, sous_fr.get(tr, "") if tr else "", code, avec,
+                int(x.get("mv") or 0), sources(x.get("c"), x.get("mv"))]
+
+    pop, pop_paires, source = populaires()
+    par_nom = {}                                       # chaque carte légale, par son nom et par celui de son recto
+    for x, d in roles:
+        if x.get("cl") == "legal":
+            par_nom.setdefault(x["n"], (x, d))
+            par_nom.setdefault(x["n"].split(" // ")[0], (x, d))
+    tout = []                                          # (clé de tri, ligne d'un commandant seul ou [carte, carte] d'une paire)
     for x, d in roles:
         t = x.get("t") or ""
         if not d & COMMANDANT or x.get("cl") != "legal" or "Background" in t or t == "Legendary Sorcery":
             continue
-        m = _masque(x.get("ci"))
-        tr = tribu(x)
-        styles = sum(1 << i for i in range(len(STYLES)) if (bool(tr) if i == TRIBU else x["_tg"] & (cmd_tags[i] - exclus[i])))
-        t0 = t.split(" // ")[0]
-        drap = (1 if ub_seulement(x) else 0) | (2 if d & GAME_CHANGER else 0) | (4 if "Planeswalker" in t0 else 0) \
-            | (8 if "Vehicle" in t0 or "Spacecraft" in t0 else 0) | (16 if "Creature" in t0 else 0)
         rang = pop.get(x["n"], pop.get(x["n"].split(" // ")[0]))
-        code, avec = duo(x)
-        fr = x.get("fr") or ""
-        res.append(((0, rang) if rang is not None else (1, x.get("rk") or 10 ** 7, x["n"]),
-                    [x["n"], "" if fr == x["n"] else fr, illustration(x), (x.get("c") or "").split(" // ")[0],
-                     "".join(c for c in "WUBRG" if c in (x.get("ci") or ())), round(x["eur"] * 100) if x.get("eur") is not None else -1,
-                     drap, 0, styles, tr, sous_fr.get(tr, "") if tr else "", code, avec,
-                     int(x.get("mv") or 0), sources(x.get("c"), x.get("mv"))]))
-    res.sort(key=lambda r: r[0])
-    for i, (_, r) in enumerate(res):                   # la popularité : la part des commandants moins joués
-        r[7] = math.ceil(100 * (len(res) - i) / len(res))
-    return dict(v=1, date=b["date"], pop=source, st=[k for k, *_ in STYLES], c=[r for _, r in res],
-                ex=mots_a_exclure({r[9] for _, r in res if r[9]}, roles))
+        cle = (0, rang) if rang is not None else (2 if duo(x)[0] else 1, x.get("rk") or 10 ** 7, x["n"])
+        tout.append((cle, ligne(x, d)))
+    # les paires : celles du classement, puis les « Partner with » qui n'y sont pas ; le Background ou le compagnon en second
+    second = lambda xd: "Background" in (xd[0].get("t") or "") or duo(xd[0])[0] == "dc"  # noqa: E731
+    paires = {}
+    for rang, noms in sorted(pop_paires.values(), key=lambda r: r[0]):
+        xs = [par_nom.get(n) for n in noms]
+        if all(xs) and xs[0][0]["n"] != xs[1][0]["n"]:
+            paires.setdefault(frozenset(xd[0]["n"] for xd in xs), ((0, rang), sorted(xs, key=second)))
+    for _, r in list(tout):
+        if r[11] == "pa" and r[12] in par_nom:
+            xs = [par_nom[r[0]], par_nom[r[12]]]
+            rk = max(xd[0].get("rk") or 10 ** 7 for xd in xs)
+            paires.setdefault(frozenset(xd[0]["n"] for xd in xs), ((1, rk, " + ".join(sorted(xd[0]["n"] for xd in xs))), sorted(xs, key=second)))
+    tout += list(paires.values())
+    tout.sort(key=lambda e: e[0])
+    c, b_, pa, index = [], [], [], {}
+    for i, (_, e) in enumerate(tout):                  # la popularité : la part des commandants moins joués
+        p = math.ceil(100 * (len(tout) - i) / len(tout))
+        if isinstance(e[0], str):
+            e[7] = p
+            index[e[0]] = len(c)
+            c.append(e)
+        else:
+            pa.append([e, p, len(c) - 1])
+    for p in pa:                                       # les cartes des paires : dans c, sinon dans b
+        ids = []
+        for x, d in p[0]:
+            if x["n"] not in index:
+                index[x["n"]] = len(c) + len(b_)
+                b_.append(ligne(x, d))
+            ids.append(index[x["n"]])
+        p[0:1] = ids
+    return dict(v=1, date=b["date"], pop=source, st=[k for k, *_ in STYLES], c=c, b=b_, pa=pa,
+                ex=mots_a_exclure({r[9] for r in c + b_ if r[9]}, roles))
 
 
 def mots_a_exclure(tribus, roles):
@@ -206,46 +257,55 @@ def mots_a_exclure(tribus, roles):
 
 # ------------------------------------------------------------------ la popularité, depuis la page d'EDHREC enregistrée
 def lire_page(chemin):
-    """[(rang, nom, decks)] : le classement d'une page Top Commanders d'EDHREC enregistrée en .mhtml (« page complète »)."""
+    """[(rang, [nom] ou [nom, nom], decks)] : le classement d'une page Top Commanders d'EDHREC enregistrée en .mhtml
+    (« page complète ») ; une paire de commandants (partenaires, Background, Docteur…) a ses deux noms. Les cartes sans rang
+    (le carrousel du haut de page) ne comptent pas."""
     import email
     import html
     from email import policy
     with open(chemin, "rb") as f:
         msg = email.message_from_binary_file(f, policy=policy.default)
     t = next(p.get_payload(decode=True).decode("utf-8", "replace") for p in msg.walk() if p.get_content_type() == "text/html")
-    texte = html.unescape(re.sub(r"<[^>]+>", "\n", re.sub(r"<(script|style)[^>]*>.*?</\1>", "", t, flags=re.S)))
-    lignes = [x.strip() for x in texte.splitlines() if x.strip()]
+    t = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", t, flags=re.S)
     nombre = lambda n: float(n.replace(",", "")[:-1]) * (1e3 if n[-1] == "K" else 1e6) if n[-1] in "KM" else float(n.replace(",", ""))  # noqa: E731
-    prix = re.compile(r"^(\$[\d.,]+|[\d.,]+\s*\S{0,3})$")
-    res, debut = [], None
-    for k in range(len(lignes) - 4):
-        if lignes[k] == "#" and re.fullmatch(r"[\d,]+", lignes[k + 1]) and lignes[k + 2] == "Rank" and lignes[k + 4] == "Decks":
-            if debut is None:                               # le premier : après « Past 2 Years » et la liste des pages
-                debut = 1 + max((i for i in range(k) if re.match(r"(Page \d+|Past .+)$", lignes[i])), default=-1)
-            # ses lignes : le nom (deux fois), ou pour une carte recto verso le verso, le recto, puis « recto // verso »
-            bloc = [x for x in lignes[debut:k] if not prix.match(x) and x != "New"]
-            nom = next((x for x in bloc if " // " in x), bloc[0] if bloc else None)
-            if nom:
-                res.append((int(lignes[k + 1].replace(",", "")), nom, nombre(lignes[k + 3])))
-            debut = k + 5
+    res = []
+    # une carte du classement : ses images, puis son nom (un bouton), ses prix, son rang et son nombre de decks ; une paire,
+    # deux images, chacune avec le nom de sa carte ; une carte recto verso, « recto // verso » dans le bouton
+    for bloc in re.split(r'(?=data-cardfaces-variant=")', t)[1:]:
+        rang = re.search(r">#</span>\s*<span[^>]*>([\d,]+)</span>", bloc)
+        if not rang:
+            continue
+        if bloc.startswith('data-cardfaces-variant="partner"'):
+            noms = re.findall(r"<img[^>]*>\s*<span[^>]*>([^<]+)</span>", bloc)[:2]
+        else:
+            noms = re.findall(r'<button type="button"[^>]*>([^<]+)</button>', bloc)[:1]
+        noms = [html.unescape(n).strip() for n in noms]
+        decks = re.search(r"<data[^>]*>([^<]+)</data>", bloc)
+        if noms:
+            res.append((int(rang.group(1).replace(",", "")), noms, nombre(decks.group(1).strip()) if decks else 0))
     return sorted(res), msg.get("Date", "")
 
 
 def ecrire_populaires(chemin):
     classement, date = lire_page(chemin)
-    ordre = list(dict.fromkeys(nom for _, nom, _ in classement))
+    vus, ordre = set(), []
+    for _, noms, _ in classement:                       # une paire : [nom, nom] ; chacun à son meilleur rang
+        k = frozenset(noms)
+        if k not in vus:
+            vus.add(k)
+            ordre.append(noms if len(noms) > 1 else noms[0])
     from email.utils import parsedate_to_datetime
     try:
         jour = parsedate_to_datetime(date).date().isoformat()
     except (TypeError, ValueError):
         jour = ""
-    with open(POPULAIRES, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(dict(source="EDHREC, Top Commanders (2 ans)", date=jour, ordre=ordre), f, ensure_ascii=False, indent=0)
-        f.write("\n")
+    with open(POPULAIRES, "w", encoding="utf-8", newline="\n") as f:                 # une ligne par commandant ou paire
+        f.write(json.dumps(dict(source="EDHREC, Top Commanders (2 ans)", date=jour), ensure_ascii=False)[:-1] + ',\n"ordre": [\n'
+                + ",\n".join(json.dumps(n, ensure_ascii=False) for n in ordre) + "\n]}\n")
     return len(ordre), classement[-1][0] if classement else 0
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     n, dernier = ecrire_populaires(sys.argv[1])
-    print(f"{n} commandants, jusqu'au rang {dernier} ; {POPULAIRES}")
+    print(f"{n} commandants ou paires, jusqu'au rang {dernier} ; {POPULAIRES}")

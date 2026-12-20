@@ -75,7 +75,8 @@ Les articles du site (atelier-mtg.com/fr/articles/) et leurs outils, avec les m�
                                           avec 3 exemples dans le prix max par terrain (0 : sans limite)
   commandants [couleurs=BG] [style=…] [cout=3-4] [prix=5] [pop=4,5] [tri=pop|prix|simple|hasard] [--duo] [--ub] [--incolore] [--n 12]
                                           trouver son commandant (article « Choisir son commandant ») : couleurs = identité
-                                          exacte (avec --duo : comprise dedans), prix de la carte seule, popularité en barres
+                                          exacte ; une paire (partenaires, Background…) compte pour un, avec sa popularité
+                                          (--duo : seulement les paires) ; prix des cartes, popularité en barres
                                           sur 5 (5 : les 20% les plus joués) ; styles : jetons, tribu, cimetiere,
                                           sacrifice, artefacts, enchantements, compteurs, sorts, terrains, equipements, vie,
                                           attaque, degats, pioche, defausse, blink, vol, legendaires, politique
@@ -1189,13 +1190,15 @@ def c_commandants(args):
     except (RuntimeError, OSError) as e:
         _erreur_outil(e)
     n = int(o.get("n") or 12)
-    print(f"{len(l)} commandant{'s' if len(l) > 1 else ''} (outil de l'article « Choisir son commandant ») ; les {min(n, len(l))} premiers :")
+    print(f"{len(l)} commandant{'s' if len(l) > 1 else ''} (outil de l'article « Choisir son commandant » ; une paire de "
+          f"commandants compte pour un, avec sa propre popularité) ; les {min(n, len(l))} premiers :")
     for x in l[:n]:
         styles = ([style] if style and style in x["styles"] else []) + [s for s in x["styles"] if s != style]
         notes = [oa.duo_cmd(x, D)] if x["duo"] else []
         if x["gc"]:
             notes.append("Game Changer : bracket 3 minimum")
-        print(f"- {nom2(x['nom'], x['fr'])} {x['cout']} · popularité {oa.barres_cmd(x)}/5 · {oa.euros(x['prix'])}"
+        nom = " + ".join(nom2(y["nom"], y["fr"]) for y in x["paire"]) if x.get("paire") else nom2(x["nom"], x["fr"])
+        print(f"- {nom} {x['cout']} · popularité {oa.barres_cmd(x)}/5 · {oa.euros(x['prix'])}"
               + (f" · {' · '.join(oa.nom_style(x, s) for s in styles[:3])}" if styles else "")
               + (f" · {x['type']}" if x["type"] != "Créature" else "")
               + (" · sources pour le lancer à son tour : " + ", ".join(f"{s[1]} {{{s[0]}}}" for s in x["sources"]) if x["sources"] else "")

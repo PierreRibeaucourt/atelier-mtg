@@ -916,18 +916,38 @@ _commandants = None
 
 
 def commandants_donnees():
+    """Les commandants seuls, puis les paires (chargerCommandants) : une paire, paire=[carte, carte], range i juste après
+    le commandant seul classé avant elle."""
     global _commandants
     if _commandants is None:
         d = fichier_base("commandants")
-        liste = []
-        for i, (nom, fr, img, cout, ci, prix, drap, pop, styles, tribu, tribu_fr, duo, avec, mv, src) in enumerate(d["c"]):
+
+        def carte(i, r):
+            nom, fr, img, cout, ci, prix, drap, pop, styles, tribu, tribu_fr, duo, avec, mv, src = r
             sources = [(m.group(1), int(m.group(2))) for m in re.finditer(r"([WUBRG])(\d+)", str(src))]
-            liste.append(dict(i=i, nom=nom, fr=fr or nom, cout=cout, ci=ci, prix=None if prix < 0 else prix / 100, ub=bool(drap & 1),
-                              gc=bool(drap & 2), type="Créature" if drap & 16 else "Planeswalker" if drap & 4 else "Véhicule" if drap & 8 else "Autre",
-                              pop=pop, styles=[k for j, k in enumerate(d["st"]) if styles >> j & 1], tribu=tribu, tribu_fr=tribu_fr,
-                              duo=duo, avec=avec, mv=mv, sources=sources, max_src=max([0] + [s[1] for s in sources])))
-        _commandants = dict(liste=liste, par_nom={x["nom"]: x for x in liste}, date=d["date"])
+            return dict(i=i, nom=nom, fr=fr or nom, cout=cout, ci=ci, prix=None if prix < 0 else prix / 100, ub=bool(drap & 1),
+                        gc=bool(drap & 2), type="Créature" if drap & 16 else "Planeswalker" if drap & 4 else "Véhicule" if drap & 8 else "Autre",
+                        pop=pop, styles=[k for j, k in enumerate(d["st"]) if styles >> j & 1], tribu=tribu, tribu_fr=tribu_fr,
+                        duo=duo, avec=avec, mv=mv, sources=sources, max_src=max([0] + [s[1] for s in sources]))
+        seuls = [carte(i, r) for i, r in enumerate(d["c"])]
+        toutes = seuls + [carte(len(d["c"]) + k, r) for k, r in enumerate(d.get("b") or [])]
+        paires = [paire_cmd(toutes[a], toutes[b], pop, apres + 0.5 + k / 1e4, d["st"]) for k, (a, b, pop, apres) in enumerate(d.get("pa") or [])]
+        _commandants = dict(liste=seuls + paires, par_nom={x["nom"]: x for x in toutes}, date=d["date"])
     return _commandants
+
+
+def paire_cmd(x, y, pop, i, st):
+    """Une paire de commandants (paireCmd) : identité, prix, styles des deux ; sources : la plus exigeante ; coût : le plus cher."""
+    src = {}
+    for c, n in x["sources"] + y["sources"]:
+        src[c] = max(src.get(c, 0), n)
+    sources = list(src.items())
+    return dict(i=i, paire=[x, y], nom=f"{x['nom']} + {y['nom']}", fr=f"{x['fr']} + {y['fr']}", cout=f"{x['cout']} + {y['cout']}",
+                ci="".join(c for c in "WUBRG" if c in x["ci"] or c in y["ci"]),
+                prix=None if x["prix"] is None or y["prix"] is None else round(x["prix"] + y["prix"], 2), ub=x["ub"] or y["ub"],
+                gc=x["gc"] or y["gc"], type=x["type"], pop=pop, styles=[k for k in st if k in x["styles"] or k in y["styles"]],
+                tribu=x["tribu"] or y["tribu"], tribu_fr=x["tribu_fr"] if x["tribu"] else y["tribu_fr"], duo="", avec="",
+                mv=max(x["mv"], y["mv"]), sources=sources, max_src=max([0] + [s[1] for s in sources]))
 
 
 def barres_cmd(x):
@@ -944,7 +964,8 @@ def duo_cmd(x, D):
 
 
 def commandants(couleurs="", style="", cout="", prix=0, niveaux=(), duo=False, ub=False, incolore=False, tri="pop"):
-    """Le bloc « commandants » : les commandants qui passent les filtres, triés (choisis, trier)."""
+    """Le bloc « commandants » : les commandants (seuls ou en paire) qui passent les filtres, triés (choisis, trier) ;
+    duo : seulement les paires."""
     D = commandants_donnees()
     c = "".join(k for k in "WUBRG" if k in (couleurs or "").upper())
     mn, mx = (int(v) for v in cout.split("-")) if cout else (0, 99)
@@ -952,11 +973,10 @@ def commandants(couleurs="", style="", cout="", prix=0, niveaux=(), duo=False, u
     for x in D["liste"]:
         if x["ub"] and not ub:
             continue
-        if duo and not x["duo"]:
+        if duo and not x.get("paire"):
             continue
-        if c:
-            if (not all(k in c for k in x["ci"])) if duo else x["ci"] != c:
-                continue
+        if c and x["ci"] != c:
+            continue
         elif incolore and x["ci"]:
             continue
         if style and style not in x["styles"]:

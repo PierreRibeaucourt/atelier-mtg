@@ -8854,21 +8854,36 @@ function echangesTerrains(d, r, gardees = []) {
 }
 
 // ---- « commandants » : trouver son commandant (commandants.py). Les couleurs choisies sont son identité exacte ; un
-// style de jeu, le reste replié ; une galerie de cartes (2 colonnes au téléphone, 3 à partir de 760 px)
+// style de jeu, le reste replié ; une galerie de cartes (2 colonnes au téléphone, 3 à partir de 760 px). Une paire de
+// commandants (partenaires, Background…) est un choix à part, avec sa propre popularité, ses deux cartes en éventail.
 let donneesCommandants = null;
 const chargerCommandants = () => donneesCommandants || (donneesCommandants = (async () => {
   const idx = await indexBase();
   if (!idx.commandants) throw new Error("L'outil n'est pas encore disponible : réessayez dans quelques heures.");
   const d = await fichierBase(idx.commandants);
-  const liste = d.c.map(([nom, fr, img, cout, ci, prix, drap, pop, styles, tribu, tribuFr, duo, avec, mv, src], i) => {
+  const carte = ([nom, fr, img, cout, ci, prix, drap, pop, styles, tribu, tribuFr, duo, avec, mv, src], i) => {
     const ks = d.st.filter((_, j) => styles >> j & 1);
     const sources = [...String(src).matchAll(/([WUBRG])(\d+)/g)].map((m) => [m[1], +m[2]]);
     return { i, nom, fr: fr || nom, img, cout, ci, prix: prix < 0 ? null : prix / 100, ub: !!(drap & 1), gc: !!(drap & 2),
       type: drap & 16 ? "Créature" : drap & 4 ? "Planeswalker" : drap & 8 ? "Véhicule" : "Autre", pop, styles: ks,
       tribu, tribuFr, duo, avec, mv, sources, maxSrc: Math.max(0, ...sources.map((s) => s[1])) };
-  });
-  return { liste, parNom: new Map(liste.map((x) => [x.nom, x])), date: d.date, ex: d.ex || {} };
+  };
+  const seuls = d.c.map(carte), toutes = [...seuls, ...(d.b || []).map((r, k) => carte(r, d.c.length + k))];
+  // une paire se range juste après le commandant seul classé avant elle (i fractionnaire : les tris gardent son rang)
+  const paires = (d.pa || []).map(([a, b, pop, apres], k) => paireCmd(toutes[a], toutes[b], pop, apres + 0.5 + k / 1e4, d.st));
+  return { liste: [...seuls, ...paires], parNom: new Map(toutes.map((x) => [x.nom, x])), date: d.date, ex: d.ex || {} };
 })().catch((e) => { donneesCommandants = null; throw e; }));
+// une paire : ses deux cartes réunies (identité, prix, styles, sources : le plus exigeant des deux, coût : le plus cher)
+function paireCmd(x, y, pop, i, st) {
+  const src = {};
+  for (const [c, n] of [...x.sources, ...y.sources]) src[c] = Math.max(src[c] || 0, n);
+  const sources = Object.entries(src);
+  return { i, paire: [x, y], nom: `${x.nom} + ${y.nom}`, fr: `${x.fr} + ${y.fr}`, img: x.img, cout: x.cout,
+    ci: [..."WUBRG"].filter((c) => x.ci.includes(c) || y.ci.includes(c)).join(""),
+    prix: x.prix == null || y.prix == null ? null : Math.round((x.prix + y.prix) * 100) / 100, ub: x.ub || y.ub, gc: x.gc || y.gc,
+    type: x.type, pop, styles: st.filter((k) => x.styles.includes(k) || y.styles.includes(k)), tribu: x.tribu || y.tribu,
+    tribuFr: x.tribu ? x.tribuFr : y.tribuFr, duo: "", avec: "", mv: Math.max(x.mv, y.mv), sources, maxSrc: Math.max(0, ...sources.map((s) => s[1])) };
+}
 // [libellé du bouton, critère de la recherche « Voir ses cartes »]
 const STYLES_CMD = {
   jetons: ["Jetons", "fn=repeatable-creature-tokens"], tribu: ["Tribu", ""], cimetiere: ["Cimetière", "fn=reanimate"],
@@ -8932,8 +8947,8 @@ function blocCommandants(el) {
     const [mn, mx] = p.cout ? p.cout.split("-").map(Number) : [0, 99];
     return D.liste.filter((x) => {
       if (x.ub && !p.ub) return false;
-      if (p.duo && !x.duo) return false;
-      if (c) { if (p.duo ? ![...x.ci].every((k) => c.includes(k)) : x.ci !== c) return false; }
+      if (p.duo && !x.paire) return false;
+      if (c && x.ci !== c) return false;
       else if (p.incolore && x.ci) return false;
       if (st && !x.styles.includes(st)) return false;
       if (x.mv < mn || x.mv > mx) return false;
@@ -8955,13 +8970,13 @@ function blocCommandants(el) {
   const carte = (x, st) => {
     const reste = st ? x.styles.filter((k) => k !== st) : x.styles;
     const styles = [...(st && x.styles.includes(st) ? [st] : []), ...reste].slice(0, 3).map((k) => esc(nomStyle(x, k)));
-    const c = couleursArticle(), manque = c && x.duo ? [...c].filter((k) => !x.ci.includes(k)) : [];
-    const raisons = [x.duo ? `${duoCmd(x, D)}${manque.length ? ` pour ajouter ${manque.map(symbole).join("")}` : ""}` : "",
-      x.gc ? `<span class="cmd-gc">Game Changer : bracket 3 minimum</span>` : ""].filter(Boolean);
+    const raisons = [x.duo ? duoCmd(x, D) : "", x.gc ? `<span class="cmd-gc">Game Changer : bracket 3 minimum</span>` : ""].filter(Boolean);
+    const image = (y) => `<span class="gab-carte cmd-img" data-image="${esc(imageScryfall(y.img))}"><img src="${esc(imageScryfall(y.img))}" alt="${esc(y.fr)}" width="488" height="680" loading="lazy"></span>`;
     return `<li class="cmd-carte">
-      <span class="gab-carte cmd-img" data-image="${esc(imageScryfall(x.img))}"><img src="${esc(imageScryfall(x.img))}" alt="${esc(x.fr)}" width="488" height="680" loading="lazy"></span>
+      ${x.paire ? `<span class="cmd-duo">${x.paire.map(image).join("")}</span>` : image(x)}
       <div class="cmd-infos">
-        <p class="cmd-t"><b>${esc(x.fr)}</b>${mana(x.cout)}</p>
+        ${x.paire ? x.paire.map((y, k) => `<p class="cmd-t"><b>${k ? `<span class="cmd-et">+</span> ` : ""}${esc(y.fr)}</b>${mana(y.cout)}</p>`).join("")
+          : `<p class="cmd-t"><b>${esc(x.fr)}</b>${mana(x.cout)}</p>`}
         <p class="cmd-meta">${popCmd(x)}<span class="cmd-prix">${euros(x.prix)}</span></p>
         ${styles.length ? `<p class="cmd-st">${styles.join(" · ")}</p>` : ""}
         ${raisons.map((r) => `<p class="cmd-raison">${r}</p>`).join("")}
