@@ -8095,13 +8095,14 @@ const FAMILLES_TERRAINS = {
   autre: ["Autres", "", 20],
 };
 // les terrains qui valent autre chose que leur famille ; parmi « toutes couleurs » et « fetchs de base », seuls ceux-ci
-// sont proposés (les autres ont une condition : sorts de créature, artefacts…)
+// sont proposés (les autres ont une condition : sorts de créature, artefacts… ; Forbidden Orchard, des jetons pour les
+// adversaires, jamais : trop risqué)
 const VALEUR_TERRAIN = { "Command Tower": 50, "Exotic Orchard": 40, "Mana Confluence": 40, "City of Brass": 36,
-  "Forbidden Orchard": 25, "Reflecting Pool": 34, "Path of Ancestry": 28,
+  "Reflecting Pool": 34, "Path of Ancestry": 28,
   "Prismatic Vista": 42, "Fabled Passage": 34, "Ash Barrens": 30, "Evolving Wilds": 28, "Terramorphic Expanse": 28,
   "Myriad Landscape": 28, "Grove of the Burnwillows": 44 };
 const DEGAGES = new Set(["Prismatic Vista", "Ash Barrens", "Exotic Orchard", "Command Tower", "Mana Confluence", "City of Brass",
-  "Forbidden Orchard", "Reflecting Pool", "Grove of the Burnwillows"]);
+  "Reflecting Pool", "Grove of the Burnwillows"]);
 const engageTerrain = (t) => !DEGAGES.has(t.nom) && !!(FAMILLES_TERRAINS[t.fam] || [])[3] || t.nom === "Path of Ancestry";
 const familleTerrain = (t) => FAMILLES_TERRAINS[t.fam] || FAMILLES_TERRAINS.autre;
 const proposable = (t) => !["toutes", "cherche-base", "autre"].includes(t.fam) || t.nom in VALEUR_TERRAIN
@@ -8115,7 +8116,7 @@ const chargerTerrains = () => donneesTerrains || (donneesTerrains = (async () =>
   const d = await fichierBase(idx.terrains);
   const liste = d.t.map(([nom, fr, fam, cols, types, prix, img, drap, rk]) =>
     ({ nom, fr, fam, cols, types, prix: prix < 0 ? null : prix / 100, img, ub: !!(drap & 1), rk: rk || 1e7 }));
-  return { liste, parNom: new Map(liste.map((t) => [t.nom, t])), k: d.k, s: d.s, e: new Set(d.e || []), m: d.m || {},
+  return { liste, parNom: new Map(liste.map((t) => [t.nom, t])), k: d.k, s: d.s, m: d.m || {},
     p: d.p ? new Set(d.p) : null, date: d.date };
 })().catch((e) => { donneesTerrains = null; throw e; }));
 
@@ -8138,13 +8139,10 @@ const pluriel = (n, s, p) => (n > 1 ? p : s);
 const typesEnClair = (cols, pl = false) => [...cols].map((c) => TYPES_TERRAIN[c][pl ? 3 : 2]).join(" ou ").replace(/^(.*) ou (.*) ou /, "$1, $2 ou ");
 // {v : sa valeur, raisons : ce qui la fait monter, en clair}
 // les terrains « n'importe quelle couleur » qui le font payer : dit sous leur nom
-const MALUS_TERRAIN = { "Forbidden Orchard": "Un adversaire crée un jeton Esprit 1/1 chaque fois que vous l'engagez",
-  "Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana" };
+const MALUS_TERRAIN = { "Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana" };
 function valeurTerrain(t, x) {
   const f = familleTerrain(t);
-  let arrivee = VALEUR_TERRAIN[t.nom] ?? (typeof f[2] === "function" ? f[2](x, t) : f[2]);
-  // ses jetons protègent les créatures adverses des « chaque adversaire sacrifie une créature » du deck
-  if (t.nom === "Forbidden Orchard" && x.sacrifices >= 3) arrivee = 0;
+  const arrivee = VALEUR_TERRAIN[t.nom] ?? (typeof f[2] === "function" ? f[2](x, t) : f[2]);
   const cs = couleursTerrain(t, x), parts = cs.map((c) => x.part[c] || 0).sort((a, b) => b - a);
   let couleurs = t.fam === "pathway" ? parts[0] + .35 * (parts[1] || 0) : parts.reduce((s, p) => s + p, 0);
   if (t.cols === "*") couleurs = 1;
@@ -8180,11 +8178,10 @@ function lireDeckTerrains(cartes, T) {
   const w = { W: 0, U: 0, B: 0, R: 0, G: 0 }, lourds = { W: 0, U: 0, B: 0, R: 0, G: 0 }, tot = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   const tot1 = { W: 0, U: 0, B: 0, R: 0, G: 0 }, max = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   const trouveurs = [], terrains = [], bases = { W: 0, U: 0, B: 0, R: 0, G: 0 }, autres = [], lanceurs = [], sources = [], gardes = [];
-  let sorts = 0, chercheBase = 0, chercheBaseTerrains = 0, sacrifices = 0, mv99 = 0, n99 = 0, pasChers = 0, mdfc = 0;
+  let sorts = 0, chercheBase = 0, chercheBaseTerrains = 0, mv99 = 0, n99 = 0, pasChers = 0, mdfc = 0;
   for (const e of cartes) {
     const base = NOMS_BASES.get(e.nom.toLowerCase()) || NOMS_BASES.get(String(e.x.nom).toLowerCase());
     const s = T.s[e.x.i];
-    if (T.e.has(e.x.i)) sacrifices += e.n * (e.cmd ? 3 : 1);
     if (s) {
       if (s[0] || s[1]) trouveurs.push({ nom: e.x.nom, fr: e.x.fr || e.x.nom, m: s[0] | s[1], cyc: !!s[0] && !s[1], n: e.n });
       if (s[2]) { if (e.x.d & 1) chercheBaseTerrains += e.n; else chercheBase += e.n; }
@@ -8243,7 +8240,7 @@ function lireDeckTerrains(cartes, T) {
   for (const c of ident) part[c] = cible[c] / somme;
   // le nombre de terrains d'après la formule de Karsten (repereTerrains), moins la part des cartes sort // terrain
   const repere = n99 && T.p ? 31.42 + 3.13 * mv99 / n99 - 0.28 * pasChers - mdfc : null;
-  return { ident, part, cible, pire, repere, fixes, poids: w, lourds, tot, tot1, max, trouveurs, chercheBase, chercheBaseTerrains, sacrifices,
+  return { ident, part, cible, pire, repere, fixes, poids: w, lourds, tot, tot1, max, trouveurs, chercheBase, chercheBaseTerrains,
     terrains, bases, autres, sorts, places, cartes };
 }
 
@@ -8323,7 +8320,7 @@ function composerTerrains(d, T, { avec, budget, ub, possedees }) {
     const typés = choisis.filter((t) => t.types).map((t) => ({ nom: t.nom, fr: nomTerrain(t), types: t.types, cols: t.cols }));
     const b = { ...bases }, nbBases = Object.values(b).reduce((s, k) => s + k, 0);
     const trouveurs = d.trouveurs.filter((y) => !T.parNom.has(y.nom) || choisis.some((t) => t.nom === y.nom));
-    return { ident, part: d.part, bases: nbBases, types: typés, trouveurs, sacrifices: d.sacrifices,
+    return { ident, part: d.part, bases: nbBases, types: typés, trouveurs,
       typesPour: (t) => { const m = masqueCouleurs(t.cols); return [...t.cols].reduce((s, c) => s + (b[c] || 0), 0)
         + typés.filter((y) => y.nom !== t.nom && y.types & m).length; } };
   };

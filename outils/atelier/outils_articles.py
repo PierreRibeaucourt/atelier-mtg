@@ -299,13 +299,12 @@ FAMILLES_TERRAINS = {
     "autre": ("Autres", "", 20),
 }
 VALEUR_TERRAIN = {"Command Tower": 50, "Exotic Orchard": 40, "Mana Confluence": 40, "City of Brass": 36,
-                  "Forbidden Orchard": 25, "Reflecting Pool": 34, "Path of Ancestry": 28,
+                  "Reflecting Pool": 34, "Path of Ancestry": 28,
                   "Prismatic Vista": 42, "Fabled Passage": 34, "Ash Barrens": 30, "Evolving Wilds": 28, "Terramorphic Expanse": 28,
                   "Myriad Landscape": 28, "Grove of the Burnwillows": 44}
 DEGAGES = {"Prismatic Vista", "Ash Barrens", "Exotic Orchard", "Command Tower", "Mana Confluence", "City of Brass",
-           "Forbidden Orchard", "Reflecting Pool", "Grove of the Burnwillows"}
-MALUS_TERRAIN = {"Forbidden Orchard": "Un adversaire crée un jeton Esprit 1/1 chaque fois que vous l'engagez",
-                 "Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana"}
+           "Reflecting Pool", "Grove of the Burnwillows"}
+MALUS_TERRAIN = {"Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana"}
 
 
 def famille_terrain(t):
@@ -335,7 +334,7 @@ def terrains():
         d = fichier_base("terrains")
         liste = [dict(nom=nom, fr=fr, fam=fam, cols=cols, types=types, prix=None if prix < 0 else prix / 100, img=img,
                       ub=bool(drap & 1), rk=rk or 1e7) for nom, fr, fam, cols, types, prix, img, drap, rk in d["t"]]
-        _terrains = dict(liste=liste, par_nom={t["nom"]: t for t in liste}, k=d["k"], s=d["s"], e=set(d.get("e") or []),
+        _terrains = dict(liste=liste, par_nom={t["nom"]: t for t in liste}, k=d["k"], s=d["s"],
                          m=d.get("m") or {}, p=set(d["p"]) if d.get("p") else None, date=d["date"])
     return _terrains
 
@@ -369,8 +368,6 @@ def valeur_terrain(t, x):
     arrivee = VALEUR_TERRAIN.get(t["nom"])
     if arrivee is None:
         arrivee = f[2](x, t) if callable(f[2]) else f[2]
-    if t["nom"] == "Forbidden Orchard" and (x.get("sacrifices") or 0) >= 3:
-        arrivee = 0
     cs = couleurs_terrain(t, x)
     parts = sorted((x["part"].get(c) or 0 for c in cs), reverse=True)
     if t["fam"] == "pathway":
@@ -424,14 +421,12 @@ def lire_deck_terrains(cartes, T):
     W = "WUBRG"
     w, lourds, tot, tot1, mx = ({c: 0 for c in W} for _ in range(5))
     trouveurs, les_terrains, bases, autres, lanceurs, sources, gardes = [], [], {c: 0 for c in W}, [], [], [], []
-    sorts = cherche_base = cherche_base_terrains = sacrifices = mv99 = n99 = pas_chers = 0
+    sorts = cherche_base = cherche_base_terrains = mv99 = n99 = pas_chers = 0
     mdfc = 0
     for e in cartes:
         x = e["x"]
         base = NOMS_BASES.get(e["nom"].lower()) or NOMS_BASES.get(str(x["nom"]).lower())
         s = T["s"].get(str(x["i"]))
-        if x["i"] in T["e"]:
-            sacrifices += e["n"] * (3 if e["cmd"] else 1)
         if s:
             if s[0] or s[1]:
                 trouveurs.append(dict(nom=x["nom"], fr=x["fr"] or x["nom"], m=s[0] | s[1], cyc=bool(s[0]) and not s[1], n=e["n"]))
@@ -510,7 +505,7 @@ def lire_deck_terrains(cartes, T):
     repere = 31.42 + 3.13 * mv99 / n99 - 0.28 * pas_chers - mdfc if n99 and T["p"] is not None else None
     return dict(ident=ident, part=part, cible=cible, pire=pire, repere=repere, fixes=fixes, poids=w, lourds=lourds, tot=tot,
                 tot1=tot1, max=mx, trouveurs=trouveurs, cherche_base=cherche_base, cherche_base_terrains=cherche_base_terrains,
-                sacrifices=sacrifices, terrains=les_terrains, bases=bases, autres=autres, sorts=sorts, places=places, cartes=cartes)
+                terrains=les_terrains, bases=bases, autres=autres, sorts=sorts, places=places, cartes=cartes)
 
 
 def sac_terrains(items, budget, places):
@@ -607,7 +602,7 @@ def composer_terrains(d, T, avec, budget, ub, possedees):
         def types_pour(t):
             m = masque_couleurs(t["cols"])
             return sum(b.get(c) or 0 for c in t["cols"]) + sum(1 for y in types if y["nom"] != t["nom"] and y["types"] & m)
-        return dict(ident=ident, part=d["part"], bases=nb_bases, types=types, trouveurs=trouveurs, sacrifices=d["sacrifices"],
+        return dict(ident=ident, part=d["part"], bases=nb_bases, types=types, trouveurs=trouveurs,
                     types_pour=types_pour)
     for _ in range(3):
         x = contexte()

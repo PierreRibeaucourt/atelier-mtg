@@ -8,7 +8,6 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : terrains-
      t: [[nom, nom français ou "", famille, couleurs, types, prix en centimes (-1 : inconnu), image, drapeaux, rang]],
      k: [coût de chaque carte du gabarit (même ordre que son c), "" pour un terrain : "3BB" = valeur de mana 3, {B}{B}],
      s: {indice dans le gabarit: [recyclage de type, recherche de type, recherche de base]},
-     e: [indices dans le gabarit des cartes qui font sacrifier une créature aux adversaires (Grave Pact, Fleshbag Marauder…)],
      m: {indice dans le gabarit: [couleurs, poids × 100, valeur de mana minimale]} : les sources de mana, à la manière
         de Frank Karsten (source_mana) : ce qu'elles valent comme source de ces couleurs pour un sort d'au moins cette
         valeur de mana ; un terrain : les couleurs qu'il donne, [couleurs, 100, 0] (app.js s'en sert pour les terrains
@@ -166,16 +165,6 @@ def recherches(x):
     return [cyc, typ, base] if cyc or typ or base else None
 
 
-# « chaque adversaire sacrifie une créature » : un deck qui en joue ne veut pas donner de jetons (Forbidden Orchard) ;
-# pas les « sacrifie toutes ses créatures » (Living Death), qui rasent tout
-SACRIFICE = re.compile(r"\b(?:each (?:other )?(?:player|opponent)|target (?:player|opponent)|that player|defending player)s?\b"
-                       r"(?:(?!\byou\b)[^.])*?\bsacrifices? (?!all\b)[^.]*?\b(?:creature|permanent)", re.I)
-
-
-def sacrifice(x):
-    return "Land" not in (x.get("t") or "") and bool(SACRIFICE.search(re.sub(r"\([^)]*\)", "", x.get("o") or "")))
-
-
 # les sources de mana à la manière de Karsten (2022) ; app.js › sourcesKarsten et demander.py › _sources_karsten font
 # le même calcul pour les Statistiques d'un deck : garder les trois pareils
 MDFC_MYTHIQUES = {"Agadeem's Awakening", "Emeria's Call", "Sea Gate Restoration", "Shatterskull Smashing", "Turntimber Symbiosis"}
@@ -258,17 +247,15 @@ def donnees(b, roles, illustration):
         t.append([x["n"], "" if fr == x["n"] else fr, f[0], f[1], masque(types_base(x)),
                   -1 if eur is None else round(eur * 100), illustration(x), UB if _ub_seulement(x) else 0, x.get("rk") or 0])
     t.sort(key=lambda r: (r[2], r[8] or 10 ** 7, r[0]))
-    k, s, e, m, p = [], {}, [], {}, []
+    k, s, m, p = [], {}, {}, []
     for i, (x, d) in enumerate(roles):
         k.append(cout(x))
         r = recherches(x)
         if r:
             s[str(i)] = r
-        if sacrifice(x):
-            e.append(i)
         src = source_mana(x)
         if src:
             m[str(i)] = src
         if pas_cher(x):
             p.append(i)
-    return dict(v=1, date=b["date"], t=t, k=k, s=s, e=e, m=m, p=p)
+    return dict(v=1, date=b["date"], t=t, k=k, s=s, m=m, p=p)

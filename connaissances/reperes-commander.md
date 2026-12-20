@@ -214,8 +214,8 @@ L'article « Quels terrains jouer dans son deck Commander ? » et ses deux outil
   meilleur ; surveil lands, temples, cycling lands, manlands, bouncelands (utiles avec du landfall, fragiles : une
   destruction coûte deux terrains ; une main dont les seuls terrains sont des bouncelands ne produit aucun mana),
   prospères, gainlands ; portes de guilde, aucun bonus hors deck dédié. Mana Confluence et City of Brass donnent tout
-  contre des points de vie ; Forbidden Orchard donne des jetons aux adversaires (à éviter si le deck force les
-  sacrifices).
+  contre des points de vie ; Forbidden Orchard donne des jetons aux adversaires : à éviter, les outils ne la proposent
+  jamais.
 - **En duel** (20 points de vie) : les bondlands arrivent engagés (il faut deux adversaires), les turbulents restent
   engagés plus longtemps, les terrains de Duskmourn se débloquent plus tôt, Exotic Orchard ne copie qu'un adversaire.
 - **Universes Beyond** : légaux, mais les outils les mettent de côté par défaut (`--ub` pour les prendre).
