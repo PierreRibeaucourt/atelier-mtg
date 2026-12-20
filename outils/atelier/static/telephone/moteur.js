@@ -406,6 +406,69 @@ window.MOTEUR = (() => {
     return p;
   }
 
+  // ---- l'historique de la collection (classeur.etat_collection, classeur.evenements) : les mêmes calculs que le PC
+  // où sont mes cartes, d'après /api/ou-sont (classeur.index) : {nom: {lieu: exemplaires que j'y ai}}, lieu « c:<classeur> »
+  // ou « d:<deck> »
+  function etatCollection(ou) {
+    const e = {};
+    for (const nom of Object.keys(ou || {}).sort()) {
+      const v = ou[nom] || {}, x = {};
+      const cls = v.classeurs || (v.classeur ? { [CLASSEUR]: v.classeur } : {});
+      for (const cl of Object.keys(cls).sort()) if ((parseInt(cls[cl], 10) || 0) > 0) x["c:" + cl] = parseInt(cls[cl], 10);
+      for (const d of v.decks || []) if ((parseInt(d[2], 10) || 0) > 0) x["d:" + d[0]] = (x["d:" + d[0]] || 0) + parseInt(d[2], 10);
+      if (Object.keys(x).length) e[nom] = x;
+    }
+    return e;
+  }
+  // ce qui a bougé entre deux états : [{de, vers, cartes: {nom: n}}], de et vers {classeur} ou {deck} ; de null : les
+  // cartes entrent dans la collection, vers null : elles en sortent. Un classeur ou un deck renommé (mêmes cartes sous un
+  // autre nom) ne compte pas. Les cartes de chacune : d'abord les classeurs, puis les decks, dans l'ordre des noms
+  function evenements(avant, apres) {
+    const contenu = (e) => {
+      const r = {};
+      for (const [nom, x] of Object.entries(e)) for (const [l, n] of Object.entries(x)) (r[l] = r[l] || {})[nom] = n;
+      return r;
+    };
+    const ca = contenu(avant), cb = contenu(apres);
+    const memes = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every((n) => a[n] === b[n]); };
+    const renomme = {}, pris = new Set();
+    const venus = Object.keys(cb).filter((l) => !(l in ca)).sort();
+    for (const l of Object.keys(ca).filter((l) => !(l in cb)).sort()) {
+      const v = venus.find((k) => k[0] === l[0] && !pris.has(k) && memes(ca[l], cb[k]));
+      if (v) { renomme[l] = v; pris.add(v); }
+    }
+    const groupes = new Map();
+    const noter = (de, vers, nom, n) => {
+      const k = `${de || ""}\u0000${vers || ""}`;
+      if (!groupes.has(k)) groupes.set(k, { de, vers, cartes: {} });
+      const c = groupes.get(k).cartes;
+      c[nom] = (c[nom] || 0) + n;
+    };
+    for (const nom of [...new Set([...Object.keys(avant), ...Object.keys(apres)])].sort()) {
+      const a = {}, b = apres[nom] || {};
+      for (const [l, n] of Object.entries(avant[nom] || {})) a[renomme[l] || l] = (a[renomme[l] || l] || 0) + n;
+      const moins = [], plus = [];
+      for (const l of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+        const d = (b[l] || 0) - (a[l] || 0);
+        if (d < 0) moins.push([l, -d]); else if (d > 0) plus.push([l, d]);
+      }
+      while (moins.length && plus.length) {
+        const k = Math.min(moins[0][1], plus[0][1]);
+        noter(moins[0][0], plus[0][0], nom, k);
+        if (!(moins[0][1] -= k)) moins.shift();
+        if (!(plus[0][1] -= k)) plus.shift();
+      }
+      for (const [l, n] of moins) noter(l, null, nom, n);
+      for (const [l, n] of plus) noter(null, l, nom, n);
+    }
+    const lieu = (l) => (l == null ? null : l[0] === "c" ? { classeur: l.slice(2) } : { deck: l.slice(2) });
+    return [...groupes.keys()].sort().map((k) => { const g = groupes.get(k); return { de: lieu(g.de), vers: lieu(g.vers), cartes: g.cartes }; });
+  }
+  // une ligne du fichier de l'historique (classeur.ligne_historique) ; t : « 2026-12-20T11:32:05 », heure de l'appareil
+  const ligneHistorique = (t, ev) => JSON.stringify({ t, de: ev.de, vers: ev.vers, cartes: ev.cartes });
+  const HISTORIQUE = "Classeur/historique";             // un fichier par appareil et par mois : <AAAA-MM>_<appareil>.jsonl
+
   return { lire, lireLignes, texte, categorie, ordonner, modifier, fiche, page, resume, lireClasseur, ecrireClasseur, lienCardmarket, dossier, BASES,
-    CLASSEUR, cleTri, classeursDe, trierClasseurs, nomsClasseurs, cheminClasseur, nomClasseur, VERSION_ACHATS, exemplaires, possedeesDe, texteAchats, orphelines, retirerPossedees };
+    CLASSEUR, cleTri, classeursDe, trierClasseurs, nomsClasseurs, cheminClasseur, nomClasseur, VERSION_ACHATS, exemplaires, possedeesDe, texteAchats, orphelines, retirerPossedees,
+    etatCollection, evenements, ligneHistorique, HISTORIQUE };
 })();

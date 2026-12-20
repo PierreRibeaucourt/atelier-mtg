@@ -408,20 +408,36 @@ def _lots(changements):
 
 
 def _avec_suivi(f):
-    with _verrou:
-        suivi.update(en_cours=True)
+    # l'historique de la collection (classeur.py) : ce qui a bougé ici avant est noté maintenant ; ce qui arrive du compte
+    # ne l'est pas (l'appareil d'où ça vient l'a fait)
+    import classeur
+    sig = None
+    try:
+        classeur.index(copie=False)
+        sig = classeur._signature()
+    except Exception:
+        pass
+    try:
+        with _verrou:
+            suivi.update(en_cours=True)
+            try:
+                r = f()
+                suivi["erreur"] = ""
+                return r
+            except NonConnecte:
+                suivi["erreur"] = ""
+                raise
+            except Exception as ex:
+                suivi["erreur"] = str(ex)
+                raise
+            finally:
+                suivi["en_cours"] = False
+    finally:
         try:
-            r = f()
-            suivi["erreur"] = ""
-            return r
-        except NonConnecte:
-            suivi["erreur"] = ""
-            raise
-        except Exception as ex:
-            suivi["erreur"] = str(ex)
-            raise
-        finally:
-            suivi["en_cours"] = False
+            if sig is None or classeur._signature() != sig:     # des fichiers sont arrivés
+                classeur.absorber()
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------- envoyer, récupérer

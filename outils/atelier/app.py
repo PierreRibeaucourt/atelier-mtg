@@ -382,6 +382,20 @@ def pont_apres(rep):
     return rep
 
 
+@app.after_request
+def noter_collection(rep):
+    """L'historique de la collection (classeur.py) : une modification faite ici est notée tout de suite (un nouvel index
+    compare avec le précédent). La synchronisation le fait elle-même (compte._avec_suivi)."""
+    if request.method in ("POST", "PUT", "DELETE") and rep.status_code < 400 and request.path.startswith("/api/") \
+            and not request.path.startswith("/api/compte/"):
+        try:
+            import classeur
+            classeur.index(copie=False)
+        except Exception:
+            pass
+    return rep
+
+
 def appel_relais(methode, chemin, corps):
     """Une demande du site arrivée par le relais (relais_pont.py, signature vérifiée) : elle passe ici comme si le site
     l'avait faite directement, avec les mêmes contrôles (pont_avant : routes permises, secret). -> (statut, corps)"""
@@ -670,6 +684,22 @@ def api_collection():
                    classeurs=[dict(nom=cl, n=sum(c.values())) for cl, c in classeur.par_classeur().items()],
                    decks=[dict(id=d, titre=d.removeprefix("Deck ")) for d in decks.dossiers()
                           if os.path.exists(decks.chemin(d))])
+
+
+@app.get("/api/collection/historique")
+def api_collection_historique():
+    """L'historique de la collection, tous appareils (classeur.historique) : {evenements: [{t, de, vers, cartes}] du plus
+    récent au plus ancien, fr: {nom: nom français}}."""
+    import classeur
+    classeur.index(copie=False)                         # ce qui vient de bouger (Claude, à la main) : noté d'abord
+    evs = classeur.historique()
+    noms = sorted({n for ev in evs for n in ev["cartes"]})
+    try:
+        I = ic.infos(noms) if noms else {}
+    except Exception:                                   # pas de réseau : celles qu'on connaît déjà
+        c = ic._charge()["cartes"]
+        I = {n: c.get(n) for n in noms}
+    return jsonify(evenements=evs, fr={n: (I.get(n) or {}).get("fr") for n in noms if (I.get(n) or {}).get("fr")})
 
 
 @app.get("/api/ou-sont")

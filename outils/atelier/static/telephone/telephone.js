@@ -334,6 +334,7 @@
     if (p === "/api/recherche/noms") { pret(); return message("noms", [u.searchParams.get("q") || "", await dansDeck(u.searchParams.get("deck")), 8]); }
     if (p === "/api/recherche-cartes") return decksAvecCarte(u.searchParams.get("q") || "");
     if (p === "/api/collection" && (await fichier("index.json.gz"))) return collectionIci();
+    if (p === "/api/collection/historique") return local ? historiqueIci() : { evenements: [], fr: {} };
     if (p === "/api/classeurs") {                         // app.py › api_classeurs_liste
       const c = await api("/api/classeur").catch(() => ({}));
       return { classeurs: c.classeurs || ((c.cartes || []).length ? [{ nom: MOTEUR.CLASSEUR, n: c.cartes.reduce((s, x) => s + x.n, 0) }] : []) };
@@ -1097,6 +1098,7 @@
     const poss = { ...((await api(`/api/decks/${id}/achats`)).possedees || {}) };
     for (const [nom, n] of Object.entries(changements)) poss[String(nom)] = Math.max(0, parseInt(n, 10) || 0);
     const sur = { [`/api/decks/${id}/achats`]: { possedees: poss } }, ou = await api("/api/ou-sont").catch(() => null);
+    const ou0 = ou ? copie(ou) : null;
     if (ou) {
       for (const nom of Object.keys(changements)) {
         const e = ou[nom] && (ou[nom].decks || []).find((y) => y[0] === id);
@@ -1105,6 +1107,7 @@
       sur["/api/ou-sont"] = ou;
     }
     await surcharger(sur);
+    if (ou) await noterCollection(ou0, ou);
     await enAttente({ f: "achats", deck: id, d: changements });
     return { possedees: poss };
   }
@@ -1139,7 +1142,7 @@
   // renommes : {ancien: nouveau} ; listes : {deck: entrées} des decks dont la liste a changé ([] : supprimé)
   async function majCollection(delta, { classeurs = null, renommes = {}, listes = {} } = {}) {
     const cl = copie(await api("/api/classeur").catch(() => ({ cartes: [] })));
-    const ou = copie(await api("/api/ou-sont").catch(() => ({})));
+    const ou = copie(await api("/api/ou-sont").catch(() => ({}))), ou0 = copie(ou);
     const cartes = new Map((cl.cartes || []).map((x) => [x.nom, { ...x, classeurs: { ...dansClasseurs(x) } }]));
     for (const x of cartes.values()) {
       for (const [a, b] of Object.entries(renommes)) if (a in x.classeurs) { x.classeurs[b] = (x.classeurs[b] || 0) + x.classeurs[a]; delete x.classeurs[a]; }
@@ -1187,7 +1190,46 @@
     const sur = { "/api/classeur": res, "/api/ou-sont": ou };
     for (const [deck, p] of Object.entries(poss)) if (!(deck in listes) || listes[deck].length) sur[`/api/decks/${deck}/achats`] = { possedees: p };
     await surcharger(sur);
+    await noterCollection(ou0, ou);
     return copie(res);
+  }
+  // l'historique de la collection (classeur._noter) : ce qui a bougé ici, noté avec la modification, dans le fichier de
+  // cet appareil (rejouer). L'appareil qui reçoit les fichiers par le compte ne le note pas une seconde fois
+  async function noterCollection(ouAvant, ouApres) {
+    const evs = MOTEUR.evenements(MOTEUR.etatCollection(ouAvant), MOTEUR.etatCollection(ouApres));
+    if (!evs.length) return;
+    await enAttente({ f: "historique", d: { t: date2Iso(), app: await appareilIci(), evs } });
+  }
+  async function appareilIci() {                      // classeur._histo["appareil"] : 8 chiffres hexadécimaux, gardés ici
+    let a = await BD.lire("@appareil").catch(() => null);
+    if (!a) {
+      a = [...crypto.getRandomValues(new Uint8Array(4))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      await BD.ecrire("@appareil", a);
+    }
+    return a;
+  }
+  // l'historique de la collection (classeur.historique) : les fichiers de tous les appareils, et ce qui attend d'y être
+  // écrit ; du plus récent au plus ancien
+  async function historiqueIci() {
+    const res = [], f = (await depot()).fichiers || {};
+    for (const rel of Object.keys(f).sort()) {
+      if (!rel.startsWith(MOTEUR.HISTORIQUE + "/") || !rel.endsWith(".jsonl") || rel.split("/").pop().startsWith(".") || f[rel] == null) continue;
+      for (const l of String(f[rel]).split("\n")) {
+        let ev = null;
+        try { ev = JSON.parse(l); } catch (_) { continue; }
+        if (ev && typeof ev === "object" && ev.t && ev.cartes && typeof ev.cartes === "object") res.push({ t: ev.t, de: ev.de ?? null, vers: ev.vers ?? null, cartes: ev.cartes });
+      }
+    }
+    for (const o of await attente()) if (o.f === "historique") for (const ev of o.d.evs) res.push({ t: o.d.t, de: ev.de, vers: ev.vers, cartes: ev.cartes });
+    res.reverse().sort((a, b) => (a.t < b.t ? 1 : a.t > b.t ? -1 : 0));     // la même seconde : la dernière écrite d'abord
+    // leur nom français : celui des cartes que j'ai ou que mes decks jouent, sinon celui de la base de cartes
+    const ou = await api("/api/ou-sont").catch(() => ({})), fr = {};
+    const noms = [...new Set(res.flatMap((ev) => Object.keys(ev.cartes)))];
+    for (const n of noms) if (ou[n] && ou[n].fr) fr[n] = ou[n].fr;
+    const reste = noms.filter((n) => !fr[n]);
+    const fi = reste.length && etatBase.prete ? await message("fiches", [reste]).catch(() => ({})) : {};
+    for (const n of reste) if (fi[n] && fi[n].fr) fr[n] = fi[n].fr;
+    return { evenements: res, fr };
   }
   // une liste de deck qui change (modifier, restaurer) : les cartes que j'avais et qui en sortent vont dans un classeur
   // (classeur.ranger ; aucun : le premier)
@@ -1504,6 +1546,10 @@
           await effacerCl(ra);
           nouveaux.push(`classeur ${a} supprimé`);
         }
+      } else if (o.f === "historique") {                 // classeur._noter : au fichier de cet appareil, ce mois-ci
+        const rel = `${MOTEUR.HISTORIQUE}/${o.d.t.slice(0, 7)}_${o.d.app}.jsonl`, t = (await lire(rel)) || "";
+        fichiers.set(rel, t + o.d.evs.map((ev) => MOTEUR.ligneHistorique(o.d.t, ev) + "\n").join(""));
+        supprimes.delete(rel);
       } else if (o.f === "deplacer") {                   // classeur.deplacer
         const { nom } = o.d, de = o.d.de || {}, vers = o.d.vers || {}, ld = {};
         let n = Math.max(0, parseInt(o.d.n, 10) || 0), perdu = false;
@@ -1598,7 +1644,8 @@
       fichiers.set(`${deck}/historique/journal.json`, JSON.stringify(j, null, 1));
     }
     const resume = [...nouveaux, ...[...raisons.values()].flat()].slice(0, 3).join(" · ");
-    const touches = new Set([...fichiers.keys(), ...supprimes].map((r) => r.split("/")[0]).concat([...origine.keys()], [...effaces]));
+    const touches = new Set([...fichiers.keys(), ...supprimes].filter((r) => !r.startsWith(MOTEUR.HISTORIQUE + "/"))      // l'historique : aucune page
+      .map((r) => r.split("/")[0]).concat([...origine.keys()], [...effaces]));
     return { originaux, fichiers, supprimes, origine, effaces, resume, touches, sous, corbeille };
   }
 

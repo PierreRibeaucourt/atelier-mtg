@@ -77,7 +77,8 @@ OÙ SONT LES DONNÉES (dans ce dossier) :
   decks) + les cartes qu'il a dans chaque deck (achats.json). Un exemplaire est à un seul endroit. Une carte qu'il a, retirée d'un
   archidekt.txt, retourne d'elle-même dans un classeur : n'écris pas dans achats.json ni dans Classeur/. Prendre une carte d'un
   classeur pour un deck, seulement s'il le demande : api POST api/collection/deplacer {"nom": …, "n": 1, "de": {"classeur":
-  "Classeur"}, "vers": {"deck": "Deck …"}}.
+  "Classeur"}, "vers": {"deck": "Deck …"}}. Ce qui a bougé dans sa collection, et quand : api GET api/collection/historique
+  (Classeur/historique/*.jsonl, à lire seulement).
 - reglages.json : les réglages (budget par carte). Corbeille Atelier/ : decks supprimés.
 - AVANT de modifier un archidekt.txt : python outils/atelier/sauvegarde.py "<dossier du deck>" "<ce que tu changes>" (l'ancienne
   liste va dans l'historique). Remplace une carte À LA MÊME LIGNE pour garder les simulations comparables. Ne modifie, renomme,

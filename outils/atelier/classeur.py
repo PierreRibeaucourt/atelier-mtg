@@ -7,13 +7,22 @@ classeur se colle tel quel dans Archidekt, Moxfield ou l'Atelier. Les lignes « 
 La collection, c'est les classeurs plus les cartes que j'ai dans les decks (decks.possedees, l'onglet Achats). Un
 exemplaire est à un seul endroit : une carte que j'ai, retirée d'un deck, retourne dans un classeur (ranger). Même
 calcul dans l'appli (moteur.js, pages.js › index, telephone.js).
+
+L'historique de la collection : chaque appareil note ce qui bouge chez lui (une carte qui va du classeur à un deck,
+l'inverse, qui entre ou qui sort) dans son propre fichier, Classeur/historique/<AAAA-MM>_<appareil>.jsonl, qui part
+avec le compte comme le reste. Ce qui arrive du compte n'est pas noté une seconde fois : l'appareil d'où ça vient l'a
+fait. Ici, d'une version de index() à la suivante (ce qui a changé par l'Atelier, par Claude ou à la main) ; dans
+l'appli, à chaque modification (telephone.js › noterCollection). Même calcul : moteur.js › evenements.
 """
 import csv
+import json
 import os
 import re
+import secrets
 import threading
 import unicodedata
 from collections import Counter
+from datetime import datetime
 
 import decks
 
@@ -290,6 +299,11 @@ def index(copie=True):
         _index.update(res=_calculer(), sig=None)
         if complet and _signature() == avant:       # rien n'a bougé pendant le calcul : gardé pour la prochaine fois
             _index["sig"] = avant
+        if complet:                                 # pas pendant une synchronisation : les fichiers arrivent encore
+            try:
+                _noter(_index["res"])
+            except (OSError, ValueError):
+                pass
     res = _index["res"]
     if not copie:
         return res
@@ -406,3 +420,161 @@ def deplacer(nom, n, de, vers):
             poss = decks.possedees(vers["deck"])
             decks.marquer(vers["deck"], {nom: int(poss.get(nom) or 0) + n})
     return n
+
+
+# ---------------------------------------------------------------- l'historique de la collection
+HISTORIQUE = "historique"                               # Classeur/historique/<AAAA-MM>_<appareil>.jsonl
+HISTO_ICI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "historique_collection.json")   # {appareil, etat}
+_histo = {"lu": False, "appareil": None, "etat": None, "absorber": False}
+_verrou_histo = threading.Lock()
+
+
+def etat_collection(i):
+    """Où sont mes cartes, d'après index() : {nom: {lieu: exemplaires que j'y ai}}, lieu « c:<classeur> » ou « d:<deck> »
+    (moteur.js › etatCollection)."""
+    e = {}
+    for nom in sorted(i):
+        v, x = i[nom], {}
+        cls = v.get("classeurs") or ({DEFAUT: v["classeur"]} if v.get("classeur") else {})
+        for cl in sorted(cls):
+            if int(cls[cl] or 0) > 0:
+                x["c:" + cl] = int(cls[cl])
+        for d in v.get("decks") or []:
+            if int(d[2] or 0) > 0:
+                x["d:" + d[0]] = x.get("d:" + d[0], 0) + int(d[2])
+        if x:
+            e[nom] = x
+    return e
+
+
+def evenements(avant, apres):
+    """Ce qui a bougé entre deux états : [{de, vers, cartes: {nom: n}}], de et vers {"classeur": …} ou {"deck": …} ; de
+    None : les cartes entrent dans la collection, vers None : elles en sortent. Un classeur ou un deck renommé (mêmes
+    cartes sous un autre nom) ne compte pas (moteur.js › evenements)."""
+    def contenu(e):
+        r = {}
+        for nom, x in e.items():
+            for l, n in x.items():
+                r.setdefault(l, {})[nom] = n
+        return r
+    ca, cb = contenu(avant), contenu(apres)
+    renomme, pris = {}, set()
+    venus = sorted(l for l in cb if l not in ca)
+    for l in sorted(l for l in ca if l not in cb):
+        v = next((k for k in venus if k[0] == l[0] and k not in pris and ca[l] == cb[k]), None)
+        if v:
+            renomme[l] = v
+            pris.add(v)
+    groupes = {}
+
+    def noter(de, vers, nom, n):
+        c = groupes.setdefault((de, vers), {})
+        c[nom] = c.get(nom, 0) + n
+    for nom in sorted(set(avant) | set(apres)):
+        a, b = {}, apres.get(nom) or {}
+        for l, n in (avant.get(nom) or {}).items():
+            a[renomme.get(l, l)] = a.get(renomme.get(l, l), 0) + n
+        moins, plus = [], []
+        for l in sorted(set(a) | set(b)):
+            d = b.get(l, 0) - a.get(l, 0)
+            if d < 0:
+                moins.append([l, -d])
+            elif d > 0:
+                plus.append([l, d])
+        while moins and plus:
+            k = min(moins[0][1], plus[0][1])
+            noter(moins[0][0], plus[0][0], nom, k)
+            moins[0][1] -= k
+            plus[0][1] -= k
+            if not moins[0][1]:
+                moins.pop(0)
+            if not plus[0][1]:
+                plus.pop(0)
+        for l, n in moins:
+            noter(l, None, nom, n)
+        for l, n in plus:
+            noter(None, l, nom, n)
+
+    def lieu(l):
+        return None if l is None else {"classeur": l[2:]} if l[0] == "c" else {"deck": l[2:]}
+    return [dict(de=lieu(de), vers=lieu(vers), cartes=groupes[(de, vers)])
+            for de, vers in sorted(groupes, key=lambda k: (k[0] or "", k[1] or ""))]
+
+
+def ligne_historique(t, ev):
+    """Une ligne du fichier de l'historique (moteur.js › ligneHistorique) ; t : « 2026-12-20T11:32:05 », heure du PC."""
+    return json.dumps(dict(t=t, de=ev["de"], vers=ev["vers"], cartes=ev["cartes"]), ensure_ascii=False, separators=(",", ":"))
+
+
+def _lire_ici():
+    if _histo["lu"]:
+        return
+    _histo["lu"] = True
+    try:
+        with open(HISTO_ICI, encoding="utf-8") as f:
+            d = json.load(f)
+        _histo.update(appareil=d.get("appareil"), etat=d.get("etat"))
+    except (OSError, ValueError):
+        pass
+    if not _histo["appareil"]:
+        _histo["appareil"] = secrets.token_hex(4)
+
+
+def _garder_ici():
+    t = HISTO_ICI + ".tmp"
+    with open(t, "w", encoding="utf-8") as f:
+        json.dump(dict(appareil=_histo["appareil"], etat=_histo["etat"]), f, ensure_ascii=False)
+    os.replace(t, HISTO_ICI)
+
+
+def _noter(res):
+    """Un nouvel index complet : ce qui a bougé depuis le précédent va dans l'historique de ce PC. Le premier (aucun état
+    gardé) et celui qui suit une synchronisation (absorber) servent seulement de point de départ."""
+    with _verrou_histo:
+        _lire_ici()
+        apres = etat_collection(res)
+        if _histo["etat"] is not None and not _histo["absorber"]:
+            evs = evenements(_histo["etat"], apres)
+            if evs:
+                t = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+                d = os.path.join(DOSSIER, HISTORIQUE)
+                os.makedirs(d, exist_ok=True)
+                with open(os.path.join(d, f"{t[:7]}_{_histo['appareil']}.jsonl"), "a", encoding="utf-8", newline="\n") as f:
+                    f.write("".join(ligne_historique(t, ev) + "\n" for ev in evs))
+        if apres != _histo["etat"] or _histo["absorber"]:
+            _histo.update(etat=apres, absorber=False)
+            _garder_ici()
+
+
+def absorber():
+    """Après une synchronisation avec le compte : ce qui est arrivé a déjà été noté par l'appareil d'où ça vient. Le
+    prochain index complet devient le point de départ, sans rien noter."""
+    with _verrou_histo:
+        _histo["absorber"] = True
+    _index["sig"] = None
+    index(copie=False)
+
+
+def historique():
+    """Tout l'historique de la collection, tous appareils : [{t, de, vers, cartes}], du plus récent au plus ancien."""
+    d = os.path.join(DOSSIER, HISTORIQUE)
+    res = []
+    try:
+        fichiers = sorted(f for f in os.listdir(d) if f.endswith(".jsonl") and not f.startswith("."))
+    except OSError:
+        return []
+    for f in fichiers:
+        try:
+            with open(os.path.join(d, f), encoding="utf-8") as h:
+                for l in h:
+                    try:
+                        ev = json.loads(l)
+                    except ValueError:
+                        continue
+                    if isinstance(ev, dict) and isinstance(ev.get("cartes"), dict) and ev.get("t"):
+                        res.append(dict(t=ev["t"], de=ev.get("de"), vers=ev.get("vers"), cartes=ev["cartes"]))
+        except OSError:
+            continue
+    res.reverse()                                       # la même seconde : la dernière ligne écrite d'abord
+    res.sort(key=lambda x: x["t"], reverse=True)
+    return res

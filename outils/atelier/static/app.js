@@ -590,6 +590,7 @@ function barreAppli(parts, qs) {
   } else if (parts[0] === "options") titre = "Options";
   else if (parts[0] === "compte") { titre = "Mon compte"; retour = "#/"; }
   else if (parts[0] === "articles") { titre = "Rédaction"; retour = parts[1] ? "#/articles" : "#/"; }
+  else if (parts[0] === "collection" && parts[1] === "historique") { titre = "Historique"; retour = "#/collection"; }
   else if (parts[0] === "collection") { titre = "Collection"; etat.menuEcran = () => (col.menu ? col.menu() : []); }
   else if (parts[0] === "accueil" && SITE_APPLI) titre = "Accueil";
   else if (parts[0]) retour = "#/";
@@ -1109,7 +1110,8 @@ function majTitre() {
     const p = new URLSearchParams(qs || "");
     t = ["Recherche avancée", p.get("nom") && `« ${p.get("nom")} »`, (p.get("deck") || "").replace(/^Deck /, "")].filter(Boolean).join(" · ");
   } else if (["options", "collection", "articles"].includes(parts[0]) || (parts[0] === "accueil" && SITE_APPLI) || (parts[0] === "compte" && TELEPHONE)) {
-    t = { options: "Options", collection: "Collection", articles: "Rédaction", accueil: "Accueil", compte: "Mon compte" }[parts[0]];
+    t = { options: "Options", collection: parts[1] === "historique" ? "Historique · Collection" : "Collection", articles: "Rédaction", accueil: "Accueil",
+      compte: "Mon compte" }[parts[0]];
   } else if (parts[0] === "proxies") {
     t = "Proxies · " + (new URLSearchParams(qs || "").get("deck") || "").replace(/^Deck /, "");
   }
@@ -1175,6 +1177,7 @@ async function route() {
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "articles") await vueArticles(parts[1]);
     else if (SITE_APPLI && parts[0] === "accueil") await vueAccueilAppli();
     else if (!PARTAGE && parts[0] === "options") await vueOptions();
+    else if (!PARTAGE && parts[0] === "collection" && parts[1] === "historique") await vueHistoriqueCollection(new URLSearchParams(qs || ""));
     else if (!PARTAGE && parts[0] === "collection") await vueCollection(new URLSearchParams(qs || ""));
     else if (!PARTAGE && parts[0] === "proxies") await vueProxies(new URLSearchParams(qs || ""));
     else if (parts[0] === "deck" && parts[1]) await vueDeck(decodeURIComponent(parts[1]), parts[2] || "liste", parts[3] ? decodeURIComponent(parts[3]) : null);
@@ -2814,6 +2817,70 @@ async function vueCollection(params) {
   return ecranCollection($("#col"), params);
 }
 
+// l'historique de la collection (classeur.historique) : ce qui a bougé, du classeur à un deck, l'inverse, ce qui entre
+// et ce qui sort ; du plus récent au plus ancien, jour par jour. ?nom=… : une carte (le lien de sa fiche)
+const HISTO_PAGE = 100;
+async function vueHistoriqueCollection(params) {
+  vue.innerHTML = `<nav class="fil" aria-label="Fil d'Ariane"><a href="#/">Mes decks</a><span aria-hidden="true">›</span><a href="#/collection">Collection</a><span aria-hidden="true">›</span><span aria-current="page">Historique</span></nav>
+    <section class="panneau options" id="col-histo">
+      <div class="opt-titre col-tete"><h2>${ico("versions")}Historique</h2></div>
+      <div class="col-barre"><input class="champ" id="hc-q" type="search" placeholder="Chercher une carte" aria-label="Chercher une carte" value="${esc(params.get("nom") || "")}"></div>
+      <div id="hc-res"><p class="chargement">Chargement…</p></div>
+    </section>`;
+  const el = $("#col-histo"), res = $("#hc-res", el), champ = $("#hc-q", el);
+  const h = await api("/api/collection/historique");
+  if (!el.isConnected) return;
+  const evs = h.evenements || [], fr = h.fr || {}, nomDe = (n) => fr[n] || n;
+  const noms = [...new Set(evs.flatMap((ev) => Object.keys(ev.cartes)))];
+  if (params.get("nom") && champ.value === params.get("nom") && fr[params.get("nom")]) champ.value = fr[params.get("nom")];
+  let combien = HISTO_PAGE;
+  const lieu = (l) => `<span class="hc-lieu">${l && l.deck != null ? ico("cartes") + esc(String(l.deck).replace(/^Deck /, "")) : ico("livre") + esc((l && l.classeur) || "")}</span>`;
+  const sens = (ev) => (ev.de && ev.vers ? `${lieu(ev.de)}<span class="hc-fl" aria-label="vers">→</span>${lieu(ev.vers)}`
+    : ev.vers ? `<span class="hc-sens ok">Ajout</span>${lieu(ev.vers)}` : `<span class="hc-sens alerte-texte">Retrait</span>${lieu(ev.de)}`);
+  const auj = new Date(), cle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const hier = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate() - 1);
+  const jour = (j) => {
+    if (j === cle(auj)) return "Aujourd'hui";
+    if (j === cle(hier)) return "Hier";
+    const d = new Date(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8, 10));
+    const t = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(d.getFullYear() !== auj.getFullYear() ? { year: "numeric" } : {}) });
+    return t[0].toUpperCase() + t.slice(1);
+  };
+  const li = ([n, k]) => `<li>${k > 1 ? `<span class="muet">${k}</span> ` : ""}${nc(n, nomDe(n))}</li>`;
+  const cartes = (l) => (l.length <= 6 ? `<ul class="hc-cartes">${l.map(li).join("")}</ul>`
+    : `<ul class="hc-cartes">${l.slice(0, 5).map(li).join("")}</ul><details class="hc-plus"><summary>${l.length - 5} autres</summary><ul class="hc-cartes">${l.slice(5).map(li).join("")}</ul></details>`);
+  const rendre = () => {
+    // le nom exact d'une carte (le lien de sa fiche, un nom tapé en entier) : elle seule ; sinon, celles qui le contiennent
+    const q = sansAccent(champ.value.trim());
+    const exactes = q ? new Set(noms.filter((n) => sansAccent(n) === q || sansAccent(fr[n] || "") === q)) : null;
+    const garde = (n) => !q || (exactes.size ? exactes.has(n) : sansAccent(n + " " + (fr[n] || "")).includes(q));
+    const l = [];
+    for (const ev of evs) {
+      const c = Object.entries(ev.cartes).filter(([n]) => garde(n)).sort((a, b) => sansAccent(nomDe(a[0])).localeCompare(sansAccent(nomDe(b[0]))));
+      if (c.length) l.push([ev, c]);
+    }
+    if (!l.length) { res.innerHTML = `<p class="muet">Aucun mouvement.</p>`; return; }
+    let html = "", j = null;
+    for (const [ev, c] of l.slice(0, combien)) {
+      const jj = ev.t.slice(0, 10);
+      if (jj !== j) { html += `${j ? "</div>" : ""}<h3 class="hc-jour">${esc(jour(jj))}</h3><div class="hc-liste">`; j = jj; }
+      html += `<article class="hc-ev"><div class="hc-tete"><span class="hc-heure muet">${esc(ev.t.slice(11, 16))}</span>${sens(ev)}</div>${cartes(c)}</article>`;
+    }
+    res.innerHTML = html + "</div>" + (l.length > combien ? `<button type="button" class="btn hc-suite">Voir plus</button>` : "");
+  };
+  let minuteur;
+  champ.oninput = () => {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => {
+      combien = HISTO_PAGE;
+      remplacerRoute("#/collection/historique" + (champ.value.trim() ? "?nom=" + enc(champ.value.trim()) : ""));
+      rendre();
+    }, 120);
+  };
+  res.addEventListener("click", (ev) => { if (ev.target.closest(".hc-suite")) { combien += HISTO_PAGE; rendre(); } });
+  rendre();
+}
+
 async function ecranCollection(el, params) {
   const s = { ou: ["classeurs", "decks"].includes(params.get("ou")) ? params.get("ou") : "tout", cl: params.get("cl") || "", deck: params.get("deck") || "",
     prendre: params.get("prendre") === "1", plusieurs: params.get("plusieurs") === "1", q: params.get("q") || "",
@@ -2824,6 +2891,7 @@ async function ecranCollection(el, params) {
   let sens = PREF.get("sens-collection", TRI_COLLECTION_DESC[tri] ? "desc" : "asc");
   let vueImages = PREF.get("vue-collection", "liste") === "images";
   el.innerHTML = `<div class="opt-titre col-tete"><h2>${ico("livre")}Collection</h2>
+      <a class="btn btn-petit btn-discret col-historique" href="#/collection/historique">${ico("versions")}Historique</a>
       <button type="button" class="btn btn-petit btn-discret" data-act="classeurs">${ico("livre")}Classeurs</button>
       <button type="button" class="btn btn-petit btn-discret" data-act="copier">${ico("copier")}Copier la liste</button>
       <button type="button" class="btn btn-accent ecrit" id="btn-ajouter" data-act="ajouter">${ico("plus")}<span class="txt">Ajouter</span></button></div>
@@ -3041,7 +3109,8 @@ async function ecranCollection(el, params) {
       modaleFiltresCollection(s, data, { compte, chercherNoms }, () => { page = 1; tout(); });
     },
   };
-  col.menu = () => [["Classeurs", actions.classeurs, "", "livre"], ["Copier la liste", copier, "", "copier"]];
+  col.menu = () => [["Classeurs", actions.classeurs, "", "livre"], ["Historique", () => { location.hash = "#/collection/historique"; }, "", "versions"],
+    ["Copier la liste", copier, "", "copier"]];
   // une carte prise ou rangée depuis une fiche (ou un deck) : la liste suit, tant que l'écran est là
   const suivre = async () => {
     if (!el.isConnected) return removeEventListener("atelier-collection", suivre);
@@ -3733,7 +3802,8 @@ async function ouEst(el, nom, deckId = null, apres = null) {
     const total = auClasseur + x.decks.reduce((s, d) => s + d[2], 0), ici = deckId && x.decks.find(([id]) => id === deckId);
     const manque = ici ? ici[1] - ici[2] : 0;
     const dk = x.decks.filter(([id]) => id !== deckId).sort((a, b) => (b[2] > 0) - (a[2] > 0) || titre(a[0]).localeCompare(titre(b[0]), "fr"));
-    el.innerHTML = `<div class="mc-tete"><span>Ma collection</span><strong>${total}</strong></div>
+    el.innerHTML = `<div class="mc-tete"><span>Ma collection</span><strong>${total}</strong>
+        <a class="btn-menu mc-histo" href="#/collection/historique?nom=${enc(nom)}" aria-label="Historique de ${esc(nom)}" data-bulle="Historique">${ico("versions")}</a></div>
       ${manque > 0 && auClasseur ? `<button type="button" class="btn btn-petit btn-accent mc-prendre" data-prendre="${Math.min(manque, auClasseur)}">${ico("livre")}Prendre au classeur</button>` : ""}
       ${(cls.length ? cls : [{ nom: "Classeur" }]).map((c) => {
         const k = cl[c.nom] || 0;
