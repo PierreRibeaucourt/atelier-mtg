@@ -1413,6 +1413,7 @@ button.etat-sauvegarde { background: none; border: 0; padding: 0; cursor: pointe
   .rch-liste.col-table .cl-qte { justify-self: end; }
   .rch-liste.col-table .rch-prix { align-self: center; }
 }
+.col-vue .ico { display: none; }                         /* à l'ordinateur, Liste | Images en toutes lettres */
 .col-filtres section { margin: 0 0 1rem; }
 .col-filtres h3 { margin: 0 0 .4rem; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; color: var(--texte-2); display: flex; align-items: center; gap: .4rem; }
 .col-filtres .rch-symboles { display: flex; gap: .4rem; }
@@ -1655,6 +1656,15 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 .telephone .col-lieux :is(select.champ, .col-deck) { width: 100%; flex-basis: 100%; }
 .telephone .col-lieux :is(select, input).champ { min-height: 44px; }
 .telephone :is(.col-table, .col-ajoutees, .rch-actions-v) .cl-qte .btn-menu { width: 44px; height: 44px; }
+.telephone .rch-entete .rch-pages { display: none; }          /* la pagination est en bas de la liste */
+.telephone .col-outils { flex: 1 1 100%; flex-wrap: nowrap; }
+.telephone .col-outils label { min-width: 0; }
+.telephone .col-outils select.champ-petit { min-height: 44px; max-width: 9rem; }
+.telephone .col-outils .btn-petit { min-height: 44px; min-width: 44px; flex: none; }
+.telephone .col-vue { margin-left: auto; flex: none; }
+.telephone .col-vue button { width: 44px; height: 44px; padding: 0; justify-content: center; }
+.telephone .col-vue .ico { display: block; width: 20px; height: 20px; margin: 0; }
+.telephone .col-vue .seg-txt { display: none; }
 .telephone .col-filtres .rch-sym { padding: 6px; }
 .telephone .col-filtres .rch-bascule { min-height: 40px; padding: .3rem .8rem; }
 .telephone .col-classeur .btn, .telephone .col-nouveau .btn, .telephone .col-nouveau .champ { min-height: 44px; }
@@ -1695,9 +1705,9 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 .telephone :is(#btn-nouveau, #btn-ajouter) { position: fixed; z-index: 19; right: 16px; bottom: calc(56px + 16px + env(safe-area-inset-bottom));
   width: 56px; height: 56px; padding: 0; border-radius: 16px; font-size: 0; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .telephone :is(#btn-nouveau, #btn-ajouter) .ico { width: 26px; height: 26px; stroke-width: 2.2; }
-/* au clavier : ni les onglets du bas ni le « + » (ils monteraient avec lui) */
-.telephone body:has(:is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea):focus) :is(.app-onglets, #btn-nouveau, #btn-ajouter) { display: none; }
-.telephone body:has(:is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea):focus) { padding-bottom: 0; }
+/* clavier ouvert (app.js › clavier) : ni les onglets du bas ni le « + » (ils monteraient avec lui) */
+.telephone.clavier :is(.app-onglets, #btn-nouveau, #btn-ajouter) { display: none; }
+.telephone.clavier body { padding-bottom: 0; }
 /* le titre est dans la barre : ni fil d'Ariane ni grand titre ; l'en-tête du deck, compact */
 .telephone :is(.fil, .vue .titre-page > h1, .entete-deck h1, .entete-deck .actions) { display: none; }
 .telephone .vue { padding: .75rem .75rem 2rem; }

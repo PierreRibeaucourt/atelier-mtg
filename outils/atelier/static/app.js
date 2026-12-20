@@ -438,6 +438,30 @@ function menuCompte() {
   });
 }
 menuCompte();
+// au téléphone, le clavier ouvert (la fenêtre raccourcit : telephone_site.py › interactive-widget=resizes-content) : ni
+// les onglets du bas ni le « + », qui monteraient avec lui (classe « clavier », style.css). Fermé d'un geste retour, le
+// clavier laisse la main au champ (Android) : ils reviennent quand même. Entrée dans un champ de recherche le ferme.
+const CHAMP_TEXTE = "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea";
+{
+  let pleine = 0, large = 0;
+  const clavier = () => {
+    const h = Math.min(innerHeight, window.visualViewport ? visualViewport.height : innerHeight);
+    if (innerWidth !== large) { large = innerWidth; pleine = 0; }        // tourné : une autre hauteur pleine
+    pleine = Math.max(pleine, h);
+    const champ = !!document.activeElement && document.activeElement.matches(CHAMP_TEXTE);
+    document.documentElement.classList.toggle("clavier", champ && h < pleine - 150);
+  };
+  addEventListener("resize", clavier);
+  if (window.visualViewport) visualViewport.addEventListener("resize", clavier);
+  document.addEventListener("focusin", () => setTimeout(clavier, 300));
+  document.addEventListener("focusout", () => setTimeout(clavier, 0));
+  clavier();
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || !document.documentElement.classList.contains("telephone")) return;
+    const c = ev.target;
+    if (c.matches && c.matches('input[type="search"]:not([role="combobox"])')) setTimeout(() => c.blur(), 0);
+  });
+}
 // connecté (classe « connecte », posée avant l'affichage : pages.TETE_COMPTE), sur la page d'un autre : sa navigation à
 // lui, celle de l'appli (en haut ; au téléphone, ses écrans en bas). Sans compte, la barre du site (Connexion, Créer un
 // compte : pages.py, telephone_site.py › voir, site_atelier.py › inserer), et au téléphone ses écrans en bas
@@ -2698,6 +2722,8 @@ function optionsGenerales(el, o) {
 // W, U, B, R, G, bicolores, multicolores, incolores, puis les terrains
 const COLONNES_COLLECTION = [["couleur", "Coul."], ["nom", "Nom VO"], ["nomfr", "Nom VF"], ["type", "Type"], ["ccm", "Coût"], ["ou", "Où"], ["n", "Qté"], ["prix", "Prix"]];
 const TRI_COLLECTION_DESC = { prix: true, n: true };        // sens naturel : les plus chères, les plus nombreuses d'abord
+// « Trier par » (téléphone et vue Images : pas d'en-têtes), les mêmes tris que les en-têtes
+const TRIS_COLLECTION = [["couleur", "Couleur"], ["nom", "Nom VO"], ["nomfr", "Nom VF"], ["type", "Type"], ["ccm", "Coût"], ["ou", "Où"], ["n", "Quantité"], ["prix", "Prix"]];
 // cartes par page des listes (recherche, classeur, suggestions) : un seul réglage, choisi en bas de liste
 const PAR_PAGE_CHOIX = [30, 60, 120, 240];                  // 30 : comme Magic-Ville ; mêmes valeurs côté serveur (recherche.py)
 const parPage = () => { const n = +PREF.get("par-page", 30); return PAR_PAGE_CHOIX.includes(n) ? n : 30; };
@@ -2939,8 +2965,13 @@ async function ecranCollection(el, params) {
       <div class="rch-entete">
         <div class="rch-compte"><strong>${sepMilliers(n)} carte${n > 1 ? "s" : ""}</strong> <span class="muet">· ${euros(vus.reduce((t, x) => t + (x.prix || 0) * x.n, 0))}</span></div>
         ${paginationRch(r)}
-        <div class="rch-outils"><div class="segments" role="group" aria-label="Affichage">${[["liste", "Liste"], ["images", "Images"]].map(([k, l]) =>
-          `<button type="button" data-vue="${k}" class="${(k === "images") === vueImages ? "actif" : ""}" aria-pressed="${(k === "images") === vueImages}">${l}</button>`).join("")}</div></div>
+        <div class="rch-outils col-outils">
+          <label class="petit muet">Trier par <select class="champ champ-petit" id="col-tri">${TRIS_COLLECTION.map(([k, l]) =>
+            `<option value="${k}" ${tri === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <button type="button" class="btn btn-petit" id="col-sens" title="Inverser l'ordre" aria-label="Inverser l'ordre">${sens === "desc" ? "↓" : "↑"}</button>
+          <div class="segments col-vue" role="group" aria-label="Affichage">${[["liste", "Liste", "liste"], ["images", "Images", "grille"]].map(([k, l, i]) =>
+            `<button type="button" data-vue="${k}" class="${(k === "images") === vueImages ? "actif" : ""}" aria-pressed="${(k === "images") === vueImages}" aria-label="${l}">${ico(i)}<span class="seg-txt">${l}</span></button>`).join("")}</div>
+        </div>
       </div>
       ${vus.length ? `<div class="rch-liste ${vueImages ? "etale" : "avec-images col-table"}">${vueImages ? "" : entete}${vus.slice(debut, debut + par)
         .map((x, j) => (vueImages ? carteImageCollection : ligneCollection)(x, debut + j)).join("")}</div>`
@@ -3035,16 +3066,18 @@ async function ecranCollection(el, params) {
   });
   let minuteur;
   champ.oninput = () => { clearTimeout(minuteur); minuteur = setTimeout(() => { s.q = champ.value; page = 1; adresse(); rendre(); }, 120); };
+  const trier = (k) => {                                     // un autre tri (dans son sens naturel), ou le même inversé
+    if (k === tri) sens = sens === "desc" ? "asc" : "desc";
+    else { tri = k; sens = TRI_COLLECTION_DESC[tri] ? "desc" : "asc"; }
+    PREF.set("tri-collection", tri);
+    PREF.set("sens-collection", sens);
+    page = 1;
+    rendre();
+  };
   res.onclick = async (ev) => {
     const c = ev.target.closest(".rch-col");
-    if (c) {                                                 // en-tête : trier, ou inverser l'ordre
-      if (c.dataset.tri === tri) sens = sens === "desc" ? "asc" : "desc";
-      else { tri = c.dataset.tri; sens = TRI_COLLECTION_DESC[tri] ? "desc" : "asc"; }
-      PREF.set("tri-collection", tri);
-      PREF.set("sens-collection", sens);
-      page = 1;
-      return rendre();
-    }
+    if (c) return trier(c.dataset.tri);                      // en-tête : trier, ou inverser l'ordre
+    if (ev.target.closest("#col-sens")) return trier(tri);
     const v = ev.target.closest("[data-vue]");
     if (v) { vueImages = v.dataset.vue === "images"; PREF.set("vue-collection", v.dataset.vue); return rendre(); }
     const p = ev.target.closest("[data-page]");
@@ -3066,6 +3099,7 @@ async function ecranCollection(el, params) {
     if (o) ficheRecherche(+o.closest("[data-i]").dataset.i, { liste: vus, deck: null });
   };
   res.onchange = (ev) => {
+    if (ev.target.id === "col-tri") return trier(ev.target.value);
     if (ev.target.matches("[data-par-page]")) { PREF.set("par-page", ev.target.value); page = 1; return rendre(); }
     if (!ev.target.matches(".rch-page")) return;
     page = +ev.target.value || 1;
