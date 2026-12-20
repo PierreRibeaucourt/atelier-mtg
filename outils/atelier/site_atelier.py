@@ -146,6 +146,20 @@ OUTILS = [
                           "améliorent sa base de mana. Gratuit, sans compte.")),
     ]),
 ]
+# leurs images de partage (og:image) : dans les captures (SOURCE_CAPTURES), faites par outils/images_outils.py ; la page
+# /fr/outils/ « outils.jpg », un outil « outil-<adresse>.jpg », la recherche avancée « outil-recherche.jpg »
+IMAGE_OUTILS = "outils.jpg"
+IMAGE_RECHERCHE = "outil-recherche.jpg"
+
+
+def image_outil(o):
+    return f'outil-{o["adresse"]}.jpg'
+
+
+def images_outils():
+    return [IMAGE_OUTILS, IMAGE_RECHERCHE] + [image_outil(o) for _, liste in OUTILS for o in liste if o["bloc"]]
+
+
 TITRE_OUTILS = "Outils gratuits pour construire un deck Commander"
 DESCRIPTION_OUTILS = ("Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse et le bracket d'un deck : "
                       "les outils de l'Atelier MTG, gratuits et sans compte.")
@@ -398,6 +412,7 @@ def captures(dossier, rendu, chemin="../a-propos/"):
     if len(noms) < 3:
         raise SystemExit(f"Captures introuvables dans la page pré-rendue ({SOURCE_CAPTURES}).")
     noms.add(partage.IMAGE_ATELIER.rsplit("/", 1)[1])
+    noms.update(images_outils())
     d = os.path.join(dossier, "a-propos")
     os.makedirs(d, exist_ok=True)
     for nom in sorted(noms):
@@ -729,7 +744,8 @@ def page_recherche(dossier):
     téléchargée par le navigateur du visiteur."""
     d = os.path.join(dossier, "recherche")                            # dossier : fr/
     entete = dict(titre=TITRE_RECHERCHE, description=DESCRIPTION_RECHERCHE, url=SITE + "recherche/",
-                  image=partage.IMAGE_ATELIER, alt=partage.ALT_ATELIER, indexer=True, tete=[fil_recherche()])
+                  image=CAPTURES + IMAGE_RECHERCHE, alt="Recherche avancée de cartes Magic, outil gratuit de l'Atelier MTG",
+                  indexer=True, tete=[fil_recherche()])
     partage._page(d, donnees_recherche(), entete)
     inserer(d, pre_rendre(d, 'id="moteur"'), installation="../#installation", classe="vue vue-large", ecran="recherche")
 
@@ -805,12 +821,12 @@ def outils(fr):
          "inLanguage": "fr", "isPartOf": site, "mainEntity": {"@type": "ItemList", "itemListElement": [
              {"@type": "ListItem", "position": i + 1, "url": u} for i, u in enumerate(items)]}},
         {"@type": "BreadcrumbList", "itemListElement": fil}]})
-    entete = dict(titre=TITRE_OUTILS + " | Atelier MTG", description=DESCRIPTION_OUTILS, url=url, image=partage.IMAGE_ATELIER,
-                  alt=partage.ALT_ATELIER, indexer=True, tete=[ld])
+    entete = dict(titre=TITRE_OUTILS + " | Atelier MTG", description=DESCRIPTION_OUTILS, url=url, image=CAPTURES + IMAGE_OUTILS,
+                  alt="Les outils Commander gratuits de l'Atelier MTG", indexer=True, tete=[ld])
     page_fixe(fr, "outils", "outils", entete, corps, "outils")
     for _, liste in OUTILS:
         for o in (x for x in liste if x["bloc"]):
-            u = f'{url}{o["adresse"]}/'
+            u, image = f'{url}{o["adresse"]}/', CAPTURES + image_outil(o)
             corps = ('<article class="a-propos art outil-page">' + _fil(("Atelier MTG", "/fr/"), ("Outils", OUTILS_CHEMIN))
                      + f'<h1>{html_.escape(o["nom"], False)}</h1><p class="outil-chapo">{html_.escape(o["description"], False)}</p>'
                      f'<div class="art-corps"><div class="bloc" data-bloc="{o["bloc"]}"></div></div>'
@@ -819,11 +835,11 @@ def outils(fr):
                 {"@type": "WebApplication", "@id": u + "#outil", "name": o["nom"], "url": u, "description": o["description"],
                  "inLanguage": "fr", "applicationCategory": "GameApplication", "operatingSystem": "Tous (navigateur)",
                  "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
-                 "isPartOf": site, "author": {"@id": AUTEUR["@id"]}, "about": MAGIC},
+                 "image": image, "isPartOf": site, "author": {"@id": AUTEUR["@id"]}, "about": MAGIC},
                 {"@type": "BreadcrumbList", "itemListElement": fil + [
                     {"@type": "ListItem", "position": 3, "name": o["nom"], "item": u}]}]})
             entete = dict(titre=f'{o["titre"]} | Atelier MTG', description=o["description"], url=u,
-                          image=partage.IMAGE_ATELIER, alt=partage.ALT_ATELIER, indexer=True, tete=[ld])
+                          image=image, alt=f'{o["nom"]} : outil Commander gratuit de l\'Atelier MTG', indexer=True, tete=[ld])
             page_fixe(fr, os.path.join("outils", o["adresse"]), "outil", entete, corps, "outils")
 
 

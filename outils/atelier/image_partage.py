@@ -182,3 +182,50 @@ def image_accueil(chemin, titre, sous_titre, images, arts):
             im.alpha_composite(b, (x0 + i * pas, 215 + round(abs(angles[i]) * 3)))
     _marque(im, pastille=bool(cartes))
     _enregistrer(im, chemin)
+
+
+def _lignes(d, texte, taille, largeur, mini=48):
+    """Le titre sur une ligne, sinon sur deux, coupé là où elles sont le plus égales (« Bracket / d'un deck ») :
+    (police, lignes) ; la police rapetisse s'il le faut."""
+    mots = texte.split()
+    while True:
+        f = _police(True, taille)
+        w = lambda t: d.textlength(t, font=f)                     # noqa: E731
+        if w(texte) <= largeur:
+            return f, [texte]
+        coupes = [(" ".join(mots[:i]), " ".join(mots[i:])) for i in range(1, len(mots))]
+        coupes = [c for c in coupes if max(map(w, c)) <= largeur]
+        if coupes or taille <= mini:
+            return f, list(min(coupes, key=lambda c: max(map(w, c)))) if coupes else [texte]
+        taille -= 2
+
+
+def image_outil(chemin, titre, sous_titre, images, art, sur_titre="Commander · outil gratuit"):
+    """Une page des outils du site (site_atelier.py › OUTILS), dans le style des images à la une des articles :
+    l'illustration floutée, le titre à gauche, trois cartes en éventail à droite, la marque en bas ; tout dans la zone
+    que gardent les recadrages 16:9 et 16:10 (x de 96 à 1104)."""
+    im = _fond(_image(art)).convert("RGBA")
+    cartes = [x for x in (_image(u) for u in images[:3]) if x]
+    x0, haut = 846, 346
+    for c, ang, dx, dy in zip(cartes, (8, 0, -8), (-106, 0, 106), (22, 0, 22)):
+        k = _carte(c, haut, ang)
+        im.alpha_composite(k, (x0 + dx - k.width // 2, (H - k.height) // 2 + dy + 6))
+    d = ImageDraw.Draw(im)
+    x, y, larg = 110, 120, 470
+    d.text((x, y), sur_titre.upper(), font=_police(True, 26), fill=ACCENT)
+    y += 50
+    f, lignes = _lignes(d, titre, 74, larg)
+    for ligne in lignes:
+        d.text((x, y), ligne, font=f, fill=(255, 255, 255))
+        y += round(f.size * 84 / 74)
+    y += 14
+    f = _ajuste(d, sous_titre, False, 32, larg + 20, 24)
+    d.text((x, y), sous_titre, font=f, fill=(225, 220, 212))
+    y += 70
+    for i, k in enumerate("WUBRG"):
+        cx = x + i * 46
+        d.ellipse((cx, y, cx + 34, y + 34), fill=PIPS[k], outline=(255, 255, 255), width=2)
+    # la marque sous le texte : à droite, elle sortirait du recadrage 16:10
+    im.alpha_composite(_chaudron(34), (x, H - 92))
+    d.text((x + 44, H - 90), "Atelier MTG", font=_police(True, 26), fill=(236, 232, 226))
+    _enregistrer(im, chemin)
