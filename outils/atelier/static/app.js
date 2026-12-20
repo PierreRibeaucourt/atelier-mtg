@@ -379,9 +379,14 @@ const pseudoLocal = () => { try { return (JSON.parse(localStorage.getItem("ateli
 // la page d'accueil du site : une seule adresse d'accueil, qui montre la présentation à qui n'a pas de compte, et renvoie
 // ici qui en a un (site_atelier.py › ACCUEIL_CONNECTE)
 const ADRESSE_ACCUEIL = "/fr/";
+// la recherche aussi : celle de l'appli s'affiche à l'adresse de la recherche du site, qui renvoie ici qui a un compte
+// (site_atelier.py › RECHERCHE_CONNECTE) ; sans compte (appli d'avant les comptes), elle reste à l'adresse de l'appli
+const RECHERCHE_SITE = "/fr/recherche/";                // la recherche de cartes du site, ouverte à tous
+const jetonLocal = () => { try { return !!(JSON.parse(localStorage.getItem("atelier-compte") || "null") || {}).jeton; } catch (_) { return false; } };
 function adresseDeRoute(h) {
   const p = pseudoLocal(), r = String(h || "").replace(/^#\/?/, "");
   if (r === "accueil") return ADRESSE_ACCUEIL;
+  if (/^recherche([?]|$)/.test(r) && jetonLocal()) return RECHERCHE_SITE + "#/" + r;
   if (!p) return CHEMIN_APPLI + "#/" + r;
   if (!r) return `/decks/${p}/`;
   const m = r.match(/^deck\/([^/?]+)\/?(.*)$/s);
@@ -391,6 +396,7 @@ function adresseDeRoute(h) {
 function routeDepuisAdresse() {
   const h = location.hash, r = h.replace(/^#\/?/, "");
   if (SITE_APPLI && !h && [CHEMIN_APPLI, ADRESSE_ACCUEIL].includes(location.pathname)) return "#/accueil";
+  if (SITE_APPLI && !h && location.pathname === RECHERCHE_SITE) return "#/recherche";
   if (!SITE_APPLI || location.pathname.startsWith(CHEMIN_APPLI)) return h;
   const m = location.pathname.match(/^\/decks\/[^/]+\/(?:([^/]+)\/)?$/);
   if (!m || ECRANS_APPLI_ROUTE.has(r.split(/[/?]/)[0])) return h;
@@ -466,15 +472,14 @@ const CHAMP_TEXTE = "input:not([type=checkbox]):not([type=radio]):not([type=rang
 // lui, celle de l'appli (en haut ; au téléphone, ses écrans en bas). Sans compte, la barre du site (Connexion, Créer un
 // compte : pages.py, telephone_site.py › voir, site_atelier.py › inserer), et au téléphone ses écrans en bas
 const CHEZ_UN_AUTRE = !!PARTAGE && !SITE_ATELIER && document.documentElement.classList.contains("connecte");
-const RECHERCHE_SITE = "/fr/recherche/";                // la recherche de cartes du site, ouverte à tous
 if (PARTAGE) {
-  // la barre de tout le site (static/index.html) : connecté, ses decks, sa collection et la recherche sont dans son appli
+  // la barre de tout le site (static/index.html) : connecté, ses decks et sa collection sont dans son appli ; la recherche
+  // a la même adresse pour tous (connecté, elle montre celle de l'appli)
   if (CHEZ_UN_AUTRE) {
     $(".logo").href = ACCUEIL_ATELIER;
-    for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-decks", "#/"], ["#lien-classeur", "#/collection"]]) $(id).href = MES_DECKS_URL + h;
-  } else if (SITE_ATELIER && document.documentElement.classList.contains("connecte")) $("#lien-recherche").href = MES_DECKS_URL + "#/recherche";
-  else if (PARTAGE.recherche) $("#lien-recherche").href = PARTAGE.recherche;
-  else $("#lien-recherche").href = RECHERCHE_SITE;                    // la page d'un deck : celle du site
+    for (const [id, h] of [["#lien-decks", "#/"], ["#lien-classeur", "#/collection"]]) $(id).href = MES_DECKS_URL + h;
+  }
+  $("#lien-recherche").href = PARTAGE.recherche || RECHERCHE_SITE;
 }
 // en bas de toutes les pages en ligne (site, decks, appli ; pas dans l'Atelier du PC), le même pied
 if (PARTAGE || SITE_APPLI) $(".cadre").insertAdjacentHTML("afterend", piedSite());

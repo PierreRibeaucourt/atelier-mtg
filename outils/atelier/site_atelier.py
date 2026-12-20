@@ -64,6 +64,12 @@ APPLI_CHEMIN = "/mes-decks/"
 ACCUEIL_CONNECTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); '
                     'if (c && c.jeton && !location.hash && !/[?&]presentation(&|=|$)/.test(location.search)) '
                     f'location.replace("{APPLI_CHEMIN}"); }} catch (e) {{}}</script>')
+# une seule adresse pour la recherche aussi : connecté, la page de la recherche est celle de l'appli (le choix d'un deck,
+# sa collection), avec les mêmes critères, avant tout affichage (l'appli y remet l'adresse de cette page : app.js ›
+# adresseDeRoute). Sans compte, la page elle-même ; une adresse de l'appli y renvoie (telephone_site.py › habillage)
+RECHERCHE_CONNECTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); '
+                      f'if (c && c.jeton) location.replace("{APPLI_CHEMIN}" + (/^#\\/recherche([?]|$)/.test(location.hash) '
+                      '? location.hash : "#/recherche")); } catch (e) {}</script>')
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE, serveur/pages.py) : la page introuvable d'un deck privé, ouverte
 # dans un nouvel onglet depuis l'appli (Ctrl+clic), renvoie son propriétaire vers l'appli avec sa route
 ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil"
@@ -171,8 +177,7 @@ ONGLETS_SITE = [("accueil", "Accueil", "maison", "/fr/", ""),
                 ("collection", "Collection", "livre", APPLI_CHEMIN + "#/collection", "en-compte"),
                 ("outils", "Outils", "outils", OUTILS_CHEMIN, ""),
                 ("articles", "Articles", "journal", ARTICLES, "hors-compte"),
-                ("recherche", "Recherche", "chercher", "/fr/recherche/", "hors-compte"),
-                ("recherche", "Recherche", "chercher", APPLI_CHEMIN + "#/recherche", "en-compte")]
+                ("recherche", "Recherche", "chercher", "/fr/recherche/", "")]
 # le titre de l'écran en haut, au téléphone et connecté (inserer), le même que dans l'appli (app.js › barreAppli)
 TITRES_ECRANS = {"articles": "Articles", "outils": "Outils", "recherche": "Recherche avancée"}
 
@@ -745,7 +750,7 @@ def page_recherche(dossier):
     d = os.path.join(dossier, "recherche")                            # dossier : fr/
     entete = dict(titre=TITRE_RECHERCHE, description=DESCRIPTION_RECHERCHE, url=SITE + "recherche/",
                   image=CAPTURES + IMAGE_RECHERCHE, alt="Recherche avancée de cartes Magic, outil gratuit de l'Atelier MTG",
-                  indexer=True, tete=[fil_recherche()])
+                  indexer=True, tete=[RECHERCHE_CONNECTE, fil_recherche()])
     partage._page(d, donnees_recherche(), entete)
     inserer(d, pre_rendre(d, 'id="moteur"'), installation="../#installation", classe="vue vue-large", ecran="recherche")
 
