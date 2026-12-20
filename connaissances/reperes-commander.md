@@ -57,8 +57,8 @@ Partir de ce qui plaît : un style de jeu, des couleurs, une carte fétiche ou u
    6 seulement s'il arrive pour conclure.
 2. **Le deck sans lui.** Il sera tué, exilé, volé. Prévoir une dizaine de cartes qui font le même travail.
 3. **Ses couleurs.** Les symboles répétés pèsent lourd : {1}{B}{B} demande 26 sources noires pour arriver au tour 3,
-   {2}{B}{G} 16 de chaque couleur pour le tour 4. Parmi les 500 plus joués : 40% à trois couleurs, 38% à deux, 13% à une,
-   6% à cinq, 2% à quatre (souvent un duo de partenaires), 1% incolores.
+   {2}{B}{G} 16 de chaque couleur pour le tour 4. Parmi les 500 plus joués (une paire compte pour une) : 41% à trois couleurs, 37% à
+   deux, 12% à une, 7% à cinq, 2% à quatre (souvent un duo de partenaires), 1% incolores.
 4. **Simple à jouer ?** Si son plan tient en une phrase, oui. Kinnan, Bonder Prodigy ou The Gitrog Monster sont
    passionnants, mais exigeants pour débuter.
 5. **Le budget du deck.** Le prix du commandant ne dit presque rien : deux sur trois coûtent 1 € ou moins, 87% moins de
