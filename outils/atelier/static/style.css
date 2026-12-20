@@ -127,7 +127,10 @@ html[style*="--initiale"] .btn-compte .ico { display: none; }
 }
 @media (max-width: 560px) { .site-atelier #btn-installer { display: none; } }   /* et dans une fenêtre étroite, la place manque */
 .telephone .barre .btn-compte { margin-left: .15rem; order: 9; }
-/* partager un deck (app.js › modaleLien) : son lien, puis sa visibilité, une ligne par choix (44 px à toucher) */
+/* partager un deck (app.js › modaleLien) : son lien et « Copier le lien » sur une ligne, puis sa visibilité, une ligne par
+   choix (44 px à toucher) */
+#pt-url { flex: 1 1 8rem; min-width: 0; }
+#pt-copier { flex: none; }
 .pt-visibilite { border: 0; padding: 0; margin: 1rem 0 0; }
 .pt-visibilite legend { font-weight: 600; padding: 0; margin-bottom: .3rem; }
 .pt-choix { display: flex; align-items: center; gap: .65rem; min-height: 44px; cursor: pointer; }

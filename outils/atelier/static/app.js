@@ -2247,11 +2247,8 @@ async function ongletAchats(el, d, poss = null) {
   };
 }
 
-// au doigt, « Partager » ouvre le partage du téléphone (messagerie, e-mail…)
-const PARTAGE_NATIF = !!navigator.share && matchMedia("(pointer: coarse)").matches;
 // partager un deck : son adresse est le lien (chaque deck a sa page, à jour toute seule, sauf s'il est privé :
-// telephone.js › publier, partage.py › a_republier) ; au doigt, « Partager » ouvre le partage du téléphone. Sur le PC,
-// sans compte : on s'y connecte d'abord
+// telephone.js › publier, partage.py › a_republier), à copier. Sur le PC, sans compte : on s'y connecte d'abord
 const VISIBILITES = [["public", "Public", "visible par tous, sur Google aussi"], ["non-repertorie", "Non répertorié", "seulement avec le lien"],
   ["prive", "Privé", "toi seul"]];
 function modaleLien(d) {
@@ -2260,15 +2257,13 @@ function modaleLien(d) {
     const rendre = (s) => {
       const prive = s.visibilite === "prive";
       zone.innerHTML = `<div class="form-ligne">
-          <input class="champ" id="pt-url" readonly value="${esc(s.url)}" style="flex:1;min-width:200px" aria-label="Lien du deck">
-          ${PARTAGE_NATIF && !prive ? `<button class="btn btn-accent" id="pt-envoyer">${ico("partager")}Partager</button>` : ""}
-          <button class="btn ${PARTAGE_NATIF || prive ? "" : "btn-accent"}" id="pt-copier">${ico("copier")}Copier le lien</button></div>
+          <input class="champ" id="pt-url" readonly value="${esc(s.url)}" aria-label="Lien du deck">
+          <button class="btn ${prive ? "" : "btn-accent"}" id="pt-copier">${ico("copier")}Copier le lien</button></div>
         <fieldset class="pt-visibilite"><legend>Visibilité</legend>
           ${VISIBILITES.map(([v, l, x]) => `<label class="pt-choix"><input type="radio" name="pt-vis" value="${v}"${s.visibilite === v ? " checked" : ""}>
             <span><strong>${l}</strong> <span class="muet">· ${x}</span></span></label>`).join("")}
         </fieldset>`;
       $("#pt-url", zone).onclick = (ev) => ev.target.select();
-      if ($("#pt-envoyer", zone)) $("#pt-envoyer", zone).onclick = () => navigator.share({ title: d.titre, url: s.url }).catch(() => {});
       $("#pt-copier", zone).onclick = async () => {
         try { await navigator.clipboard.writeText(s.url); toast("Lien copié."); } catch (e) { erreur(e); }
       };
