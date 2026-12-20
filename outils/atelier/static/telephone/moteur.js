@@ -7,6 +7,8 @@ window.MOTEUR = (() => {
   const LIGNE = /^(?:SB:\s*)?(\d+)x?\s+(.+?)\s*(?:\[([^\]]*)\])?\s*$/;
   const ETIQUETTE = /\s*(\^[^^]*\^)\s*$/;
   const EDITION = /\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\p{L}\p{N}_★-]+))?(?:\s+\*([A-Z]+)\*)?$/u;
+  const MWS = /^\[[^\]\s]*\]\s*(.+?)(?:\s+\(\d+\))?$/;     // Magic Workstation (Magic-Ville…) : « 1 [CMR] Sol Ring », « 1 [M10] Plains (2) »
+  const CMDR = /\s*\*CMDR\*$/i;                             // le commandant de TappedOut : « 1 Edgar Markov *CMDR* »
   const SECTION = /^(?:\/\/\s*)?(commanders?|commandants?|deck|main|mainboard|main deck|sideboard|maybeboard|considering|companions?|compagnons?)\s*(?:\(\d+\))?\s*:?$/i;
   const BASES = new Set(["Mountain", "Swamp", "Island", "Plains", "Forest", "Wastes"]);
   const PLUSIEURS = /deck can have (?:any number|up to \w+) of cards named/i;
@@ -44,9 +46,16 @@ window.MOTEUR = (() => {
       const m = l.match(LIGNE);
       if (!m) { section = null; continue; }
       const tags = (m[3] || "").split(",").map((t) => t.replace(/\{[^}]*\}/g, "").trim()).filter(Boolean);
-      if (l.toUpperCase().startsWith("SB:") && !tags.includes("Commander")) tags.unshift("Commander");
-      if (section && !tags.includes(section)) tags.unshift(section);
+      const sb = l.toUpperCase().startsWith("SB:");
+      if (sb && !tags.includes("Commander")) tags.unshift("Commander");
+      if (section && !tags.includes(section) && !(sb && section === "Maybeboard")) tags.unshift(section);   // « // Sideboard » puis « SB: »
       let nom = m[2].trim(), edition = null;
+      const mws = nom.match(MWS);
+      if (mws) nom = mws[1];
+      if (CMDR.test(nom)) {
+        nom = nom.replace(CMDR, "");
+        if (!tags.includes("Commander")) tags.unshift("Commander");
+      }
       const ed = nom.match(EDITION);
       if (ed) {
         nom = nom.slice(0, ed.index).trim();

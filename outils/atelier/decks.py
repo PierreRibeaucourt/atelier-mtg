@@ -18,6 +18,8 @@ CORBEILLE = "Corbeille Atelier"          # decks supprimés depuis l'Atelier (r�
 LIGNE = re.compile(r"^(?:SB:\s*)?(\d+)x?\s+(.+?)\s*(?:\[([^\]]*)\])?\s*$")
 ETIQUETTE = re.compile(r"\s*(\^[^^]*\^)\s*$")
 EDITION = re.compile(r"\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([\w★-]+))?(?:\s+\*([A-Z]+)\*)?$")   # « (cmm) 410 *F* » : l'impression choisie
+MWS = re.compile(r"^\[[^\]\s]*\]\s*(.+?)(?:\s+\(\d+\))?$")   # Magic Workstation (Magic-Ville…) : « 1 [CMR] Sol Ring », « 1 [M10] Plains (2) »
+CMDR = re.compile(r"\s*\*CMDR\*$", re.I)                      # le commandant de TappedOut : « 1 Edgar Markov *CMDR* »
 VISUELS = "visuels.json"   # langue des impressions choisies dans l'Atelier, qu'Archidekt ne note pas : {"ima/205": "fr"}
 NOM_INTERDIT = re.compile(r'[<>:"/\\|?*]')
 # titres de section des exports (MTG Arena, Moxfield, ManaBox) : « Commander », « // Sideboard », « Deck (99) »
@@ -43,8 +45,9 @@ def lire(path):
 
 
 def lire_lignes(lignes):
-    """Lit une liste Archidekt, Moxfield ou MTG Arena (« 1x Nom (set) 123 [Tags] », « 1 Nom », « SB: 1 Nom »), et les
-    exports en sections (« Commander », « Deck », « Sideboard », avec ou sans « // ») : la section donne le tag."""
+    """Lit une liste Archidekt, Moxfield ou MTG Arena (« 1x Nom (set) 123 [Tags] », « 1 Nom », « SB: 1 Nom »), les
+    fichiers de Magic-Ville (Apprentice : « 1 Nom » et « SB: 1 Commandant » ; MWS : « 1 [set] Nom »), et les exports en
+    sections (« Commander », « Deck », « Sideboard », avec ou sans « // ») : la section donne le tag."""
     entrees, cmd_comment, section, reserve, dernier_bloc = [], None, None, [], []
     for ligne in lignes:
         l = ligne.strip()
@@ -74,11 +77,19 @@ def lire_lignes(lignes):
             continue
         tags = [re.sub(r"\{[^}]*\}", "", t).strip() for t in (m.group(3) or "").split(",")]   # « Maybeboard{noDeck} »
         tags = [t for t in tags if t]
-        if l.upper().startswith("SB:") and "Commander" not in tags:
+        sb = l.upper().startswith("SB:")
+        if sb and "Commander" not in tags:
             tags.insert(0, "Commander")
-        if section and section not in tags:
+        if section and section not in tags and not (sb and section == "Maybeboard"):      # « // Sideboard » puis « SB: »
             tags.insert(0, section)
         nom, edition = m.group(2).strip(), None
+        mws = MWS.match(nom)
+        if mws:
+            nom = mws.group(1)
+        if CMDR.search(nom):
+            nom = CMDR.sub("", nom)
+            if "Commander" not in tags:
+                tags.insert(0, "Commander")
         ed = EDITION.search(nom)
         if ed:
             nom = nom[:ed.start()].strip()

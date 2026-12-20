@@ -1584,11 +1584,16 @@ function modaleNouveauDeck() {
 // plusieurs decks d'un coup, exportés d'une autre appli (ManaBox, Moxfield, Archidekt…) : un fichier par deck, qui lui
 // donne son nom. Déjà montés (coché) : leurs cartes sont notées comme là, dans l'onglet Achats.
 // sur le PC, aussi le fichier « Enregistrer dans un fichier » de l'appli : tous ses decks d'un coup (decks.importer_appli)
-const CHOIX_IMPORT = `Choisir les fichiers (.txt ou .csv, un par deck${PC || TELEPHONE ? ", ou la sauvegarde de l'appli" : ""})`;
+const CHOIX_IMPORT = `Choisir les fichiers (.txt, .csv, .dec ou .mwDeck, un par deck${PC || TELEPHONE ? ", ou la sauvegarde de l'appli" : ""})`;
+// le texte d'un fichier : UTF-8, sinon Windows-1252 (les vieux formats, .dec d'Apprentice, .mwDeck de Magic Workstation)
+async function texteFichier(f) {
+  const o = await f.arrayBuffer();
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(o); } catch (_) { return new TextDecoder("windows-1252").decode(o); }
+}
 function modaleImportDecks() {
   ouvrirModale(`
     <h2>Importer des decks</h2>
-    <label class="import-zone"><input type="file" class="fichier-cache" id="im-fichiers" multiple accept=".txt,.csv,text/plain,text/csv${PC || TELEPHONE ? ",.json,application/json" : ""}">
+    <label class="import-zone"><input type="file" class="fichier-cache" id="im-fichiers" multiple accept=".txt,.csv,.dec,.mwdeck,text/plain,text/csv${PC || TELEPHONE ? ",.json,application/json" : ""}">
       ${ico("dossier")}<span id="im-choix">${CHOIX_IMPORT}</span></label>
     <label class="petit"><input type="checkbox" id="im-montes" checked> Decks déjà montés</label>
     <div id="im-res"></div>
@@ -1596,7 +1601,7 @@ function modaleImportDecks() {
     let fichiers = [];
     const ok = $("#ok", b);
     $("#im-fichiers", b).onchange = async (ev) => {
-      fichiers = await Promise.all([...ev.target.files].map(async (f) => ({ nom: f.name, texte: await f.text() })));
+      fichiers = await Promise.all([...ev.target.files].map(async (f) => ({ nom: f.name, texte: await texteFichier(f) })));
       $("#im-choix", b).textContent = fichiers.length
         ? `${fichiers.length} fichier${fichiers.length > 1 ? "s" : ""} : ${fichiers.map((f) => f.nom).join(", ")}`
         : CHOIX_IMPORT;
@@ -7893,9 +7898,10 @@ function chargerGabarit() {
     return { trouver: (n) => parNom.get(cle(n)) || parNom.get(cle(String(n).replace(/\s*\/+\s*/, " // "))) || null, date: d.date };
   })().catch((e) => { indexGabarit = null; throw e; }));
 }
-// une liste de Moxfield, Archidekt, MTG Arena, MTGO… : [{n, nom, cmd}] (les sections « Sideboard », « Maybeboard » écartées).
-// Le commandant comme la page du deck le trouve (moteur.js › lireLignes) : section « Commander », étiquette [Commander]
-// d'Archidekt, « SB: » de MTGO, « // Commandant : … », sinon 1 ou 2 cartes seules en réserve ou dans le dernier paragraphe.
+// une liste de Moxfield, Archidekt, MTG Arena, MTGO, Magic-Ville (Apprentice, MWS : « 1 [set] Nom »)… : [{n, nom, cmd}] (les
+// sections « Sideboard », « Maybeboard » écartées). Le commandant comme la page du deck le trouve (moteur.js › lireLignes) :
+// section « Commander », étiquette [Commander] d'Archidekt, « SB: » de MTGO et Magic-Ville, « *CMDR* » de TappedOut,
+// « // Commandant : … », sinon 1 ou 2 cartes seules en réserve ou dans le dernier paragraphe.
 function lireListeArticle(texte) {
   const res = [], reserve = [];
   let section = "", commentaire = "", bloc = [];
@@ -7911,9 +7917,10 @@ function lireListeArticle(texte) {
     }
     const m = l.match(/^(SB:\s*)?(\d+)\s*x?\s+(.+)$/i) || [null, "", "1", l];
     const nom = m[3].replace(/\s*\^[^^]*\^\s*$/, "").replace(/\s*\[[^\]]*\]\s*$/, "").replace(/\s*\*[A-Z]+\*\s*$/, "")
-      .replace(/\s+\([A-Za-z0-9]{2,6}\)(?:\s+[\p{L}\p{N}_★-]+)?\s*$/u, "").trim();
+      .replace(/\s+\([A-Za-z0-9]{2,6}\)(?:\s+[\p{L}\p{N}_★-]+)?\s*$/u, "").replace(/^\[[^\]\s]*\]\s*(.+?)(?:\s+\(\d+\))?$/, "$1").trim();
     if (!nom) continue;
-    const e = { n: parseInt(m[2], 10) || 1, nom, cmd: section.startsWith("command") || !!m[1] || /\[[^\]]*\bcommander\b/i.test(m[3]) };
+    const e = { n: parseInt(m[2], 10) || 1, nom, cmd: section.startsWith("command") || !!m[1] || /\[[^\]]*\bcommander\b/i.test(m[3])
+      || /\*CMDR\*\s*$/i.test(m[3]) };
     if (/\[[^\]]*\b(?:maybeboard|sideboard|considering)\b/i.test(m[3])) continue;     // Archidekt : « [Maybeboard] »
     if (/^(sideboard|maybeboard|considering)/.test(section)) { reserve.push(e); continue; }
     res.push(e);

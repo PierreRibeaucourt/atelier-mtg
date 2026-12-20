@@ -101,8 +101,8 @@ NOMS_COULEURS = {"W": "blanc", "U": "bleu", "B": "noir", "R": "rouge", "G": "ver
 
 # ---------------------------------------------------------------- une liste collée (lireListeArticle)
 def lire_liste(texte):
-    """Une liste de Moxfield, Archidekt, MTG Arena, MTGO… : [{n, nom, cmd}], sans réserve ni Maybeboard ; le commandant
-    comme app.js › lireListeArticle le trouve."""
+    """Une liste de Moxfield, Archidekt, MTG Arena, MTGO, Magic-Ville (Apprentice, MWS)… : [{n, nom, cmd}], sans réserve
+    ni Maybeboard ; le commandant comme app.js › lireListeArticle le trouve."""
     res, reserve, bloc = [], [], []
     section, commentaire = "", ""
     for l in str(texte or "").split("\n"):
@@ -125,11 +125,12 @@ def lire_liste(texte):
         nom = re.sub(r"\s*\^[^^]*\^\s*$", "", reste)
         nom = re.sub(r"\s*\[[^\]]*\]\s*$", "", nom)
         nom = re.sub(r"\s*\*[A-Z]+\*\s*$", "", nom)
-        nom = re.sub(r"\s+\([A-Za-z0-9]{2,6}\)(?:\s+[\w★-]+)?\s*$", "", nom).strip()
+        nom = re.sub(r"\s+\([A-Za-z0-9]{2,6}\)(?:\s+[\w★-]+)?\s*$", "", nom)
+        nom = re.sub(r"^\[[^\]\s]*\]\s*(.+?)(?:\s+\(\d+\))?$", r"\1", nom).strip()      # MWS (Magic-Ville) : « 1 [CMR] Sol Ring »
         if not nom:
             continue
         e = dict(n=int(n) or 1, nom=nom, cmd=section.startswith("command") or bool(sb)
-                 or bool(re.search(r"\[[^\]]*\bcommander\b", reste, re.I)))
+                 or bool(re.search(r"\[[^\]]*\bcommander\b", reste, re.I)) or bool(re.search(r"\*CMDR\*\s*$", reste, re.I)))
         if re.search(r"\[[^\]]*\b(?:maybeboard|sideboard|considering)\b", reste, re.I):
             continue
         if re.match(r"^(sideboard|maybeboard|considering)", section):
