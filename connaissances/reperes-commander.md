@@ -183,7 +183,9 @@ L'article « Quels terrains jouer dans son deck Commander ? » et ses deux outil
 
 - **Les incontournables** : Command Tower et Exotic Orchard dans presque tout deck de deux couleurs ou plus (à quatre
   joueurs, le Verger donne presque toujours vos couleurs). Path of Ancestry arrive engagé, mais donne toutes vos
-  couleurs et un regard 1.
+  couleurs et un regard 1. Reflecting Pool (environ 4,50 € depuis sa réédition) arrive dégagé et donne les couleurs de
+  vos autres terrains : très bon à trois couleurs ou plus avec beaucoup de terrains multicolores (Command Tower, City of
+  Brass, triomes), mais il ne donne aucune couleur qui vous manque et rien s'il est votre seul terrain.
 - **Peu de terrains engagés** : chacun coûte un tour. Garder ceux qui rapportent vraiment : une troisième couleur
   (triomes), un regard (temples), un recyclage (cycling lands). Gagner 1 point de vie ne suffit pas.
 - **Combien de terrains multicolores** (sur 37) : deux couleurs, 10 à 15, le reste en terrains de base ; trois couleurs,
@@ -275,7 +277,7 @@ Comment compter ses sources (Karsten) :
 | Command Tower | 1 source de chacune de ses couleurs |
 | Fetchland qui va chercher des terrains bicolores (Polluted Delta) | 1 source de chaque couleur qu'il peut chercher |
 | Fabled Passage, Evolving Wilds, pathways | 1 dans un deck à 2 couleurs, 2/3 de chaque couleur au-delà |
-| Exotic Orchard | 3/4 de chaque couleur |
+| Exotic Orchard, Reflecting Pool | 3/4 de chaque couleur |
 | Carte modale sort // terrain | 0,8 ; 1 si mythique |
 | Artefact de mana à 2 manas (Arcane Signet) | 3/4, pour les sorts de 3 manas ou plus |
 | Fellwar Stone | 1/2 de chaque couleur |

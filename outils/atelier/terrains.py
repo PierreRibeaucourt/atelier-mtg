@@ -15,7 +15,7 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : terrains-
      p: [indices dans le gabarit des sorts de pioche ou de ramp à 2 manas ou moins, d'après ses définitions (pas_cher) :
         pour sa formule du nombre de terrains]}
 couleurs : "WU"… ce que le terrain donne (une fetchland : les types qu'elle va chercher ; Thriving : sa couleur, l'autre
-est au choix), "*" : n'importe laquelle ;
+est au choix), "*" : n'importe laquelle (Reflecting Pool : celles de vos autres terrains) ;
 types, recherches et couleurs des sources : masques des types de base (Plains 1, Island 2, Swamp 4, Mountain 8, Forest 16 ;
 31 pour une source qui va chercher un terrain de base : app.js le limite aux couleurs du deck) ;
 drapeaux : 1 = seulement dans des éditions Universes Beyond ; rang : popularité EDHREC (0 : inconnue).
@@ -45,7 +45,8 @@ def couleurs_produites(o):
     cols = set()
     for a in re.findall(r"Add [^.\n]*", o):
         cols |= set(re.findall(r"\{([WUBRG])\}", a))
-        if re.search(r"any (one )?colou?r|any combination of colou?rs|in your commander's colou?r identity", a):
+        if re.search(r"any (one )?colou?r|any combination of colou?rs|in your commander's colou?r identity"
+                     r"|any type that a land you control could produce", a):
             cols.add("*")
     return cols
 

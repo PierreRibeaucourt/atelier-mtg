@@ -4680,6 +4680,8 @@ function couleursCherchees(s, basiques) {
   const nommes = TYPES_BASES_RE.filter(([, t]) => new RegExp(`\\b${t}\\b`).test(m[1])).map(([x]) => x);
   return nommes.length ? nommes : /\bbasic land|land card with a basic land type/i.test(m[1]) ? basiques : [];
 }
+// les terrains qui dépendent des autres : Exotic Orchard (ceux des adversaires), Reflecting Pool (les vôtres) : 3/4
+const SOURCES_TROIS_QUARTS = new Set(["Exotic Orchard", "Reflecting Pool"]);
 function sourcesKarsten(S, ids) {
   const basiques = Object.keys(BASIQUES).filter((x) => S.terrains.some((t) => /\bBasic\b/.test(t.info.type || "") && new RegExp(`\\b${BASIQUES[x]}\\b`).test(t.info.type || "")));
   const choix = ids.length >= 3 ? 2 / 3 : 1;
@@ -4687,7 +4689,7 @@ function sourcesKarsten(S, ids) {
   for (const t of S.terrains) {
     const s = sansRappels(t.info.texte), cherche = couleursCherchees(s, basiques);
     const parmi = /search your library for [^.]*\bbasic land/i.test(s) || estMdfcTerrain(t);   // Fabled Passage, pathways
-    const w = t.nom === "Exotic Orchard" ? 0.75 : parmi ? choix : 1;
+    const w = SOURCES_TROIS_QUARTS.has(t.nom) ? 0.75 : parmi ? choix : 1;
     for (const x of ids) if ((t.info.produit || []).includes(x) || cherche.includes(x)) res[x].terrains.push({ c: t, w });
   }
   for (const c of S.sorts) {
@@ -8139,13 +8141,14 @@ const pluriel = (n, s, p) => (n > 1 ? p : s);
 const typesEnClair = (cols, pl = false) => [...cols].map((c) => TYPES_TERRAIN[c][pl ? 3 : 2]).join(" ou ").replace(/^(.*) ou (.*) ou /, "$1, $2 ou ");
 // {v : sa valeur, raisons : ce qui la fait monter, en clair}
 // les terrains « n'importe quelle couleur » qui le font payer : dit sous leur nom
-const MALUS_TERRAIN = { "Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana" };
+const MALUS_TERRAIN = { "Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana",
+  "Reflecting Pool": "Seulement les couleurs de vos autres terrains" };
 function valeurTerrain(t, x) {
   const f = familleTerrain(t);
   const arrivee = VALEUR_TERRAIN[t.nom] ?? (typeof f[2] === "function" ? f[2](x, t) : f[2]);
   const cs = couleursTerrain(t, x), parts = cs.map((c) => x.part[c] || 0).sort((a, b) => b - a);
   let couleurs = t.fam === "pathway" ? parts[0] + .35 * (parts[1] || 0) : parts.reduce((s, p) => s + p, 0);
-  if (t.cols === "*") couleurs = 1;
+  if (t.cols === "*") couleurs = t.nom === "Reflecting Pool" ? x.copie ?? 0.9 : 1;
   if (t.fam === "cherche-base") couleurs *= .8;       // un tour de retard, et seulement un terrain de base
   const raisons = MALUS_TERRAIN[t.nom] ? [MALUS_TERRAIN[t.nom]] : [];
   let bonus = 0;
@@ -8273,8 +8276,8 @@ function sacTerrains(items, budget, places) {
 }
 
 // les sources de chaque couleur : les terrains qui la donnent, comptés comme Karsten (sourcesKarsten) : Exotic Orchard
-// 3/4, un terrain qui donne l'une ou l'autre (pathways, Fabled Passage) 2/3 à partir de trois couleurs
-const poidsTerrain = (t, ident) => (t.nom === "Exotic Orchard" ? 0.75
+// et Reflecting Pool 3/4, un terrain qui donne l'une ou l'autre (pathways, Fabled Passage) 2/3 à partir de trois couleurs
+const poidsTerrain = (t, ident) => (SOURCES_TROIS_QUARTS.has(t.nom) ? 0.75
   : ident.length >= 3 && (t.fam === "pathway" || (t.fam === "cherche-base" && t.cols === "*")) ? 2 / 3 : 1);
 function sourcesTerrains(terrains, bases, ident, fixes = {}) {
   const s = {};
@@ -8315,12 +8318,17 @@ function composerTerrains(d, T, { avec, budget, ub, possedees }) {
       && (t.fam === "thriving" ? ident.length >= 2 : t.cols.length >= 2))));
   const prixDe = (t) => (dedans.has(t.nom) || possedees.has(t.nom) ? 0 : t.prix);
   let choisis = actuels.slice(), bases = avec ? { ...d.bases } : repartirBases(places - actuels.length, actuels, ident, d.cible, null, d.fixes);
-  // le contexte d'un choix : ses terrains typés, ses terrains de base, les cartes qui vont chercher un type
+  // le contexte d'un choix : ses terrains typés, ses terrains de base, les cartes qui vont chercher un type ; copie : ce
+  // que donne Reflecting Pool, les couleurs de vos autres terrains (la chance d'avoir chacune parmi trois autres terrains
+  // en jeu, selon sa part)
   const contexte = () => {
     const typés = choisis.filter((t) => t.types).map((t) => ({ nom: t.nom, fr: nomTerrain(t), types: t.types, cols: t.cols }));
     const b = { ...bases }, nbBases = Object.values(b).reduce((s, k) => s + k, 0);
     const trouveurs = d.trouveurs.filter((y) => !T.parNom.has(y.nom) || choisis.some((t) => t.nom === y.nom));
-    return { ident, part: d.part, bases: nbBases, types: typés, trouveurs,
+    const autres = choisis.filter((t) => t.nom !== "Reflecting Pool"), nb = autres.length + nbBases + utilitaires;
+    const src = sourcesTerrains(autres, b, ident, d.fixes);
+    const copie = nb ? [...ident].reduce((v, c) => v + d.part[c] * (1 - (1 - Math.min(1, src[c] / nb)) ** 3), 0) : 0;
+    return { ident, part: d.part, bases: nbBases, types: typés, trouveurs, copie,
       typesPour: (t) => { const m = masqueCouleurs(t.cols); return [...t.cols].reduce((s, c) => s + (b[c] || 0), 0)
         + typés.filter((y) => y.nom !== t.nom && y.types & m).length; } };
   };
@@ -8489,10 +8497,12 @@ function blocTerrains(el) {
       const prix = f.l.map((t) => t.prix).filter((v) => v != null).sort((a, b) => a - b);
       const dans = f.l.filter((t) => t.prix != null && t.prix <= max).sort((a, b) => a.rk - b.rk);
       const hors = f.l.filter((t) => !(t.prix != null && t.prix <= max)).sort((a, b) => (a.prix ?? 1e9) - (b.prix ?? 1e9));
-      // un terrain par association de couleurs (le plus joué dans le budget), puis les suivants jusqu'à 3
+      // un terrain par association de couleurs (le plus joué dans le budget), puis les suivants jusqu'à 3 ; « toutes
+      // couleurs », des terrains tous différents : chacun de ceux du budget
       const ordre = [...dans, ...hors], vues = new Set(), ex = [], typé = f.l.some((t) => t.types);
+      const n = f.k === "toutes" ? Math.max(3, dans.length) : 3;
       for (const t of ordre) if (!vues.has(t.cols)) { vues.add(t.cols); ex.push(t); }
-      for (const t of ordre) if (ex.length < 3 && !ex.includes(t)) ex.push(t);
+      for (const t of ordre) if (ex.length < n && !ex.includes(t)) ex.push(t);
       ex.sort((a, b) => ordre.indexOf(a) - ordre.indexOf(b));
       const fourchette = prix.length ? (prix[0] === prix[prix.length - 1] ? euros(prix[0]) : `${euros(prix[0])} à ${euros(prix[prix.length - 1])}`) : "";
       const note = `<span class="ter-note">${virgule(Math.min(10, f.v / 10))}/10</span>`;

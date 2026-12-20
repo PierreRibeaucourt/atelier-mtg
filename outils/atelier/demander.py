@@ -346,7 +346,7 @@ def _sources_karsten(terrains, sorts, ids):
         s = _sans_rappels(t["info"].get("texte"))
         cherche = _couleurs_cherchees(s, basiques)
         parmi = bool(re.search(r"search your library for [^.]*\bbasic land", s, re.I)) or _mdfc_terrain(t)
-        w = 0.75 if t["nom"] == "Exotic Orchard" else choix if parmi else 1
+        w = 0.75 if t["nom"] in ("Exotic Orchard", "Reflecting Pool") else choix if parmi else 1     # ils dépendent des autres terrains
         for x in ids:
             if x in (t["info"].get("produit") or []) or x in cherche:
                 res[x]["terrains"].append(dict(c=t, w=w))

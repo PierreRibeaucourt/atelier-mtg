@@ -304,7 +304,10 @@ VALEUR_TERRAIN = {"Command Tower": 50, "Exotic Orchard": 40, "Mana Confluence": 
                   "Myriad Landscape": 28, "Grove of the Burnwillows": 44}
 DEGAGES = {"Prismatic Vista", "Ash Barrens", "Exotic Orchard", "Command Tower", "Mana Confluence", "City of Brass",
            "Reflecting Pool", "Grove of the Burnwillows"}
-MALUS_TERRAIN = {"Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana"}
+# les terrains qui dépendent des autres, 3/4 de source (app.js › SOURCES_TROIS_QUARTS, demander.py › _sources_karsten)
+SOURCES_TROIS_QUARTS = {"Exotic Orchard", "Reflecting Pool"}
+MALUS_TERRAIN = {"Mana Confluence": "1 PV par mana", "City of Brass": "1 blessure par mana",
+                 "Reflecting Pool": "Seulement les couleurs de vos autres terrains"}
 
 
 def famille_terrain(t):
@@ -375,7 +378,7 @@ def valeur_terrain(t, x):
     else:
         couleurs = sum(parts)
     if t["cols"] == "*":
-        couleurs = 1
+        couleurs = (x.get("copie", 0.9) if t["nom"] == "Reflecting Pool" else 1)
     if t["fam"] == "cherche-base":
         couleurs *= .8
     raisons = [MALUS_TERRAIN[t["nom"]]] if t["nom"] in MALUS_TERRAIN else []
@@ -540,7 +543,7 @@ def sac_terrains(items, budget, places):
 
 
 def poids_terrain(t, ident):
-    return 0.75 if t["nom"] == "Exotic Orchard" else 2 / 3 if len(ident) >= 3 and (
+    return 0.75 if t["nom"] in SOURCES_TROIS_QUARTS else 2 / 3 if len(ident) >= 3 and (
         t["fam"] == "pathway" or (t["fam"] == "cherche-base" and t["cols"] == "*")) else 1
 
 
@@ -602,7 +605,12 @@ def composer_terrains(d, T, avec, budget, ub, possedees):
         def types_pour(t):
             m = masque_couleurs(t["cols"])
             return sum(b.get(c) or 0 for c in t["cols"]) + sum(1 for y in types if y["nom"] != t["nom"] and y["types"] & m)
-        return dict(ident=ident, part=d["part"], bases=nb_bases, types=types, trouveurs=trouveurs,
+        # Reflecting Pool : les couleurs de vos autres terrains (la chance d'avoir chacune parmi trois autres terrains en jeu)
+        autres_t = [t for t in choisis if t["nom"] != "Reflecting Pool"]
+        nb = len(autres_t) + nb_bases + utilitaires
+        src = sources_terrains(autres_t, b, ident, d["fixes"])
+        copie = sum(d["part"][c] * (1 - (1 - min(1, src[c] / nb)) ** 3) for c in ident) if nb else 0
+        return dict(ident=ident, part=d["part"], bases=nb_bases, types=types, trouveurs=trouveurs, copie=copie,
                     types_pour=types_pour)
     for _ in range(3):
         x = contexte()
@@ -652,8 +660,9 @@ def familles(couleurs, prix_max=5, ub=False):
             if t["cols"] not in vues:
                 vues.add(t["cols"])
                 ex.append(t)
+        n = max(3, len(dans)) if f["k"] == "toutes" else 3           # « toutes couleurs » : chacun de ceux du budget
         for t in ordre:
-            if len(ex) < 3 and t not in ex:
+            if len(ex) < n and t not in ex:
                 ex.append(t)
         ex.sort(key=lambda t: ordre.index(t))
         fourchette = "" if not prix else euros(prix[0]) if prix[0] == prix[-1] else f"{euros(prix[0])} à {euros(prix[-1])}"
