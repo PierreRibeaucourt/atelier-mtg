@@ -2,6 +2,7 @@
 
 Page d'un deck : l'illustration du commandant en fond, sa carte (deux en éventail pour des partenaires) et les chiffres du deck.
 Racine du site : les cartes des commandants des decks partagés.
+Pages des outils du site : le nom de l'outil et une capture de l'outil, sur le fond d'atelier.jpg (outils/images_outils.py).
 En JPEG : les messageries n'affichent pas les aperçus trop lourds (WhatsApp, au-delà d'environ 300 Ko).
 """
 import io
@@ -13,7 +14,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 L, H = 1200, 630
 ACCENT, BORD = (249, 115, 22), (154, 52, 18)
 PIPS = {"W": (248, 246, 216), "U": (14, 104, 171), "B": (60, 52, 48), "R": (211, 32, 42), "G": (0, 115, 62), "C": (190, 186, 182)}
-POLICES = {True: ["segoeuib.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"], False: ["segoeui.ttf", "DejaVuSans.ttf", "Arial.ttf"]}
+POLICES = {True: ["segoeuib.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"], False: ["segoeui.ttf", "DejaVuSans.ttf", "Arial.ttf"],
+           "noir": ["seguibl.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"],          # gras appuyé, semi-gras
+           "demi": ["seguisb.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"]}
 
 
 def _police(gras, taille):
@@ -184,48 +187,130 @@ def image_accueil(chemin, titre, sous_titre, images, arts):
     _enregistrer(im, chemin)
 
 
-def _lignes(d, texte, taille, largeur, mini=48):
-    """Le titre sur une ligne, sinon sur deux, coupé là où elles sont le plus égales (« Bracket / d'un deck ») :
-    (police, lignes) ; la police rapetisse s'il le faut."""
+def _deux_lignes(d, texte, f, largeur):
+    """Une ligne si elle tient, sinon deux, coupées là où elles sont le plus égales (« Bracket / d'un deck »)."""
+    if d.textlength(texte, font=f) <= largeur:
+        return [texte]
     mots = texte.split()
-    while True:
-        f = _police(True, taille)
-        w = lambda t: d.textlength(t, font=f)                     # noqa: E731
-        if w(texte) <= largeur:
-            return f, [texte]
-        coupes = [(" ".join(mots[:i]), " ".join(mots[i:])) for i in range(1, len(mots))]
-        coupes = [c for c in coupes if max(map(w, c)) <= largeur]
-        if coupes or taille <= mini:
-            return f, list(min(coupes, key=lambda c: max(map(w, c)))) if coupes else [texte]
-        taille -= 2
+    coupes = [(" ".join(mots[:i]), " ".join(mots[i:])) for i in range(1, len(mots))]
+    return list(min(coupes, key=lambda c: max(d.textlength(t, font=f) for t in c))) if coupes else [texte]
 
 
-def image_outil(chemin, titre, sous_titre, images, art, sur_titre="Commander · outil gratuit"):
-    """Une page des outils du site (site_atelier.py › OUTILS), dans le style des images à la une des articles :
-    l'illustration floutée, le titre à gauche, trois cartes en éventail à droite, la marque en bas ; tout dans la zone
-    que gardent les recadrages 16:9 et 16:10 (x de 96 à 1104)."""
-    im = _fond(_image(art)).convert("RGBA")
-    cartes = [x for x in (_image(u) for u in images[:3]) if x]
-    x0, haut = 846, 346
-    for c, ang, dx, dy in zip(cartes, (8, 0, -8), (-106, 0, 106), (22, 0, 22)):
-        k = _carte(c, haut, ang)
-        im.alpha_composite(k, (x0 + dx - k.width // 2, (H - k.height) // 2 + dy + 6))
+def _coller(im, couche, x, y):
+    """Colle une couche RGBA, même si elle déborde de l'image."""
+    boite = (max(0, -x), max(0, -y), min(couche.width, L - x), min(couche.height, H - y))
+    if boite[0] < boite[2] and boite[1] < boite[3]:
+        im.alpha_composite(couche.crop(boite), (max(0, x), max(0, y)))
+
+
+def _fond_grille():
+    """Le fond de l'image atelier.jpg : presque noir, quadrillé, une lueur orange en bas à gauche."""
+    im = Image.new("RGBA", (L, H), (22, 20, 19, 255))
+    for cx, cy, r, a in ((-60, 700, 760, 95), (930, 330, 520, 22)):
+        lueur = Image.new("RGBA", (2 * r, 2 * r), ACCENT + (0,))
+        lueur.putalpha(Image.radial_gradient("L").resize((2 * r, 2 * r)).point(lambda v: int(a * max(0, 1 - v / 255) ** 1.6)))
+        _coller(im, lueur, cx - r, cy - r)
+    grille = Image.new("RGBA", (L, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(grille)
+    for x in range(0, L, 44):
+        d.line((x, 0, x, H), fill=(255, 255, 255, 9))
+    for y in range(0, H, 44):
+        d.line((0, y, L, y), fill=(255, 255, 255, 9))
+    im.alpha_composite(grille)
+    return im
+
+
+def _perspective(src, dst):
+    """Les 8 coefficients de Image.transform(PERSPECTIVE) qui envoient les coins dst sur les coins src (Gauss)."""
+    a = []
+    for (x, y), (u, v) in zip(dst, src):
+        a.append([x, y, 1, 0, 0, 0, -u * x, -u * y, u])
+        a.append([0, 0, 0, x, y, 1, -v * x, -v * y, v])
+    for i in range(8):
+        p = max(range(i, 8), key=lambda r: abs(a[r][i]))
+        a[i], a[p] = a[p], a[i]
+        for r in range(8):
+            if r != i:
+                k = a[r][i] / a[i][i]
+                a[r] = [x - k * y for x, y in zip(a[r], a[i])]
+    return [a[i][8] / a[i][i] for i in range(8)]
+
+
+def _ecran(capture, largeur, fuite=.07):
+    """Une capture d'écran en panneau : coins arrondis, liseré, ombre, le bord droit qui fuit un peu (comme dans
+    atelier.jpg). Renvoie (image RGBA, marge de l'ombre autour du panneau)."""
+    c = capture.resize((largeur, round(capture.height * largeur / capture.width)), Image.LANCZOS).convert("RGBA")
+    w, h = c.size
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), radius=14, fill=255)
+    c.putalpha(m)
+    lisere = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(lisere).rounded_rectangle((0, 0, w - 1, h - 1), radius=14, outline=(255, 255, 255, 40), width=2)
+    c.alpha_composite(lisere)
+    if fuite:
+        dx, dy = round(w * fuite * .35), round(h * fuite)
+        c = c.transform((w, h), Image.PERSPECTIVE, _perspective([(0, 0), (w, 0), (w, h), (0, h)],
+                                                                [(0, 0), (w - dx, dy), (w - dx, h - dy), (0, h)]), Image.BICUBIC)
+    marge = 50
+    tout = Image.new("RGBA", (w + 2 * marge, h + 2 * marge), (0, 0, 0, 0))
+    ombre = Image.new("RGBA", tout.size, (0, 0, 0, 0))
+    ombre.paste((0, 0, 0, 190), (marge, marge + 16), c.getchannel("A"))
+    tout.alpha_composite(ombre.filter(ImageFilter.GaussianBlur(22)))
+    tout.alpha_composite(c, (marge, marge))
+    return tout, marge
+
+
+def image_outil(chemin, titre, sous_titre, puces, ecrans, sur_titre="Outil Commander"):
+    """Une page des outils du site (site_atelier.py › OUTILS), dans le style d'atelier.jpg : le fond quadrillé, à
+    gauche la marque, le nom de l'outil, sa phrase, des pastilles et « Gratuit · sans compte », à droite une vraie
+    capture de l'outil, qui sort de l'image. ecrans : [(capture PIL, x, y, largeur)], du fond vers l'avant. Le texte
+    reste dans la zone que gardent les recadrages 16:9 et 16:10 (x de 96 à 1104)."""
+    im = _fond_grille()
+    for capture, x, y, largeur in ecrans:
+        p, marge = _ecran(capture, largeur)
+        _coller(im, p, x - marge, y - marge)
     d = ImageDraw.Draw(im)
-    x, y, larg = 110, 120, 470
-    d.text((x, y), sur_titre.upper(), font=_police(True, 26), fill=ACCENT)
-    y += 50
-    f, lignes = _lignes(d, titre, 74, larg)
-    for ligne in lignes:
-        d.text((x, y), ligne, font=f, fill=(255, 255, 255))
-        y += round(f.size * 84 / 74)
-    y += 14
-    f = _ajuste(d, sous_titre, False, 32, larg + 20, 24)
-    d.text((x, y), sous_titre, font=f, fill=(225, 220, 212))
+    x, larg = 96, 480
+    f_titre, f_sous, f_puce = _police("noir", 62), _police("demi", 28), _police(False, 21)
+    t_lignes, s_lignes = _deux_lignes(d, titre, f_titre, larg), _deux_lignes(d, sous_titre, f_sous, larg)
+    rangs = [[]]                                       # les pastilles, en rangées de la largeur du texte
+    for p in puces:
+        w = d.textlength(p, font=f_puce) + 36
+        if rangs[-1] and sum(pw + 10 for _, pw in rangs[-1]) + w > larg + 10:
+            rangs.append([])
+        rangs[-1].append((p, w))
+    pas_titre = round(f_titre.size * 1.13)
+    hauteur = 70 + len(t_lignes) * pas_titre + 14 + len(s_lignes) * 38 + 30 + len(rangs) * 52 + 26 + 30
+    y = (H - hauteur) // 2
+    im.alpha_composite(_chaudron(40), (x - 2, y - 4))
+    f = _police(True, 26)
+    d.text((x + 48, y + 2), "Atelier MTG", font=f, fill=(240, 236, 230))
+    d.text((x + 62 + d.textlength("Atelier MTG", font=f), y + 2), "·  " + sur_titre, font=_police(False, 26), fill=(170, 164, 156))
     y += 70
-    for i, k in enumerate("WUBRG"):
-        cx = x + i * 46
-        d.ellipse((cx, y, cx + 34, y + 34), fill=PIPS[k], outline=(255, 255, 255), width=2)
-    # la marque sous le texte : à droite, elle sortirait du recadrage 16:10
-    im.alpha_composite(_chaudron(34), (x, H - 92))
-    d.text((x + 44, H - 90), "Atelier MTG", font=_police(True, 26), fill=(236, 232, 226))
+    for t in t_lignes:
+        d.text((x, y), t, font=f_titre, fill=(255, 255, 255))
+        y += pas_titre
+    y += 14
+    for t in s_lignes:
+        d.text((x, y), t, font=f_sous, fill=(232, 228, 222))
+        y += 38
+    y += 30
+    fonds = Image.new("RGBA", (L, H), (0, 0, 0, 0))   # ImageDraw ne mélange pas la transparence : les pastilles à part
+    df = ImageDraw.Draw(fonds)
+    textes = []
+    for rang in rangs:
+        px = x
+        for p, w in rang:
+            df.rounded_rectangle((px, y, px + w, y + 42), radius=21, fill=(255, 255, 255, 16), outline=(255, 255, 255, 50), width=2)
+            textes.append((px + 18, y + 7, p))
+            px += w + 10
+        y += 52
+    im.alpha_composite(fonds)
+    d = ImageDraw.Draw(im)
+    for px, py, p in textes:
+        d.text((px, py), p, font=f_puce, fill=(222, 217, 210))
+    y += 26
+    f = _police(True, 23)
+    d.text((x, y), "Gratuit", font=f, fill=ACCENT)
+    d.text((x + d.textlength("Gratuit", font=f), y), " · sans compte · téléphone et ordinateur", font=_police(False, 23), fill=(190, 184, 176))
     _enregistrer(im, chemin)

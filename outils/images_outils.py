@@ -1,7 +1,10 @@
 """Les images de partage (og:image, 1200 × 630) des pages des outils du site : /fr/outils/, chaque outil
-(site_atelier.py › OUTILS) et la recherche avancée. Dans le style des images à la une des articles
-(image_partage.image_outil) : l'illustration d'une carte en fond, trois cartes en français en éventail (leur
-impression française la plus récente au cadre ordinaire, cherchée chez Scryfall).
+(site_atelier.py › OUTILS) et la recherche avancée. Dans le style d'atelier.jpg (image_partage.image_outil) : le nom de
+l'outil à gauche, une vraie capture de l'outil, avec un résultat, à droite.
+
+Les captures sont dans « Partage Atelier/captures-outils/ » (pas dans le dépôt) : la page de l'outil sur le site, à
+l'ordinateur (fenêtre de 1280 px, écran ×2), un résultat affiché, recadrée sur le bloc de l'outil. Pour en refaire une,
+la remplacer par une capture du même genre, puis relancer.
 
     python outils/images_outils.py              écrit les images dans « Partage Atelier/a-propos/ »
     python outils/images_outils.py --envoyer    puis les publie avec les captures de la page d'accueil (dépôt decks)
@@ -14,9 +17,8 @@ import json
 import os
 import subprocess
 import sys
-import time
-import urllib.parse
-import urllib.request
+
+from PIL import Image
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(ICI, "atelier"), ICI]
@@ -24,42 +26,28 @@ import image_partage  # noqa: E402
 import partage  # noqa: E402
 
 DEPOT_CAPTURES = "PierreRibeaucourt/decks"          # publié sur https://pierreribeaucourt.github.io/decks/ (SOURCE_CAPTURES)
-# nom du fichier (site_atelier.py › image_outil) : (titre, sous-titre, trois cartes, la carte de l'illustration du fond)
+CAPTURES = os.path.join(partage.DOSSIER, "captures-outils")
+# nom du fichier (site_atelier.py › image_outil) : (titre, phrase, pastilles, captures [(fichier, x, y, largeur)], du
+# fond vers l'avant ; le texte s'arrête à x = 576, une capture peut sortir de l'image à droite et en bas)
 IMAGES = {
-    "outils": ("Outils Commander", "Gratuits, sans compte",
-               ["Korvold, Fae-Cursed King", "Sol Ring", "Command Tower"], "Command Tower"),
-    "outil-trouver-mon-commandant": ("Trouver mon commandant", "Selon vos couleurs et votre style",
-                                     ["Atraxa, Praetors' Voice", "Korvold, Fae-Cursed King", "Edgar Markov"],
-                                     "Korvold, Fae-Cursed King"),
-    "outil-gabarit-100-cartes": ("Gabarit des 100 cartes", "Terrains, ramp, pioche, réponses",
-                                 ["Cultivate", "Sol Ring", "Swords to Plowshares"], "Cultivate"),
-    "outil-familles-de-terrains": ("Familles de terrains", "Dans vos couleurs, avec leur prix",
-                                   ["Overgrown Tomb", "Ziatora's Proving Ground", "Blood Crypt"], "Ziatora's Proving Ground"),
-    "outil-analyse-de-deck": ("Analyse d'une liste", "Rôles, Game Changers, prix",
-                              ["Arcane Signet", "Rhystic Study", "Beast Within"], "Rhystic Study"),
-    "outil-bracket-de-deck": ("Bracket d'un deck", "Son bracket, et pourquoi",
-                              ["Smothering Tithe", "Demonic Tutor", "Cyclonic Rift"], "Demonic Tutor"),
+    "outils": ("Outils Commander", "Pour choisir, construire et vérifier son deck",
+               ["Commandant", "Gabarit", "Terrains", "Analyse", "Bracket", "Recherche"],
+               [("familles", 800, 36, 560), ("analyse", 640, 230, 600)]),
+    "outil-trouver-mon-commandant": ("Trouver mon commandant", "Selon vos couleurs et votre style de jeu",
+                                     ["Couleurs", "Style de jeu", "Prix", "Popularité"], [("commandant", 640, 70, 640)]),
+    "outil-gabarit-100-cartes": ("Gabarit des 100 cartes", "Les 100 cartes, rôle par rôle",
+                                 ["Terrains", "Ramp", "Pioche", "Réponses"], [("gabarit", 640, 90, 640)]),
+    "outil-familles-de-terrains": ("Familles de terrains", "Les terrains de vos couleurs, avec leur prix",
+                                   ["Du meilleur au moins bon", "Prix max"], [("familles", 640, 70, 640)]),
+    "outil-analyse-de-deck": ("Analyse d'une liste", "Collez votre deck : il est passé au crible",
+                              ["Rôles", "Game Changers", "Prix"], [("analyse", 640, 70, 640)]),
+    "outil-bracket-de-deck": ("Bracket d'un deck", "Son bracket minimum, et pourquoi",
+                              ["Game Changers", "Combos", "Mana rapide"], [("bracket", 620, 70, 580)]),
     "outil-terrains-de-deck": ("Terrains d'un deck", "Les terrains à mettre ou à changer",
-                               ["Exotic Orchard", "Command Tower", "Reflecting Pool"], "Reflecting Pool"),
-    "outil-recherche": ("Recherche avancée", "Tous les critères, avec les prix",
-                        ["Lightning Bolt", "Counterspell", "Llanowar Elves"], "Counterspell"),
+                               ["Votre budget", "Échanges", "Base de mana"], [("terrains", 640, 70, 640)]),
+    "outil-recherche": ("Recherche avancée", "Toutes les cartes Magic, avec leur prix",
+                        ["Couleurs", "Fonctions", "Formats", "Prix"], [("recherche", 640, 70, 640)]),
 }
-
-
-def impression_fr(nom):
-    """Les images (large, art_crop) de l'impression française la plus récente au cadre ordinaire : ni promo, ni
-    Universes Beyond, ni bordure spéciale ou illustration étendue."""
-    q = urllib.parse.quote(f'!"{nom}" lang:fr game:paper')
-    req = urllib.request.Request(f"https://api.scryfall.com/cards/search?q={q}&unique=prints&order=released&dir=desc",
-                                 headers={"User-Agent": "atelier-mtg", "Accept": "application/json"})
-    time.sleep(0.2)                                    # Scryfall : moins de 10 requêtes par seconde
-    with urllib.request.urlopen(req, timeout=30) as r:
-        for c in json.load(r)["data"]:
-            effets = set(c.get("frame_effects") or []) - {"legendary", "inverted"}
-            if (c.get("image_uris") and not c.get("promo") and c.get("border_color") == "black" and not c.get("full_art")
-                    and not effets and "universesbeyond" not in (c.get("promo_types") or []) and c.get("security_stamp") != "triangle"):
-                return c["image_uris"]["large"], c["image_uris"]["art_crop"]
-    sys.exit(f"Pas d'impression française ordinaire pour {nom}.")
 
 
 def fabriquer():
@@ -68,15 +56,18 @@ def fabriquer():
     attendues = set(site_atelier.images_outils())
     if attendues != {n + ".jpg" for n in IMAGES}:
         sys.exit(f"IMAGES ne suit pas site_atelier.py › images_outils() : {sorted(attendues ^ {n + '.jpg' for n in IMAGES})}")
+    manquent = sorted({c for *_, ecrans in IMAGES.values() for c, *_ in ecrans
+                       if not os.path.exists(os.path.join(CAPTURES, c + ".png"))})
+    if manquent:
+        sys.exit(f"Captures introuvables dans {CAPTURES} : {', '.join(m + '.png' for m in manquent)}")
     dossier = os.path.join(partage.DOSSIER, partage.A_PROPOS)
     os.makedirs(dossier, exist_ok=True)
-    faits, vues = [], {}
-    for nom, (titre, sous_titre, cartes, art) in IMAGES.items():
-        for n in (*cartes, art):
-            if n not in vues:
-                vues[n] = impression_fr(n)
+    faits = []
+    for nom, (titre, phrase, puces, ecrans) in IMAGES.items():
         chemin = os.path.join(dossier, nom + ".jpg")
-        image_partage.image_outil(chemin, titre, sous_titre, [vues[n][0] for n in cartes], vues[art][1])
+        image_partage.image_outil(chemin, titre, phrase, puces,
+                                  [(Image.open(os.path.join(CAPTURES, c + ".png")), x, y, larg) for c, x, y, larg in ecrans],
+                                  "Outils Commander" if nom == "outils" else "Outil Commander")
         print(f"{chemin} ({os.path.getsize(chemin) // 1024} Ko)")
         faits.append(chemin)
     return faits
