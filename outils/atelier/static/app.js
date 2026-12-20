@@ -1445,14 +1445,15 @@ function brancherCorbeille(corbeille) {
   }));
 }
 
-// les chiffres d'un deck (accueil et en-tête du deck) ; le Maybeboard n'y figure pas
+// les chiffres d'un deck (accueil et en-tête du deck) ; le Maybeboard n'y figure pas. En court (chf-c : sur les cartes
+// des decks et l'en-tête au téléphone), sur une ligne : « 100/100 · 163,30 € · B4 · 0 GC »
 function chiffresDeck(d) {
   const complet = d.total === 100;
   const al = Object.entries(d.alertes || {});
   return `
     <span class="badge ${complet ? "badge-ok" : "badge-alerte"}" title="${d.total} cartes sur 100"><span class="chf-l">${d.total} / 100 cartes</span><span class="chf-c">${d.total}/100</span></span>
     <span class="badge">${euros(d.prix_total)}</span>
-    ${d.bracket ? `<span class="badge badge-bracket" title="${esc((d.bracket_raisons || []).join("\n"))}">${ico("bracket")}Bracket ${d.bracket}</span>` : ""}
+    ${d.bracket ? `<span class="badge badge-bracket" title="${esc([`Bracket ${d.bracket}`, ...(d.bracket_raisons || [])].join("\n"))}">${ico("bracket")}<span class="chf-l">Bracket ${d.bracket}</span><span class="chf-c">B${d.bracket}</span></span>` : ""}
     <span class="badge ${d.gc.length ? "badge-gc" : ""}" title="${d.gc.length} Game Changer${d.gc.length > 1 ? "s" : ""}${d.gc.length ? " : " + esc(d.gc.join(", ")) : ""}"><span class="chf-l">${d.gc.length} Game Changer${d.gc.length > 1 ? "s" : ""}</span><span class="chf-c">${d.gc.length} GC</span></span>
     ${!d.commandant ? `<span class="badge badge-alerte">pas de commandant</span>` : ""}
     ${al.length ? `<span class="badge badge-alerte" title="${esc(al.map(([n, a]) => `${n} : ${a.join(", ")}`).join("\n"))}">${al.length} carte${al.length > 1 ? "s" : ""} hors règles</span>` : ""}`;
