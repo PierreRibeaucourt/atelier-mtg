@@ -885,6 +885,7 @@ html.connecte :is(#lien-options, .app-onglets [data-ecran="options"]) { display:
 .pense-bete td { padding: .35rem .5rem; border-bottom: 1px solid var(--bord); vertical-align: top; font-size: .9rem; }
 .pense-bete td:first-child { width: 40%; white-space: nowrap; }
 .pense-bete code { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; background: var(--surface-2); padding: .1rem .35rem; border-radius: 4px; }
+.pense-bete code.pb-lignes { display: inline-block; white-space: pre; line-height: 1.5; }
 .pense-bete ul { margin: .3rem 0 .5rem; padding-left: 1.2rem; font-size: .9rem; }
 .pense-bete li { margin: .15rem 0; }
 .pense-bete h3 { margin-top: 1.1rem; }

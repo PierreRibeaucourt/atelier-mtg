@@ -7901,7 +7901,7 @@ function chargerGabarit() {
 // une liste de Moxfield, Archidekt, MTG Arena, MTGO, Magic-Ville (Apprentice, MWS : « 1 [set] Nom »)… : [{n, nom, cmd}] (les
 // sections « Sideboard », « Maybeboard » écartées). Le commandant comme la page du deck le trouve (moteur.js › lireLignes) :
 // section « Commander », étiquette [Commander] d'Archidekt, « SB: » de MTGO et Magic-Ville, « *CMDR* » de TappedOut,
-// « // Commandant : … », sinon 1 ou 2 cartes seules en réserve ou dans le dernier paragraphe.
+// « // Commandant : … », sinon 1 ou 2 cartes seules en réserve ou dans le dernier paragraphe (PB_LISTE).
 function lireListeArticle(texte) {
   const res = [], reserve = [];
   let section = "", commentaire = "", bloc = [];
@@ -7932,6 +7932,33 @@ function lireListeArticle(texte) {
   if (!aCmd() && commentaire) for (const e of res) if (e.nom.toLowerCase() === commentaire) e.cmd = true;
   return res;
 }
+// le « ? » du champ d'une liste (outils des articles) : comment y noter le commandant, les listes acceptées
+const PB_LISTE = [
+  ["1 Edgar Markov [Commander]", "L'étiquette d'Archidekt, au bout de la ligne"],
+  ["Commandant\n1 Edgar Markov\nDeck\n1 Sol Ring", "Une ligne «\u00a0Commandant\u00a0» au-dessus de lui, une ligne «\u00a0Deck\u00a0» avant le reste"],
+  ["// Commandant : Edgar Markov", "Une ligne n'importe où dans la liste"],
+  ["SB: 1 Edgar Markov", "En réserve, comme dans les fichiers de Magic-Ville et de MTGO"],
+  ["1 Edgar Markov *CMDR*", "La marque de TappedOut"],
+];
+const AIDE_LISTE = `<button type="button" class="aide-q" data-aide-liste aria-label="Coller une liste : explication">?</button>`;
+function brancherAideListe(el) {
+  el.addEventListener("click", (ev) => {
+    if (!ev.target.closest("[data-aide-liste]")) return;
+    ouvrirModale(`<h2>Coller une liste</h2>
+      <div class="pense-bete">
+        <h3>Le commandant</h3>
+        <table>${PB_LISTE.map(([c, t]) => `<tr><td><code class="brut${c.includes("\n") ? " pb-lignes" : ""}">${esc(c)}</code></td><td>${esc(t)}</td></tr>`).join("")}</table>
+        <ul>
+          <li>Sans rien de tout ça, le commandant est la carte seule à la fin de la liste, après une ligne vide (ou les deux cartes d'un duo) : c'est l'export de Moxfield.</li>
+        </ul>
+        <h3>Les listes</h3>
+        <ul>
+          <li>Archidekt, Moxfield, MTG Arena, MTGO, TappedOut, Magic-Ville (Apprentice et MWS).</li>
+          <li>Ou une carte par ligne : «\u00a01 Sol Ring\u00a0», ou juste «\u00a0Sol Ring\u00a0».</li>
+        </ul>
+      </div>`, null, { focus: false });
+  });
+}
 // le lien instantané du deck (voir/ de l'appli en ligne : telephone.js › lireLien) : sa page complète, sans compte
 async function lienVoirArticle(texte, titre, onglet = "") {
   const flux = new Blob([JSON.stringify({ l: texte, t: titre || "Mon deck" })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
@@ -7943,11 +7970,12 @@ async function lienVoirArticle(texte, titre, onglet = "") {
 function blocAnalyse(el) {
   let res = null;                                    // la dernière analyse : redessinée quand le style change
   let deck = "";                                     // un de ses decks, pris tel quel (sourceDeck) : sa page dans l'appli
-  el.innerHTML = `<label class="bloc-titre" for="analyse-liste">Votre liste</label>
-    <textarea id="analyse-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+  el.innerHTML = `<div class="bloc-titre"><label for="analyse-liste">Votre liste</label>${AIDE_LISTE}</div>
+    <textarea id="analyse-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Edgar Markov [Commander]&#10;1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
     <div class="analyse-actions"><button type="button" class="btn btn-accent">Analyser</button></div>
     <div class="analyse-res" aria-live="polite"></div>`;
   const zone = $(".analyse-res", el), bouton = $(".analyse-actions button", el), champ = $("textarea", el), titre = $(".bloc-titre", el);
+  brancherAideListe(el);
   champ.addEventListener("input", () => { deck = ""; });
   sourceDeck(el, { titre, champ, caches: [$(".analyse-actions", el)], decks: mesDecksAppli(),
     choisi: (id) => { deck = id; bouton.onclick(); } });
@@ -8017,11 +8045,12 @@ function blocAnalyse(el) {
 // (voir/), ouverte sur l'onglet Bracket. Rien n'est calculé ici. Le bouton est un vrai lien, refait à la frappe : il
 // s'ouvre dans un nouvel onglet sans que le navigateur le prenne pour une fenêtre surgissante.
 function blocBracket(el) {
-  el.innerHTML = `<label class="bloc-titre" for="bracket-liste">Votre liste</label>
-    <textarea id="bracket-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+  el.innerHTML = `<div class="bloc-titre"><label for="bracket-liste">Votre liste</label>${AIDE_LISTE}</div>
+    <textarea id="bracket-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Edgar Markov [Commander]&#10;1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
     <div class="analyse-actions"><a class="btn btn-accent" href="#" target="_blank" rel="noopener">${ico("bracket")}Voir son bracket minimum</a></div>
     <p class="analyse-res muet" aria-live="polite"></p>`;
   const champ = $("textarea", el), lien = $(".analyse-actions a", el), msg = $(".analyse-res", el), titre = $(".bloc-titre", el);
+  brancherAideListe(el);
   let pret = false, tour = 0;
   champ.addEventListener("input", async () => {
     const t = ++tour, texte = champ.value, lus = lireListeArticle(texte);
@@ -8401,7 +8430,7 @@ function sourceDeck(el, { titre, champ, caches = [], decks, choisi }) {
   if (!document.documentElement.classList.contains("connecte")) return;
   const zone = document.createElement("div"), id = champ.id + "-deck";
   zone.className = "src-deck";
-  zone.innerHTML = `<div class="src-tete"><label class="bloc-titre" for="${id}">Votre deck</label>
+  zone.innerHTML = `<div class="src-tete"><div class="bloc-titre"><label for="${id}">Votre deck</label>${AIDE_LISTE}</div>
       <div class="segments src-choix" role="group" aria-label="Votre deck">
         <button type="button" data-src="decks">Mes decks</button><button type="button" data-src="coller">Coller une liste</button></div></div>
     <select class="champ src-liste" id="${id}"><option value="">Choisir un deck…</option></select>`;
@@ -8412,6 +8441,7 @@ function sourceDeck(el, { titre, champ, caches = [], decks, choisi }) {
     for (const b of $$("[data-src]", zone)) { b.classList.toggle("actif", b.dataset.src === s); b.setAttribute("aria-pressed", b.dataset.src === s); }
     titre.hidden = ici;
     choix.hidden = s !== "decks";
+    $(".aide-q", zone).hidden = s === "decks";
     for (const x of [champ, ...caches]) x.hidden = s === "decks";
     lib.htmlFor = s === "decks" ? id : champ.id;
     el.classList.toggle("src-decks", s === "decks");
@@ -8535,8 +8565,8 @@ function blocDeckTerrains(el) {
   el.innerHTML = `<div class="segments ter-onglets" role="tablist" aria-label="Votre deck">${ONGLETS_TERRAINS.map(([k, lib]) =>
     `<button type="button" role="tab" data-onglet="${k}">${lib}</button>`).join("")}</div>
     <div class="ter-deck">
-      <div class="ter-deck-l"><label class="bloc-titre" for="ter-liste">Votre deck</label></div>
-      <textarea id="ter-liste" class="champ" rows="5" spellcheck="false" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;…"></textarea>
+      <div class="ter-deck-l"><div class="bloc-titre"><label for="ter-liste">Votre deck</label>${AIDE_LISTE}</div></div>
+      <textarea id="ter-liste" class="champ" rows="5" spellcheck="false" placeholder="1 Edgar Markov [Commander]&#10;1 Sol Ring&#10;1 Arcane Signet&#10;…"></textarea>
       <div class="ter-reglages"><label class="ter-budget"><span>Budget</span><input class="champ" type="number" inputmode="decimal" min="0" step="1" value="${esc(p0.budget)}"><span>€</span></label>
         <span class="ter-poss"></span><span class="ter-ub"></span></div>
       <div class="ter-lancer"><button type="button" class="btn btn-accent ter-go"></button></div>
@@ -8544,6 +8574,7 @@ function blocDeckTerrains(el) {
   const champ = $("textarea", el), zone = $(".ter-res", el), bouton = $(".ter-go", el), budget = $(".ter-budget input", el);
   brancherAides($(".ter-reglages", el));
   brancherAides(zone);
+  brancherAideListe(el);
   const majOnglets = () => {
     const o = prefTerrains().onglet;
     for (const b of $$("[data-onglet]", el)) { b.classList.toggle("actif", b.dataset.onglet === o); b.setAttribute("aria-selected", b.dataset.onglet === o); }
