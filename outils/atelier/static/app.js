@@ -2190,7 +2190,8 @@ async function basculerAchat(b, d, c) {
   } catch (e) { erreur(e); }
 }
 
-// onglet Achats : ce qui manque (à prendre au classeur, puis à acheter, et combien ça coûte), ce que j'ai déjà
+// onglet Achats : ce qui manque (à prendre au classeur, puis à acheter, et combien ça coûte), ce que j'ai déjà. Une carte
+// au classeur peut aussi être déjà dans le deck (un autre exemplaire) : la coche la marque sans toucher au classeur
 async function ongletAchats(el, d, poss = null) {
   if (!poss) el.innerHTML = `<p class="chargement">Chargement…</p>`;
   let dispo;
@@ -2205,7 +2206,8 @@ async function ongletAchats(el, d, poss = null) {
       <span class="nom"><span class="en" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</span>${f.fr && f.fr !== c.nom ? `<span class="fr">${esc(f.fr)}</span>` : ""}</span>
       ${mana(f.cout)}
       <span class="prix muet">${euros(f.prix)}</span>
-      <button type="button" class="btn btn-petit" data-prendre="${esc(c.nom)}" data-v="${x.n}">Prendre</button>
+      <span class="ach-actions"><button type="button" class="btn btn-petit" data-prendre="${esc(c.nom)}" data-v="${x.n}">Prendre</button>
+        <button type="button" class="btn-menu" data-bascule="${esc(c.nom)}" data-v="${x.total}" aria-label="Déjà dans le deck : ${esc(c.nom)}" title="Déjà dans le deck">${ico("coche")}</button></span>
     </div>`;
   };
   const ligne = (x, achat) => {
@@ -2226,7 +2228,8 @@ async function ongletAchats(el, d, poss = null) {
     <section class="groupe glisse-page">
       <h3 class="page-titre">Il manque <span class="muet">(${manque})</span></h3>
       ${prendre.length ? `<div class="groupe-titre"><span>Au classeur · ${nbAchats(prendre)}</span>
-        <span class="achats-outils"><button type="button" class="btn btn-petit" id="ach-prendre">${ico("livre")}Tout prendre</button></span></div>
+        <span class="achats-outils"><button type="button" class="btn btn-petit" id="ach-prendre">${ico("livre")}Tout prendre</button>
+          <button type="button" class="btn-menu" id="ach-tout-classeur" aria-label="Toutes déjà dans le deck" title="Toutes déjà dans le deck">${ico("coche")}</button></span></div>
       ${prendre.map(lignePrendre).join("")}` : ""}
       <div class="groupe-titre">${prendre.length ? `<span>À acheter · ${nbAchats(acheter)}</span>` : ""}<span class="achats-cout">${euros(coutAchats(acheter))}</span>
         ${acheter.length ? `<span class="achats-outils">
@@ -2242,7 +2245,7 @@ async function ongletAchats(el, d, poss = null) {
     </section></div>
   </div>`;
   const pages = ongletAchats.pages || (ongletAchats.pages = {});          // la liste ouverte, gardée pour ce deck
-  pagesGlissees($(".glisse", el), $$(".segments-pages button", el), pages[d.id] ?? (acheter.length ? 0 : 1));
+  pagesGlissees($(".glisse", el), $$(".segments-pages button", el), pages[d.id] ?? (manque ? 0 : 1));
   $(".glisse", el).addEventListener("page", (ev) => { pages[d.id] = ev.detail; });
   // à acheter, mais je l'ai dans d'autres decks (celles du classeur sont « à prendre ») : les trois premiers, puis combien
   if (acheter.length) api("/api/ou-sont").then((idx) => {
@@ -2280,6 +2283,7 @@ async function ongletAchats(el, d, poss = null) {
     if (b) return marquer({ [b.dataset.bascule]: +b.dataset.v });
     if (ev.target.closest("#ach-copier")) return copierCardmarket(d);
     if (ev.target.closest("#ach-tout")) return marquer(Object.fromEntries(acheter.map((x) => [x.c.nom, x.total])));
+    if (ev.target.closest("#ach-tout-classeur")) return marquer(Object.fromEntries(prendre.map((x) => [x.c.nom, x.total])));
     if (ev.target.closest("a")) return;
     const m = ev.target.closest("[data-carte]");
     if (m) ouvrirCarte(d.cartes[+m.dataset.carte]);

@@ -1289,6 +1289,7 @@ button.aller-item { width: 100%; border: 0; background: none; font: inherit; col
   .ligne-achat.ligne-prendre { grid-template-columns: 2rem minmax(0, 1fr) 4.2rem auto; }
 }
 .telephone .ligne-prendre .btn { min-height: 40px; }
+.ach-actions { display: inline-flex; align-items: center; gap: .15rem; }
 button.badge { border: 0; font-family: inherit; cursor: pointer; }
 button.badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
 
