@@ -66,7 +66,7 @@ Les articles du site (atelier-mtg.com/fr/articles/) et leurs outils, avec les m�
   gabarit [<deck>|--liste <fichier>] [--style agressif|equilibre|controle]
                                           le gabarit des 100 cartes ; avec un deck : l'analyse de l'article « Créer un deck
                                           Commander » (rôles comparés au gabarit, Game Changers, bracket minimum, bannies, prix)
-  terrains <deck>|--liste <fichier> [--sans|--avec] [--budget 30] [--ub] [--payer-tout]
+  terrains <deck>|--liste <fichier> [--sans|--avec] [--budget 30] [--ub] [--payer-tout] [--style agressif|equilibre|controle]
                                           les terrains d'un deck (article « Quels terrains jouer ») : --sans « Mon deck n'a pas
                                           encore de terrains » (la liste complète), --avec « Mon deck a déjà des terrains » (les
                                           échanges) ; sans l'un ni l'autre : selon le deck ; budget en euros pour tous les
@@ -1108,9 +1108,12 @@ def c_gabarit(args):
 
 
 def c_terrains(args):
-    o, args = options(args, drapeaux=("sans", "avec", "ub", "payer-tout"), valeurs=("budget", "liste"))
+    o, args = options(args, drapeaux=("sans", "avec", "ub", "payer-tout"), valeurs=("budget", "liste", "style"))
     oa = _outils()
-    lus, nom = _liste_outil(args, o, "terrains <deck> [--sans|--avec] [--budget 30] [--ub] [--payer-tout]")
+    lus, nom = _liste_outil(args, o, "terrains <deck> [--sans|--avec] [--budget 30] [--ub] [--payer-tout] [--style equilibre]")
+    style = norm(o.get("style") or "equilibre")
+    if style not in STYLES:
+        sortir("--style : " + ", ".join(STYLES))
     try:
         b = float(str(o.get("budget", 30)).replace(",", "."))
     except ValueError:
@@ -1123,7 +1126,7 @@ def c_terrains(args):
             pass
     avec = True if o.get("avec") else False if o.get("sans") else None
     try:
-        texte, res = oa.terrains_deck(lus, avec=avec, budget=b, ub=bool(o.get("ub")), possedees=possedees)
+        texte, res = oa.terrains_deck(lus, avec=avec, budget=b, ub=bool(o.get("ub")), possedees=possedees, style=style)
     except (RuntimeError, OSError, ValueError) as e:
         _erreur_outil(e)
     mode = "" if not res else " · « Mon deck a déjà des terrains » (échanges)" if res["avec"] else " · « Mon deck n'a pas encore de terrains » (liste complète)"

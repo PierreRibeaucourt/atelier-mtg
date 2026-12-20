@@ -421,10 +421,24 @@ def niveau_mana(ecart):
     return "confortable" if ecart < 0.05 else "juste" if ecart < 2.05 else "insuffisant"
 
 
-def lire_deck_terrains(cartes, T):
+def terrains_a_viser(sorts, nb_terrains, repere, avec, style="equilibre"):
+    """Combien de terrains viser (terrainsAViser) : la place libre (100 cartes moins les sorts) tant qu'elle reste dans le
+    repère du gabarit des 100 cartes (GABARIT_CIBLES, style Équilibré par défaut : 36 à 38). Au-delà, il manque des sorts au
+    deck : la formule de Karsten, ramenée dans ce repère, et le reste de la place ira à ses prochains sorts. Avec ses
+    terrains, jamais moins qu'il n'en a."""
+    lo, hi = GABARIT_CIBLES[style]["terrains"]
+    place = max(0, 100 - sorts)
+    karsten = round((lo + hi) / 2) if repere is None else math.floor(repere + 0.5)
+    vise = min(hi, max(lo, karsten)) if place > hi else place
+    n = max(nb_terrains if avec else 0, vise)
+    return dict(n=n, place=place, lo=lo, hi=hi, karsten=karsten, style=style, libre=max(0, place - n), deja=n > vise)
+
+
+def lire_deck_terrains(cartes, T, avec=False, style="equilibre", inconnues=0):
     """Ce que demande un deck (lireDeckTerrains) : ses couleurs, ses cartes qui vont chercher un terrain, ses terrains, et
     pour chaque couleur les terrains qui doivent la donner (cible), à la manière de Karsten, chaque carte à son tour prévu
-    (terrains.tour_prevu) ; tot1 : les cartes de ramp à 1 ou 2 manas de chaque couleur."""
+    (terrains.tour_prevu) ; tot1 : les cartes de ramp à 1 ou 2 manas de chaque couleur. avec : on garde ses terrains
+    (terrains_a_viser) ; inconnues : les cartes que la base ne connaît pas, comptées comme des sorts (elles prennent une place)."""
     from terrains import tour_prevu
     W = "WUBRG"
     w, lourds, tot, tot1, mx = ({c: 0 for c in W} for _ in range(5))
@@ -487,7 +501,10 @@ def lire_deck_terrains(cartes, T):
             lanceurs.append(dict(nom=(x["fr"] or x["nom"]).split(" // ")[0], par_c=par_c, multi=len(par_c) >= 2, cmd=bool(e["cmd"]),
                                  tour=tour_prevu(mv, x=k in T["x"], rampe=rampe, cmd=bool(e["cmd"]))))
     ident = "".join(c for c in W if w[c] > 0)
-    places = max(0, 100 - sorts)
+    repere = 31.42 + 3.13 * mv99 / n99 - 0.28 * pas_chers - mdfc if n99 and T["p"] is not None else None
+    nb_terrains = len(les_terrains) + len(autres) + sum(bases.values())
+    vises = terrains_a_viser(sorts + inconnues, nb_terrains, repere, avec, style)
+    places = vises["n"]
     fixes = {}
     for c in ident:
         bit = 1 << W.index(c)
@@ -512,10 +529,10 @@ def lire_deck_terrains(cartes, T):
     somme = sum(cible.values()) or 1
     for c in ident:
         part[c] = cible[c] / somme
-    repere = 31.42 + 3.13 * mv99 / n99 - 0.28 * pas_chers - mdfc if n99 and T["p"] is not None else None
     return dict(ident=ident, part=part, cible=cible, pire=pire, repere=repere, fixes=fixes, poids=w, lourds=lourds, tot=tot,
                 tot1=tot1, max=mx, trouveurs=trouveurs, cherche_base=cherche_base, cherche_base_terrains=cherche_base_terrains,
-                terrains=les_terrains, bases=bases, autres=autres, sorts=sorts, places=places, cartes=cartes)
+                terrains=les_terrains, bases=bases, autres=autres, sorts=sorts, places=places, vises=vises, nb_terrains=nb_terrains,
+                cartes=cartes)
 
 
 def sac_terrains(items, budget, places):
@@ -589,6 +606,7 @@ def composer_terrains(d, T, avec, budget, ub, possedees):
     actuels = d["terrains"] if avec else []
     utilitaires = len(d["autres"])
     places = max(0, d["places"] - utilitaires)
+    ajouts = d["places"] > d["nb_terrains"]                        # il reste de la place : des terrains à ajouter
     choisis = list(actuels)
 
     def min_bases():
@@ -625,7 +643,7 @@ def composer_terrains(d, T, avec, budget, ub, possedees):
         items = []
         for t in cands:
             v = valeur_terrain(t, x)["v"]
-            g = v - v_base - (0 if t["nom"] in dedans else 8 if avec else 6)
+            g = v - v_base - (0 if t["nom"] in dedans else 8 if avec and not ajouts else 6)   # un ajout n'est pas un échange
             if g > 0:
                 items.append(dict(t=t, g=g, prix=prix_de(t)))
         items.sort(key=lambda it: -it["g"])
@@ -716,8 +734,19 @@ def besoins_texte(d):
     if cibles:
         l.append("Terrains à viser par couleur (Karsten : la carte la plus exigeante, moins les sources que donnent déjà cailloux, "
                  "créatures de mana et sorts qui cherchent un terrain) : " + ", ".join(cibles))
-    l.append(f"{d['places']} places pour les terrains ({d['sorts']} autres cartes)"
-             + ("" if d["repere"] is None else f" : votre deck en demande {arrondi(d['repere'])} (formule de Karsten)"))
+    v = d["vises"]
+    gab = f"le gabarit {dict(GABARIT_STYLES)[v['style']]}"
+    if not v["libre"]:
+        l.append(f"{d['places']} places pour les terrains ({d['sorts']} autres cartes)"
+                 + ("" if d["repere"] is None else f" : votre deck en demande {arrondi(d['repere'])} (formule de Karsten)"))
+    else:
+        pourquoi = (f"vous en avez déjà plus que {gab} ({v['hi']} au plus)" if v["deja"]
+                    else "le milieu du gabarit" if d["repere"] is None
+                    else f"Karsten en demande {v['karsten']}, {gab} s'arrête à {v['hi']}" if v["karsten"] > v["hi"]
+                    else f"Karsten en demande {v['karsten']}, {gab} part de {v['lo']}" if v["karsten"] < v["lo"]
+                    else "ce que demande votre deck d'après Karsten")
+        l.append(f"{d['places']} terrains à viser (le deck n'a pas encore toutes ses cartes : l'outil ne remplit pas toute la "
+                 f"place avec des terrains) : {pourquoi}. Il restera {v['libre']} place{'s' if v['libre'] > 1 else ''} pour vos prochains sorts")
     return "Ce que demande votre deck :\n" + "\n".join("- " + x for x in l)
 
 
@@ -787,9 +816,12 @@ def echanges_texte(d, r):
     ajout = [c for c in d["ident"] for _ in range(max(0, (r["bases"].get(c) or 0) - (d["bases"].get(c) or 0)))]
     bases_ajoutees = list(ajout)
     sortent.sort(key=lambda s: s["v"])
-    paires = [(sortent[i] if i < len(sortent) else None, entrent[i] if i < len(entrent) else None)
-              for i in range(max(len(sortent), len(entrent)))]
-    if not paires:
+    # un échange par terrain qui sort ; les autres terrains qui entrent sont ajoutés (deck incomplet : terrains_a_viser)
+    paires = [(s, entrent[i] if i < len(entrent) else None) for i, s in enumerate(sortent)]
+    ajoutes = entrent[len(sortent):]
+    n_ech = max(0, len(sortent) - len(entrent))
+    ajout, bases_ech = ajout[n_ech:], ajout[:n_ech]
+    if not paires and not ajoutes and not ajout:
         return "Vos terrains sont déjà les meilleurs pour ce budget."
     engages = lambda l: sum(1 for t in l if engage_terrain(t))       # noqa: E731
     src_avant, src_apres = sources_terrains(avant, d["bases"], d["ident"], d["fixes"]), r["sources"]
@@ -806,17 +838,28 @@ def echanges_texte(d, r):
          "Terrains par couleur : " + ", ".join(f"{symbole(c)} {frac_sources(src_avant[c])} → {en_clair(c, src_apres[c])}"
                                                 + (f" (à viser : {cible_terrains(d, c)})" if d["pire"].get(c) else "")
                                                 for c in [principal] + [c for c in d["ident"] if c != principal]),
-         f"{euros(total)} : {a_acheter} terrain{'s' if a_acheter > 1 else ''} à acheter", "", "Échanges (sort → entre) :"]
+         f"{euros(total)} : {a_acheter} terrain{'s' if a_acheter > 1 else ''} à acheter"]
+    if paires:
+        l += ["", "Échanges (sort → entre) :"]
     for s, e in paires:
-        de = (s["t"]["fr"] if s.get("base") else _nom_vo(s["t"])) if s else "—"
+        de = s["t"]["fr"] if s.get("base") else _nom_vo(s["t"])
         if e:
             pourquoi = ". ".join(x for x in [famille_terrain(e["t"])[1], *e["raisons"]] if x)
             vers = f"{_nom_vo(e['t'])} — {'J’en ai' if e['a'] else euros(e['prix'])} — {pourquoi}"
-        elif ajout:
-            vers = TYPES_TERRAIN[ajout.pop(0)][1]
+        elif bases_ech:
+            vers = TYPES_TERRAIN[bases_ech.pop(0)][1]
         else:
             vers = "—"
         l.append(f"  - {de} → {vers}")
+    if ajoutes or ajout:
+        n = len(ajoutes) + len(ajout)
+        l += ["", f"{n} terrain{'s' if n > 1 else ''} à ajouter, pour arriver à {d['places']} :"]
+        l += [_ligne_terrain(dict(y, raisons=[x for x in [famille_terrain(y["t"])[1], *y["raisons"]] if x])) for y in ajoutes]
+        nb = {}
+        for c in ajout:
+            nb[c] = nb.get(c, 0) + 1
+        if nb:
+            l.append(f"  - de base : {bases_en_clair(nb)}")
     moins = {}
     for s in sortent:
         moins[s["t"]["nom"]] = moins.get(s["t"]["nom"], 0) + 1
@@ -831,16 +874,20 @@ def echanges_texte(d, r):
     return "\n".join(l)
 
 
-def terrains_deck(lus, avec=None, budget=30, ub=False, possedees=()):
-    """L'outil « Terrains d'un deck » en entier : (texte, résultat). avec=None : selon le deck (il a déjà des terrains ?)."""
+def terrains_deck(lus, avec=None, budget=30, ub=False, possedees=(), style="equilibre"):
+    """L'outil « Terrains d'un deck » en entier : (texte, résultat). avec=None : selon le deck (il a déjà des terrains ?) ;
+    style : celui du gabarit des 100 cartes, pour le nombre de terrains à viser d'un deck incomplet."""
     G, T = gabarit(), terrains()
     if G["date"] != T["date"]:
         raise RuntimeError("Les cartes du site sont en cours de mise à jour : recommence dans quelques minutes.")
     cartes, inconnues = reconnaitre(lus)
-    d = lire_deck_terrains(cartes, T)
+    n_inconnues = sum(e["n"] for e in lus if e["nom"] in inconnues)
+    d = lire_deck_terrains(cartes, T, bool(avec), style, n_inconnues)
     a_des_terrains = bool(d["terrains"]) or any(d["bases"].values())
     if avec is None:
         avec = a_des_terrains
+        if avec:
+            d = lire_deck_terrains(cartes, T, True, style, n_inconnues)
     l = [besoins_texte(d)]
     if len(d["ident"]) < 2:
         l.append("Un deck d'une seule couleur n'a besoin que de terrains de base (et de terrains à effet) : rien à proposer ici.")

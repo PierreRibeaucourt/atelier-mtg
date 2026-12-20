@@ -235,6 +235,10 @@ symboles doubles, ce que le deck va chercher (un type de base, un vrai terrain d
 terrains, il fait la liste complète, terrains de base compris ; avec des terrains, il garde la base et propose les
 meilleurs échanges. Le budget vaut pour tous les terrains (30 € par défaut) ; les cartes libres dans ses classeurs
 comptent 0 € (`--payer-tout` : non) ; celles de ses autres decks gardent leur prix, comme dans les Achats. Chaque terrain proposé a sa raison.
+Un deck incomplet (2026-12-20) : la place libre (100 cartes moins les sorts, cartes inconnues comprises) ne va aux
+terrains que dans le repère du gabarit (Équilibré 36 à 38, `--style`). Au-delà, l'outil vise la formule de Karsten
+ramenée dans ce repère (« 38 terrains à viser … il restera 13 places pour vos prochains sorts »), calcule les sources
+pour ce nombre, garde ses terrains et liste « N terrains à ajouter » (un ajout n'a pas le seuil d'un échange).
 
 ### Combien de sources pour chaque couleur (Karsten)
 
