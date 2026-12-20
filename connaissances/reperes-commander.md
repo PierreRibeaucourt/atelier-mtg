@@ -85,8 +85,9 @@ Partir de ce qui plaît : un style de jeu, des couleurs, une carte fétiche ou u
   le classement Top Commanders d'EDHREC), prix de la carte (des deux pour une paire), Universes Beyond seulement avec
   `--ub`. Une PAIRE de commandants (partenaires, Background, Docteur…) est un choix à part, avec sa propre popularité :
   EDHREC compte chaque paire à part (Tymna + Kraum, Frodo + Sam), jamais pour une de ses cartes. Un partenaire seul
-  hors du classement passe après tous les autres. `--duo` : seulement les paires (celles d'EDHREC et chaque « Partner
-  with »).
+  hors du classement passe après tous les autres. `--duo` : seulement les paires, TOUTES celles que permettent les
+  règles (deux partenaires, un « Choose a Background » et un Background, un compagnon et un Docteur…, plus de 3 000) ;
+  celles qui ne sont pas dans le classement ont 1 barre. Tris : les plus joués, les moins chers, au hasard.
 
 ## Plan de jeu et conditions de victoire
 

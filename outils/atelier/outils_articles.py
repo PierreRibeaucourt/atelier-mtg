@@ -928,10 +928,10 @@ def commandants_donnees():
             return dict(i=i, nom=nom, fr=fr or nom, cout=cout, ci=ci, prix=None if prix < 0 else prix / 100, ub=bool(drap & 1),
                         gc=bool(drap & 2), type="Créature" if drap & 16 else "Planeswalker" if drap & 4 else "Véhicule" if drap & 8 else "Autre",
                         pop=pop, styles=[k for j, k in enumerate(d["st"]) if styles >> j & 1], tribu=tribu, tribu_fr=tribu_fr,
-                        duo=duo, avec=avec, mv=mv, sources=sources, max_src=max([0] + [s[1] for s in sources]))
+                        duo=duo, avec=avec, mv=mv, sources=sources)
         seuls = [carte(i, r) for i, r in enumerate(d["c"])]
         toutes = seuls + [carte(len(d["c"]) + k, r) for k, r in enumerate(d.get("b") or [])]
-        paires = [paire_cmd(toutes[a], toutes[b], pop, apres + 0.5 + k / 1e4, d["st"]) for k, (a, b, pop, apres) in enumerate(d.get("pa") or [])]
+        paires = [paire_cmd(toutes[a], toutes[b], pop, apres + 0.5 + k / 1e5, d["st"]) for k, (a, b, pop, apres) in enumerate(d.get("pa") or [])]
         _commandants = dict(liste=seuls + paires, par_nom={x["nom"]: x for x in toutes}, date=d["date"])
     return _commandants
 
@@ -947,7 +947,7 @@ def paire_cmd(x, y, pop, i, st):
                 prix=None if x["prix"] is None or y["prix"] is None else round(x["prix"] + y["prix"], 2), ub=x["ub"] or y["ub"],
                 gc=x["gc"] or y["gc"], type=x["type"], pop=pop, styles=[k for k in st if k in x["styles"] or k in y["styles"]],
                 tribu=x["tribu"] or y["tribu"], tribu_fr=x["tribu_fr"] if x["tribu"] else y["tribu_fr"], duo="", avec="",
-                mv=max(x["mv"], y["mv"]), sources=sources, max_src=max([0] + [s[1] for s in sources]))
+                mv=max(x["mv"], y["mv"]), sources=sources)
 
 
 def barres_cmd(x):
@@ -990,8 +990,6 @@ def commandants(couleurs="", style="", cout="", prix=0, niveaux=(), duo=False, u
         res.append(x)
     if tri == "prix":
         res.sort(key=lambda x: (x["prix"] is None, x["prix"] or 0, x["i"]))
-    elif tri == "simple":
-        res.sort(key=lambda x: (x["max_src"], len(x["ci"]), x["i"]))
     elif tri == "hasard":
         random.shuffle(res)
     else:

@@ -8866,11 +8866,11 @@ const chargerCommandants = () => donneesCommandants || (donneesCommandants = (as
     const sources = [...String(src).matchAll(/([WUBRG])(\d+)/g)].map((m) => [m[1], +m[2]]);
     return { i, nom, fr: fr || nom, img, cout, ci, prix: prix < 0 ? null : prix / 100, ub: !!(drap & 1), gc: !!(drap & 2),
       type: drap & 16 ? "Créature" : drap & 4 ? "Planeswalker" : drap & 8 ? "Véhicule" : "Autre", pop, styles: ks,
-      tribu, tribuFr, duo, avec, mv, sources, maxSrc: Math.max(0, ...sources.map((s) => s[1])) };
+      tribu, tribuFr, duo, avec, mv, sources };
   };
   const seuls = d.c.map(carte), toutes = [...seuls, ...(d.b || []).map((r, k) => carte(r, d.c.length + k))];
   // une paire se range juste après le commandant seul classé avant elle (i fractionnaire : les tris gardent son rang)
-  const paires = (d.pa || []).map(([a, b, pop, apres], k) => paireCmd(toutes[a], toutes[b], pop, apres + 0.5 + k / 1e4, d.st));
+  const paires = (d.pa || []).map(([a, b, pop, apres], k) => paireCmd(toutes[a], toutes[b], pop, apres + 0.5 + k / 1e5, d.st));
   return { liste: [...seuls, ...paires], parNom: new Map(toutes.map((x) => [x.nom, x])), date: d.date, ex: d.ex || {} };
 })().catch((e) => { donneesCommandants = null; throw e; }));
 // une paire : ses deux cartes réunies (identité, prix, styles, sources : le plus exigeant des deux, coût : le plus cher)
@@ -8882,7 +8882,7 @@ function paireCmd(x, y, pop, i, st) {
     ci: [..."WUBRG"].filter((c) => x.ci.includes(c) || y.ci.includes(c)).join(""),
     prix: x.prix == null || y.prix == null ? null : Math.round((x.prix + y.prix) * 100) / 100, ub: x.ub || y.ub, gc: x.gc || y.gc,
     type: x.type, pop, styles: st.filter((k) => x.styles.includes(k) || y.styles.includes(k)), tribu: x.tribu || y.tribu,
-    tribuFr: x.tribu ? x.tribuFr : y.tribuFr, duo: "", avec: "", mv: Math.max(x.mv, y.mv), sources, maxSrc: Math.max(0, ...sources.map((s) => s[1])) };
+    tribuFr: x.tribu ? x.tribuFr : y.tribuFr, duo: "", avec: "", mv: Math.max(x.mv, y.mv), sources };
 }
 // [libellé du bouton, critère de la recherche « Voir ses cartes »]
 const STYLES_CMD = {
@@ -8897,9 +8897,13 @@ const STYLES_CMD = {
 const POPS_CMD = [1, 2, 3, 4, 5];               // les niveaux à cocher, en barres sur cinq (aucun coché : tous)
 const COUTS_CMD = [["", "Tous"], ["1-2", "1-2"], ["3-4", "3-4"], ["5-6", "5-6"], ["7-99", "7+"]];
 const PRIX_CMD = [[1, "1 €"], [5, "5 €"], [20, "20 €"], [0, "Tout"]];
-const TRIS_CMD = [["pop", "Les plus joués"], ["prix", "Les moins chers"], ["simple", "Les plus simples"], ["hasard", "Au hasard"]];
+const TRIS_CMD = [["pop", "Les plus joués"], ["prix", "Les moins chers"], ["hasard", "Au hasard"]];
 const PAGE_CMD = () => (matchMedia("(min-width: 760px)").matches ? 12 : 6);   // deux colonnes à partir de 760 px
-const prefCmd = () => ({ style: "", cout: "", prix: 0, niveaux: [], duo: false, ub: false, tri: "pop", incolore: false, ...(prefArticle().commandants || {}) });
+const prefCmd = () => {
+  const p = { style: "", cout: "", prix: 0, niveaux: [], duo: false, ub: false, tri: "pop", incolore: false, ...(prefArticle().commandants || {}) };
+  if (!TRIS_CMD.some(([k]) => k === p.tri)) p.tri = "pop";      // un tri retiré depuis (« Les plus simples »)
+  return p;
+};
 const majPrefCmd = (m) => majPrefArticle({ commandants: { ...prefCmd(), ...m } });
 // « elfe » → « elfes », « élémental » → « élémentaux »
 const plurielMot = (s) => (/[sxz]$/.test(s) ? s : /al$/.test(s) ? s.slice(0, -2) + "aux" : /eau$/.test(s) ? s + "x" : s + "s");
@@ -8960,7 +8964,6 @@ function blocCommandants(el) {
   const trier = (l) => {
     const p = prefCmd(), t = p.tri;
     if (t === "prix") return l.sort((a, b) => (a.prix == null) - (b.prix == null) || (a.prix || 0) - (b.prix || 0) || a.i - b.i);
-    if (t === "simple") return l.sort((a, b) => a.maxSrc - b.maxSrc || a.ci.length - b.ci.length || a.i - b.i);
     if (t === "hasard") {                       // le même tirage tant qu'on ne relance pas « Au hasard »
       const h = (x) => { let v = (x.i + 1) * 2654435761 ^ graine; v = Math.imul(v ^ v >>> 16, 2246822507); return (v ^ v >>> 13) >>> 0; };
       return l.sort((a, b) => h(a) - h(b));

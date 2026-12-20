@@ -73,7 +73,7 @@ Les articles du site (atelier-mtg.com/fr/articles/) et leurs outils, avec les m�
                                           terrains ; les cartes libres dans ses classeurs comptent 0 € (--payer-tout : non)
   familles <couleurs> [--max 5] [--ub] [--tout]   les familles de terrains dans ces couleurs (WUBRG), notées sur 10,
                                           avec 3 exemples dans le prix max par terrain (0 : sans limite)
-  commandants [couleurs=BG] [style=…] [cout=3-4] [prix=5] [pop=4,5] [tri=pop|prix|simple|hasard] [--duo] [--ub] [--incolore] [--n 12]
+  commandants [couleurs=BG] [style=…] [cout=3-4] [prix=5] [pop=4,5] [tri=pop|prix|hasard] [--duo] [--ub] [--incolore] [--n 12]
                                           trouver son commandant (article « Choisir son commandant ») : couleurs = identité
                                           exacte ; une paire (partenaires, Background…) compte pour un, avec sa popularité
                                           (--duo : seulement les paires) ; prix des cartes, popularité en barres

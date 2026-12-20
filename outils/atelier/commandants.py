@@ -10,14 +10,17 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : commandan
 Les commandants seuls vont du plus populaire au moins populaire. Une paire : ses deux cartes (indices dans c, puis b à
 la suite : len(c) + i ; le Background ou le compagnon du Docteur en second), sa popularité, et le commandant seul classé
 juste avant elle (indice dans c, -1 : aucun) ; les paires vont aussi de la plus populaire à la moins populaire.
-Les paires : celles du classement d'EDHREC, et chaque « Partner with » (deux cartes faites l'une pour l'autre).
+Les paires : celles du classement d'EDHREC, chaque « Partner with » (deux cartes faites l'une pour l'autre), puis toutes
+les autres que permettent les règles (deux partenaires, deux amis pour toujours, deux « Partner—Survivors »…, un
+commandant « Choose a Background » et un Background, un compagnon et un Docteur).
 drapeaux : 1 = seulement dans des éditions Universes Beyond, 2 = Game Changer, 4 = planeswalker, 8 = véhicule ou vaisseau,
 16 = créature ;
 popularité : de 1 à 100, la part des commandants (seuls ou en paire) moins joués que lui (100 : le plus joué ; 90 : plus
 joué que 90% des autres) ; l'ordre est celui d'EDHREC (commandants_populaires.json), qui compte chaque paire à part ; puis,
 pour ceux qui n'y sont pas, le rang EDHREC de Scryfall (la carte dans tous les decks), une paire au rang de sa carte la
 moins jouée ; ce rang compte aussi les decks où la carte joue en paire : un partenaire seul qui n'est pas dans le
-classement passe après tous les autres ;
+classement passe après tous les autres, avec les paires que seules les règles proposent ; celles-là (plus de 3 000, presque
+jamais jouées) ne comptent pas dans la popularité des autres : chacune prend celle du commandant classé juste avant elle ;
 styles : masque des STYLES (bit i = STYLES[i]) ;
 tribu : le type de créature qu'il récompense ("" : aucun ; s'il en a plusieurs, celui qui a le plus de cartes à 2 € au
 plus dans ses couleurs), en anglais (la recherche) et en français ;
@@ -34,6 +37,7 @@ Ludevic's Opus ») : elle est gardée en paire, [nom, nom], jamais comptée pour
     python outils/atelier/commandants.py <page enregistrée « Top Commanders | EDHREC ».mhtml>
 réécrit commandants_populaires.json.
 """
+import itertools
 import json
 import math
 import os
@@ -222,11 +226,32 @@ def donnees(b, roles, illustration):
             xs = [par_nom[r[0]], par_nom[r[12]]]
             rk = max(xd[0].get("rk") or 10 ** 7 for xd in xs)
             paires.setdefault(frozenset(xd[0]["n"] for xd in xs), ((1, rk, " + ".join(sorted(xd[0]["n"] for xd in xs))), sorted(xs, key=second)))
+    # puis toutes les autres paires que permettent les règles, au rang de leur carte la moins jouée
+    groupes = {}
+    for _, r in tout:
+        if r[11] in ("p", "af", "pv", "bg", "dr", "dc"):
+            groupes.setdefault((r[11], r[12] if r[11] == "pv" else ""), []).append(par_nom[r[0]])
+    fonds = {}                                         # les Backgrounds
+    for x, d in roles:
+        if x.get("cl") == "legal" and "Background" in (x.get("t") or "").split(" // ")[0]:
+            fonds.setdefault(x["n"], (x, d))
+    permises = [xs for (code, _), l in groupes.items() if code in ("p", "af", "pv") for xs in itertools.combinations(l, 2)]
+    permises += [(x, y) for x in groupes.get(("bg", ""), []) for y in fonds.values()]
+    permises += [(x, y) for x in groupes.get(("dr", ""), []) for y in groupes.get(("dc", ""), [])]
+    rang_carte = lambda xd: xd[0].get("rk") or 10 ** 7  # noqa: E731
+    autres = {}
+    for xs in permises:
+        k = frozenset(xd[0]["n"] for xd in xs)
+        if len(k) == 2 and k not in paires:
+            autres.setdefault(k, ((2, max(map(rang_carte, xs)), " + ".join(sorted(k))),
+                                  sorted(xs, key=lambda xd: (second(xd), rang_carte(xd)))))
     tout += list(paires.values())
-    tout.sort(key=lambda e: e[0])
-    c, b_, pa, index = [], [], [], {}
-    for i, (_, e) in enumerate(tout):                  # la popularité : la part des commandants moins joués
-        p = math.ceil(100 * (len(tout) - i) / len(tout))
+    n = len(tout)                                      # les paires des seules règles ne comptent pas dans la popularité
+    tout = sorted([(cle, e, True) for cle, e in tout] + [(cle, e, False) for cle, e in autres.values()], key=lambda e: e[0])
+    c, b_, pa, index, i, p = [], [], [], {}, 0, 1
+    for _, e, compte in tout:                          # la popularité : la part des commandants moins joués
+        if compte:
+            p, i = math.ceil(100 * (n - i) / n), i + 1
         if isinstance(e[0], str):
             e[7] = p
             index[e[0]] = len(c)
