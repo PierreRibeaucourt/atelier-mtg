@@ -2013,7 +2013,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .g-terrains { background: var(--g-terrains); } .g-ramp { background: var(--g-ramp); } .g-pioche { background: var(--g-pioche); }
 .g-reponses { background: var(--g-reponses); } .g-balayages { background: var(--g-balayages); } .g-plan { background: var(--g-plan); }
 .bloc-analyse textarea, .bloc-bracket textarea { display: block; font: .88rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; resize: vertical; min-height: 8.5rem; }
-.art-corps .bloc-bracket a.btn-accent { color: var(--accent-texte); text-decoration: none; }
+.art-corps a.btn-accent { color: var(--accent-texte); text-decoration: none; }     /* pas la couleur des liens de l'article */
 .analyse-actions { margin-top: .6rem; }
 .analyse-res:empty { display: none; }
 .art-corps .an-resume { margin: 1.1rem 0 .7rem; font-weight: 700; }
@@ -2069,10 +2069,19 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .ter-deck { display: grid; gap: .6rem; }
 .ter-deck-l { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; }
 .ter-deck-l .bloc-titre { margin: 0; }
-/* le deck d'un outil (app.js › sourceDeck) : connecté, « Mes decks » ou « Coller une liste » */
-.art-corps .src-deck { display: grid; gap: .6rem; margin: 0 0 .7rem; }
-.art-corps .src-choix button { min-height: 2.75rem; }
+/* le deck d'un outil (app.js › sourceDeck) : connecté, « Votre deck » et à côté le choix « Mes decks » ou « Coller une
+   liste », petit, à la taille de ses deux boutons ; dessous, la liste de ses decks ou le champ. Au téléphone, le choix
+   passe sous le titre, sur toute la largeur, en deux moitiés égales */
+.art-corps .src-deck { display: grid; gap: .6rem; margin: 0 0 .6rem; }
+.art-corps .src-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.art-corps .src-tete .bloc-titre { margin: 0; }
+.art-corps .src-choix button { min-height: 2.5rem; padding-inline: 1rem; white-space: nowrap; }
 .art-corps .src-liste { width: 100%; min-height: 2.75rem; }
+@media (pointer: coarse) { .art-corps .src-choix button { min-height: 44px; } }
+@media (max-width: 600px) {
+  .art-corps .src-choix { display: flex; width: 100%; }
+  .art-corps .src-choix button { flex: 1; min-width: 0; padding-inline: .5rem; }
+}
 .ter-deck textarea { display: block; width: 100%; font: .84rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; min-height: 7rem; resize: vertical; }
 .ter-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
 .ter-budget { display: inline-flex; align-items: center; gap: .45rem; }

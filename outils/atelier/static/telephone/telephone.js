@@ -3084,6 +3084,7 @@
     // le BO des articles du site (articles.js) : le serveur des comptes, le code du BO, rédacteur ou non
     serveur, articlesJs: new URL("__ARTICLES__", ICI).href, redacteur: () => !!(compte && compte.redacteur),
     basePrete: () => etatBase.prete,                                  // sans elle, l'aperçu d'une carte vient de Scryfall
+    chargerBase: () => laBase().then(() => true, () => false),       // avant de changer un deck : ses fiches sans Scryfall
   };
 
   demarrer();

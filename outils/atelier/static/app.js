@@ -1108,6 +1108,7 @@ async function route() {
   }
   if (TELEPHONE && !TELEPHONE.pret) return TELEPHONE.attente(vue);     // téléphone pas encore relié, ou decks en route
   if (SITE_APPLI) claudeDemande();
+  if (SITE_APPLI) await appliquerDemande();
   if (SITE_APPLI) {
     const s = routeActuelle.match(/^#\/slug\/([^/?]+)\/?(.*)$/s);
     if (s) {
@@ -7392,6 +7393,77 @@ $("#btn-chat")?.addEventListener("click", () => {
   try { sessionStorage.setItem(CLAUDE_DEMANDE, "1"); } catch (_) { /* stockage refusé : l'appli s'ouvre sans Claude */ }
   location.href = MES_DECKS_URL + "#/accueil";
 });
+// « Appliquer au deck dans l'Atelier » (l'outil Terrains d'un deck, sur le site : blocDeckTerrains) : les terrains à avoir,
+// gardés pour l'appli, qui les met dans le deck à son ouverture, par ses propres modifications (tags, éditions, Achats et
+// historique suivent). Des nombres à atteindre, pas des écarts : la même demande refaite ne change plus rien.
+const APPLIQUER = "atelier-appliquer";
+async function appliquerDemande(a = null) {
+  if (!a) {
+    try { a = JSON.parse(localStorage.getItem(APPLIQUER) || "null"); if (a) localStorage.removeItem(APPLIQUER); } catch (_) { return; }
+    if (!a || typeof a.deck !== "string" || !(Date.now() - (a.quand || 0) < 30 * 60e3)) return;
+  }
+  try {
+    // juste après l'ouverture, la base de cartes n'est pas encore lue : les fiches des terrains ajoutés viennent d'elle
+    if (TELEPHONE.chargerBase) await Promise.race([TELEPHONE.chargerBase(), new Promise((r) => setTimeout(r, 8000))]);
+    const n = await appliquerTerrains(a.deck, a.terrains || {}, a.bases || {});
+    toast(n ? `Terrains appliqués : ${n} modification${n > 1 ? "s" : ""}.` : "Ce deck a déjà ces terrains.", 5000);
+  } catch (e) {                                    // coupé en route (réseau) : la même demande finit le travail
+    console.error(e);
+    toast(`Terrains : ${e.message || e}`, 10000, ["Réessayer", async () => { await appliquerDemande(a); route(); }]);
+  }
+  return true;
+}
+// les lignes du deck changées une à une : un terrain qui part laisse sa ligne (et ses tags) à celui qui arrive ; les
+// terrains de base, par couleur (enneigés compris) ; un terrain ajouté prend les tags des autres. Renvoie le nombre
+// de modifications
+async function appliquerTerrains(id, terrains, bases) {
+  let d = await api(`/api/decks/${enc(id)}`), n = 0;
+  const ranger = PREF.get("ranger-classeur", "") || undefined;
+  const ecrire = async (corps) => { d = await api(`/api/decks/${enc(id)}/modifier`, { method: "POST", body: { ranger, ...corps } }); n++; };
+  const cle = (nom) => String(nom).split(" // ")[0].trim().toLowerCase();
+  const lignes = () => d.cartes.filter((c) => !["Maybeboard", "Commander"].includes(c.cat));
+  const couleurBase = (c) => NOMS_BASES.get(cle(c.nom));
+  const propres = (tags) => (tags || []).filter((t) => t !== "Commander" && t !== "Maybeboard");
+  // les tags d'un terrain du deck : ceux d'un terrain qui part, sinon d'un terrain de base
+  let tags = null;
+  const noterTags = (c) => { if (tags == null && c) tags = propres(c.tags); };
+  const moins = (c, k) => (c.n > k ? ecrire({ op: "quantite", nom_actuel: c.nom, n: c.n - k }) : ecrire({ op: "retirer", nom_actuel: c.nom }));
+  const plus = [], partent = [];
+  for (const [nom, vise] of Object.entries(terrains)) {
+    const l = lignes().filter((c) => cle(c.nom) === cle(nom)), a = l.reduce((s, c) => s + c.n, 0);
+    if (vise > a) plus.push([nom, vise - a, l[0]]);
+    else if (vise < a) partent.push([nom, a - vise]);
+  }
+  for (const [nom, k0] of partent) {
+    let k = k0;
+    for (const c of lignes().filter((x) => cle(x.nom) === cle(nom))) {
+      if (k <= 0) break;
+      noterTags(c);
+      const p = c.n === 1 && plus.findIndex(([, m, dans]) => m === 1 && !dans);
+      if (p !== false && p >= 0) { await ecrire({ op: "remplacer", nom_actuel: c.nom, nom: plus.splice(p, 1)[0][0] }); k--; continue; }
+      const r = Math.min(k, c.n);
+      await moins(c, r);
+      k -= r;
+    }
+  }
+  noterTags(lignes().find((c) => couleurBase(c)));
+  for (const [nom, k, dans] of plus) {
+    if (dans) await ecrire({ op: "quantite", nom_actuel: dans.nom, n: dans.n + k });
+    else await ecrire({ op: "ajouter", nom, n: k, tags: tags || [] });
+  }
+  for (const [c, vise] of Object.entries(bases)) {
+    if (!TYPES_TERRAIN[c]) continue;
+    const l = () => lignes().filter((x) => couleurBase(x) === c).sort((x, y) => (x.nom === TYPES_TERRAIN[c][0] ? -1 : 0) - (y.nom === TYPES_TERRAIN[c][0] ? -1 : 0));
+    let k = Math.max(0, +vise || 0) - l().reduce((s, x) => s + x.n, 0);
+    for (let g = 0; k < 0 && g < 20; g++) { const x = l()[0], r = Math.min(-k, x.n); await moins(x, r); k += r; }
+    if (k > 0) {
+      const x = l()[0];
+      if (x) await ecrire({ op: "quantite", nom_actuel: x.nom, n: x.n + k });
+      else await ecrire({ op: "ajouter", nom: TYPES_TERRAIN[c][0], n: k, tags: tags || [] });
+    }
+  }
+  return n;
+}
 // l'appli prête : la discussion demandée depuis une page du site, ou de quoi relier le module Claude de ce PC (ouvrirChat)
 async function claudeDemande() {
   let oui = false;
@@ -7763,7 +7835,7 @@ function blocAnalyse(el) {
     <div class="analyse-res" aria-live="polite"></div>`;
   const zone = $(".analyse-res", el), bouton = $(".analyse-actions button", el), champ = $("textarea", el), titre = $(".bloc-titre", el);
   champ.addEventListener("input", () => { deck = ""; });
-  sourceDeck(el, { avant: titre, champ, caches: [titre, champ, $(".analyse-actions", el)], decks: mesDecksAppli(),
+  sourceDeck(el, { titre, champ, caches: [$(".analyse-actions", el)], decks: mesDecksAppli(),
     choisi: (id) => { deck = id; bouton.onclick(); } });
   const dessiner = () => {
     if (!res) return;
@@ -7846,7 +7918,7 @@ function blocBracket(el) {
     if (t === tour && h) { lien.href = h; pret = true; }
   });
   // un de ses decks : son onglet Bracket, dans l'appli
-  sourceDeck(el, { avant: titre, champ, caches: [titre, champ], decks: mesDecksAppli(),
+  sourceDeck(el, { titre, champ, decks: mesDecksAppli(),
     choisi: (id) => { tour++; lien.href = lienDeckAppli(id, "bracket"); pret = true; msg.textContent = ""; } });
   lien.onclick = (ev) => {
     if (pret) return;
@@ -8202,25 +8274,29 @@ async function listeDeckAppli(id) {
   return (dep && dep.fichiers && dep.fichiers[`${id}/archidekt.txt`]) || "";
 }
 // Le deck d'un outil qui lit une liste (analyse, bracket, deck-terrains) : ouverts à tous, on y colle sa liste ;
-// connecté, on peut aussi prendre un de ses decks. Le choix « Mes decks | Coller une liste » est là dès l'affichage
-// (classe « connecte », posée avant), sur le dernier pris (gardé pour tous les outils) ; sans deck dans ce navigateur,
-// il s'efface. avant : où le mettre ; caches : ce que « Mes decks » cache (la liste à coller et son titre) ; decks : la
+// connecté, on peut aussi prendre un de ses decks. En tête : « Votre deck », et à côté le choix « Mes decks | Coller une
+// liste », là dès l'affichage (classe « connecte », posée avant), sur le dernier pris (gardé pour tous les outils) ; sans
+// deck dans ce navigateur, il s'efface. titre : le titre de l'outil, que cette tête remplace ; champ : la liste à coller ;
+// caches : ce que « Mes decks » cache encore (le bouton qui lance : un deck choisi se lit tout de suite) ; decks : la
 // lecture de mesDecksAppli ; choisi(id) : un deck vient d'être pris, sa liste est dans le champ.
 const prefSource = () => (prefArticle().source === "coller" ? "coller" : "decks");
-function sourceDeck(el, { avant, champ, caches, decks, choisi }) {
+function sourceDeck(el, { titre, champ, caches = [], decks, choisi }) {
   if (!document.documentElement.classList.contains("connecte")) return;
-  const zone = document.createElement("div");
+  const zone = document.createElement("div"), id = champ.id + "-deck";
   zone.className = "src-deck";
-  zone.innerHTML = `<div class="segments src-choix" role="group" aria-label="Votre deck">
-      <button type="button" data-src="decks">Mes decks</button><button type="button" data-src="coller">Coller une liste</button></div>
-    <select class="champ src-liste" aria-label="Mon deck"><option value="">Choisir un deck…</option></select>`;
-  avant.before(zone);
-  const choix = $(".src-liste", zone);
+  zone.innerHTML = `<div class="src-tete"><label class="bloc-titre" for="${id}">Votre deck</label>
+      <div class="segments src-choix" role="group" aria-label="Votre deck">
+        <button type="button" data-src="decks">Mes decks</button><button type="button" data-src="coller">Coller une liste</button></div></div>
+    <select class="champ src-liste" id="${id}"><option value="">Choisir un deck…</option></select>`;
+  titre.before(zone);
+  const choix = $(".src-liste", zone), lib = $("label", zone);
   const montrer = () => {
-    const s = zone.isConnected ? prefSource() : "coller";
+    const ici = zone.isConnected, s = ici ? prefSource() : "coller";
     for (const b of $$("[data-src]", zone)) { b.classList.toggle("actif", b.dataset.src === s); b.setAttribute("aria-pressed", b.dataset.src === s); }
+    titre.hidden = ici;
     choix.hidden = s !== "decks";
-    for (const x of caches) x.hidden = s === "decks";
+    for (const x of [champ, ...caches]) x.hidden = s === "decks";
+    lib.htmlFor = s === "decks" ? id : champ.id;
     el.classList.toggle("src-decks", s === "decks");
   };
   montrer();
@@ -8335,7 +8411,7 @@ function blocTerrains(el) {
 // ---- « deck-terrains » : les terrains de votre deck (deux onglets : sans ses terrains, avec)
 const ONGLETS_TERRAINS = [["sans", "Mon deck n'a pas encore de terrains"], ["avec", "Mon deck a déjà des terrains"]];
 function blocDeckTerrains(el) {
-  let res = null, appli = null;
+  let res = null, appli = null, deck = "";               // deck : un de ses decks, pris tel quel (sourceDeck)
   const p0 = prefTerrains();
   el.innerHTML = `<div class="segments ter-onglets" role="tablist" aria-label="Votre deck">${ONGLETS_TERRAINS.map(([k, lib]) =>
     `<button type="button" role="tab" data-onglet="${k}">${lib}</button>`).join("")}</div>
@@ -8361,8 +8437,8 @@ function blocDeckTerrains(el) {
   majOnglets();
   // connecté : ses decks (sourceDeck), et la case « Mes cartes comptent 0 € »
   const decks = mesDecksAppli();
-  const titre = $(".ter-deck-l", el);
-  sourceDeck(el, { avant: titre, champ, caches: [titre, champ], decks, choisi: () => calculer() });
+  champ.addEventListener("input", () => { deck = ""; });
+  sourceDeck(el, { titre: $(".ter-deck-l", el), champ, caches: [$(".ter-lancer", el)], decks, choisi: (id) => { deck = id; calculer(); } });
   decks.then((a) => {
     appli = a;
     if (!a) return;
@@ -8400,11 +8476,32 @@ function blocDeckTerrains(el) {
       if (copier) copier.onclick = async () => {
         try { await navigator.clipboard.writeText(copier.dataset.texte || ""); toast("Liste copiée."); } catch (e) { erreur(e); }
       };
+      // un de ses decks : ces terrains, mis dedans par l'appli (appliquerDemande)
+      const vises = terrainsVises(d, r);
+      if (copier && deck && el.classList.contains("src-decks") && vises.change) {
+        copier.classList.remove("btn-accent");
+        copier.insertAdjacentHTML("beforebegin", `<a class="btn btn-accent ter-appliquer" href="${esc(lienDeckAppli(deck))}" target="_blank" rel="noopener">${ico("coche")}Appliquer au deck dans l'Atelier</a>`);
+        const id = deck;
+        $(".ter-appliquer", zone).onclick = () => {
+          try { localStorage.setItem(APPLIQUER, JSON.stringify({ deck: id, terrains: vises.terrains, bases: vises.bases, quand: Date.now() })); }
+          catch (_) { /* stockage refusé : l'appli s'ouvre sans rien changer */ }
+        };
+      }
     } catch (e) {
       zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`;
     } finally { bouton.disabled = false; }
   };
   bouton.onclick = calculer;
+}
+// les terrains à avoir dans le deck, pour « Appliquer au deck dans l'Atelier » : chaque terrain non basique que l'outil
+// gère (ceux du deck, ceux qu'il propose) et chaque couleur de base, avec son nombre visé ; change : le deck en sera modifié
+function terrainsVises(d, r) {
+  const terrains = {}, avant = {}, bases = {};
+  for (const t of d.terrains) { terrains[t.nom] = 0; avant[t.nom] = (avant[t.nom] || 0) + 1; }
+  for (const y of r.lignes) terrains[y.t.nom] = (terrains[y.t.nom] || 0) + 1;
+  for (const c of "WUBRG") if (d.bases[c] || r.bases[c]) bases[c] = r.bases[c] || 0;
+  const change = Object.entries(terrains).some(([nom, n]) => n !== (avant[nom] || 0)) || Object.entries(bases).some(([c, n]) => n !== (d.bases[c] || 0));
+  return { terrains, bases, change };
 }
 // « Ce que demande votre deck », en clair
 function besoinsTerrains(d) {
