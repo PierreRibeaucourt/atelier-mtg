@@ -648,7 +648,25 @@ def api_collection():
     a = {nom: v["classeur"] + sum(x[2] for x in v["decks"]) for nom, v in i.items()}
     noms = sorted((n for n, k in a.items() if k), key=str.lower)
     I = ic.infos(noms)
-    return jsonify(cartes=[dict(nom=n, n=a[n], classeurs=i[n]["classeurs"], decks=i[n]["decks"], info=I.get(n) or {}) for n in noms],
+    # l'image : celle de l'impression choisie dans un deck (le premier qui en a une), sinon l'image par défaut
+    # (telephone.js › collectionIci)
+    choix = {}
+    for d in decks.dossiers():
+        p = decks.chemin(d)
+        if not os.path.exists(p):
+            continue
+        langues = decks.langues(d)
+        for e in decks.lire(p):
+            ed = e.get("edition")
+            if ed and ed.get("num") and a.get(e["nom"]) and e["nom"] not in choix:
+                choix[e["nom"]] = (ed["set"], ed["num"], langues.get(f"{ed['set']}/{ed['num']}", "en"))
+    try:
+        P = ic.impressions(list(set(choix.values()))) if choix else {}
+    except Exception:                                   # pas de réseau : l'image par défaut fera l'affaire
+        P = {}
+    def info(n):
+        return avec_visuel(I.get(n) or {}, P.get(choix.get(n))) if n in choix else I.get(n) or {}
+    return jsonify(cartes=[dict(nom=n, n=a[n], classeurs=i[n]["classeurs"], decks=i[n]["decks"], info=info(n)) for n in noms],
                    classeurs=[dict(nom=cl, n=sum(c.values())) for cl, c in classeur.par_classeur().items()],
                    decks=[dict(id=d, titre=d.removeprefix("Deck ")) for d in decks.dossiers()
                           if os.path.exists(decks.chemin(d))])

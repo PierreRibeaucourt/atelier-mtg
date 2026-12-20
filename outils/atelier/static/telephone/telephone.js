@@ -566,18 +566,22 @@
   async function collectionIci() {
     const [cl, ou, ds] = await Promise.all([api("/api/classeur").catch(() => ({ cartes: [] })), api("/api/ou-sont").catch(() => ({})),
       api("/api/decks").catch(() => [])]);
-    const infos = new Map((cl.cartes || []).map((x) => [x.nom, x.info || {}])), cartes = [];
+    const infos = new Map((cl.cartes || []).map((x) => [x.nom, x.info || {}])), choisies = new Map(), cartes = [];
     for (const [nom, v] of Object.entries(ou)) {
       const n = (v.classeur || 0) + (v.decks || []).reduce((s, y) => s + (y[2] || 0), 0);
       if (n) cartes.push({ nom, n, classeurs: v.classeurs || (v.classeur ? { [MOTEUR.CLASSEUR]: v.classeur } : {}), decks: v.decks || [], info: null, fr: v.fr });
     }
-    if (cartes.some((x) => !infos.has(x.nom))) {
-      for (const d of ds) {
-        const page = await api(`/api/decks/${d.id}`).catch(() => null);
-        for (const c of (page && page.cartes) || []) if (!infos.has(c.nom) && c.info) infos.set(c.nom, c.info);
+    // l'image : celle de l'impression choisie dans un deck (le premier qui en a une), sinon l'image par défaut (app.py ›
+    // api_collection)
+    for (const d of ds) {
+      const page = await api(`/api/decks/${d.id}`).catch(() => null);
+      for (const c of (page && page.cartes) || []) {
+        if (!c.info) continue;
+        if (c.version && c.info.image && !choisies.has(c.nom)) choisies.set(c.nom, c.info);
+        if (!infos.has(c.nom)) infos.set(c.nom, c.info);
       }
     }
-    for (const x of cartes) { x.info = infos.get(x.nom) || { fr: x.fr ?? null }; delete x.fr; }
+    for (const x of cartes) { x.info = choisies.get(x.nom) || infos.get(x.nom) || { fr: x.fr ?? null }; delete x.fr; }
     cartes.sort((a, b) => (a.nom.toLowerCase() < b.nom.toLowerCase() ? -1 : 1));
     return { cartes, classeurs: cl.classeurs || ((cl.cartes || []).length ? [{ nom: MOTEUR.CLASSEUR, n: cl.cartes.reduce((s, x) => s + x.n, 0) }] : []),
       decks: ds.map((d) => ({ id: d.id, titre: d.titre })) };
