@@ -187,10 +187,18 @@ def construire(dossier, base="base/"):
 
 def voir(dossier, v):
     """voir/ : le lien instantané d'un deck (app.js › lienInstantane), montré comme une page partagée. telephone.js y
-    fait la page du deck à partir de la liste du lien (ATELIER_VOIR : il ne démarre pas l'appli), puis charge app.js."""
+    fait la page du deck à partir de la liste du lien (ATELIER_VOIR : il ne démarre pas l'appli), puis charge app.js.
+    En haut, comme sur la page d'un deck (serveur/pages.py) : connecté (partage.TETE_COMPTE), la barre de son appli ; sinon
+    « Connexion » et « Créer un compte »."""
+    from partage import TETE_COMPTE
     with open(os.path.join(STATIQUE, "index.html"), encoding="utf-8") as f:
         html = f.read()
-    tete = "\n  ".join(['<meta name="robots" content="noindex">',
+    chat = '<span class="txt">Demander à Claude</span></button>'
+    compte = (chat + '\n      <a href="../#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" '
+              'aria-label="Connexion"><span class="txt">Connexion</span></a>'
+              '\n      <a href="../#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>'
+              '\n      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>')
+    tete = "\n  ".join([TETE_COMPTE, '<meta name="robots" content="noindex">',
                         f'<meta name="theme-color" content="{FOND}">',
                         '<meta property="og:type" content="website">',
                         '<meta property="og:site_name" content="Atelier MTG">',
@@ -210,6 +218,8 @@ def voir(dossier, v):
         ('href="/static/style.css"', f'href="../style.css?v={v["style.css"]}"'),
         ('  <script src="/reglages.js"></script>\n', ""),
         ('<main id="vue" class="vue"></main>', '<main id="vue" class="vue"><p class="chargement">Chargement du deck…</p></main>'),
+        ('<button id="btn-chat" class="btn btn-accent"', '<button id="btn-chat" class="btn btn-accent en-compte"'),
+        (chat, compte),
         ('<script src="/static/app.js"></script>',
          f'<script>window.ATELIER_VOIR = "../app.js?v={v["app.js"]}";</script>\n'
          f'  <script src="../moteur.js?v={v["moteur.js"]}"></script>\n  <script src="../pages.js?v={v["pages.js"]}"></script>\n'

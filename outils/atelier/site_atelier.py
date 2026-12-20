@@ -423,11 +423,13 @@ def _lien(url, texte=None):
 
 
 def _pied():
-    """Le pied de la page d'accueil, comme piedPartage() dans app.js."""
+    """Le pied des pages sans JavaScript (pages légales, page introuvable), le même que celui des autres (app.js ›
+    piedSite), sans le thème."""
     return f"""<footer class="pied-partage">
-    <nav><a href="../">C'est quoi, l'Atelier MTG ?</a><a href="{DEPOT}" target="_blank" rel="noopener">Code source sur GitHub</a>
+    <nav><a href="/fr/">C'est quoi, l'Atelier MTG ?</a><a href="{ARTICLES}">Actus et guides</a>
+      <a href="{DEPOT}" target="_blank" rel="noopener">Code source sur GitHub</a>
       <a href="{DEPOT}/blob/main/LICENSE" target="_blank" rel="noopener">Licence MIT</a>
-      <a href="../mentions-legales/">Mentions légales</a><a href="../confidentialite/">Confidentialité</a></nav>
+      <a href="/fr/mentions-legales/">Mentions légales</a><a href="/fr/confidentialite/">Confidentialité</a></nav>
     <p lang="en">L'Atelier MTG is unofficial Fan Content permitted under the <a href="{FAN_CONTENT}" target="_blank" rel="noopener">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
     <p>Données des cartes : Scryfall.</p>
   </footer>"""
@@ -494,6 +496,7 @@ def introuvable(dossier):
       <p><a href="/fr/">L'Atelier MTG</a></p>
     </article></main>
   </div>
+  {_pied()}
 </body>
 </html>
 """)

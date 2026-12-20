@@ -76,22 +76,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* la barre de tout le site (static/index.html) : dans l'Atelier du PC, ni Mes decks (le logo y mène), ni les outils et
    les articles du site */
 html:not(.partage):not(.telephone):not(.ordinateur) :is(#lien-decks, #lien-outils, #lien-articles) { display: none; }
-/* le site de l'Atelier au téléphone (et une page de deck, connecté), comme l'appli : en haut le logo et le compte (sans
+/* le site de l'Atelier au téléphone (ses pages et celles des decks), comme l'appli : en haut le logo et le compte (sans
    compte : « Connexion » et « Créer un compte », en toutes lettres), en bas les écrans (site_atelier.py › onglets_site,
-   app.js › CHEZ_UN_AUTRE) ; le thème passe dans le pied de page. Même seuil que l'appli (telephone_site.py › habillage) */
+   app.js : ceux de l'appli chez un autre, ceux du site sinon) ; le thème passe dans le pied de page. Même seuil que
+   l'appli (telephone_site.py › habillage) */
 @media not all and (min-width: 900px) and (pointer: fine) {
-  :is(.site-atelier, .partage.connecte) .barre :is(.aller, .lien-recherche, .espace, #lien-options, #btn-theme, #btn-chat) { display: none !important; }
-  :is(.site-atelier, .partage.connecte) .barre .barre-droite { margin-left: auto; }
-  .site-atelier .logo { font-size: inherit; gap: .45rem; }
-  .site-atelier .barre-droite .btn:not(.btn-compte) { min-height: 44px; padding-inline: .75rem; }
-  .site-atelier .barre-droite .btn:not(.btn-compte) .ico { display: none; }
-  :is(.site-atelier, .partage.connecte) .app-onglets { display: flex; position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
+  .partage .barre :is(.aller, .lien-recherche, .espace, #lien-options, #btn-theme, #btn-chat) { display: none !important; }
+  .partage .barre .barre-droite { margin-left: auto; }
+  :is(.site-atelier, .partage:not(.connecte)) .logo { font-size: inherit; gap: .45rem; }
+  .partage .barre-droite .btn:not(.btn-compte) { min-height: 44px; padding-inline: .75rem; }
+  .partage .barre-droite .btn:not(.btn-compte) .ico { display: none; }
+  .partage .app-onglets { display: flex; position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
     padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--bord); }
-  :is(.site-atelier, .partage.connecte) body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
-  :is(.site-atelier, .partage.connecte) .toast { bottom: calc(56px + 1rem + env(safe-area-inset-bottom)); }
-  .site-atelier .pied-theme { display: inline; }
+  .partage body:has(> .app-onglets) { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .partage body:has(> .app-onglets) .toast { bottom: calc(56px + 1rem + env(safe-area-inset-bottom)); }
+  .partage .pied-theme { display: inline; }
   /* la même barre que l'appli (.telephone .barre) : 56 px ; connecté, le chaudron puis le nom de l'écran */
-  :is(.site-atelier, .partage.connecte) .barre { min-height: 56px; box-sizing: border-box; padding-block: .3rem; }
+  .partage .barre { min-height: 56px; box-sizing: border-box; padding-block: .3rem; }
   .site-atelier.connecte .barre { gap: 0; padding-inline: .35rem; }
   .site-atelier.connecte .barre .logo { padding: 0 .6rem 0 .75rem; font-size: 0; gap: 0; }
   .site-atelier.connecte .barre .logo::before { width: 26px; height: 26px; }
@@ -99,7 +100,7 @@ html:not(.partage):not(.telephone):not(.ordinateur) :is(#lien-decks, #lien-outil
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 .titre-site { display: none; }
-@media (max-width: 440px) { .site-atelier .logo { font-size: 0; gap: 0; } }      /* plus étroit : le chaudron seul */
+@media (max-width: 440px) { :is(.site-atelier, .partage:not(.connecte)) .logo { font-size: 0; gap: 0; } }      /* plus étroit : le chaudron seul */
 /* dans un article, connecté : l'accueil, où sont les articles dans l'appli */
 html.connecte .app-onglets a.actif-compte { color: var(--accent); font-weight: 600; }
 /* le compte en haut à droite (site et appli) : connecté (classe « connecte », posée avant l'affichage), « Mes decks » et le
@@ -203,9 +204,6 @@ body:has(#modale:not([hidden])) .tel-bandeau { display: none; }        /* tout �
 .acc-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: .5rem 0 1rem; }
 .acc-tete h2 { font-size: 1.35rem; margin: 0; }
 .acc-tous { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
-/* la présentation de l'Atelier (/fr/?presentation), comme sous l'écran de connexion */
-.acc-pied { text-align: center; margin: 2.4rem 0 .5rem; }
-.acc-pied a { color: var(--texte-2); font-size: .9rem; }
 .acc-tous:hover { text-decoration: underline; }
 .acc-decks.grille-decks { margin-top: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .acc-articles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
@@ -1076,15 +1074,12 @@ button.aller-item { width: 100%; border: 0; background: none; font: inherit; col
   #maj-plus-tard { padding-left: .45rem; padding-right: .45rem; }
   #maj-plus-tard .ico { display: inline-block; margin: 0; }
 }
-/* page partagée : à qui est la page, et l'Atelier à télécharger */
-.bandeau-partage { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .45rem 1rem; padding: .5rem 1rem;
-  background: var(--accent-doux); border-bottom: 1px solid var(--bord); font-size: .9rem; text-align: center; }
-.bandeau-partage p { margin: 0; }
+/* un compte, ou l'appli déjà ouverte (app.js › DEUX_CHOIX) */
 .deux-choix { display: inline-flex; flex-wrap: wrap; gap: .5rem; }
 /* fenêtre « Partager » : le lien instantané, puis la page permanente */
 .pt-bloc h3 { margin: 0 0 .5rem; font-size: 1rem; }
 .pt-bloc + .pt-bloc { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--bord); }
-.bandeau-partage p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* le pied de toutes les pages en ligne (app.js › piedSite) */
 .pied-partage { border-top: 1px solid var(--bord); padding: 1.2rem 1rem 1.6rem; text-align: center; font-size: .82rem; color: var(--texte-2); }
 .pied-partage nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.4rem; margin-bottom: .5rem; }
 .pied-partage nav a { color: var(--texte); }
@@ -1702,7 +1697,9 @@ body:has(.tel-accueil) .barre { display: none; }        /* l'accueil a déjà so
 .telephone body:has(:is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea):focus) { padding-bottom: 0; }
 /* le titre est dans la barre : ni fil d'Ariane ni grand titre ; l'en-tête du deck, compact */
 .telephone :is(.fil, .vue .titre-page > h1, .entete-deck h1, .entete-deck .actions) { display: none; }
-.telephone .vue { padding: .75rem .75rem 6rem; }
+.telephone .vue { padding: .75rem .75rem 2rem; }
+/* le pied de page, sous l'écran : le « + » flottant passe sur sa marge, pas sur ses liens */
+.telephone body:has(:is(#btn-nouveau, #btn-ajouter)) .pied-partage { padding-bottom: calc(1.6rem + 72px); }
 .telephone .entete-deck .bandeau { height: 72px; }
 .telephone .entete-deck .cmds-entete { position: absolute; top: 20px; left: .75rem; margin: 0; --l: 56px; }
 .telephone .entete-deck.duo .cmds-entete { left: 1rem; }

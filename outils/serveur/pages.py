@@ -145,7 +145,14 @@ def _euros(x):
 
 
 # ---------------------------------------------------------------- une page
-CHAT = '<span class="txt">Demander à Claude</span></button>'      # le modèle : le rond du compte se met après
+CHAT = '<span class="txt">Demander à Claude</span></button>'      # le modèle : le compte se met après
+# en haut à droite, comme sur les pages du site (site_atelier.py › inserer) : connecté, Claude (qui mène à son appli) et le
+# rond du compte (app.js › menuCompte) ; sans compte, « Connexion » et « Créer un compte », les écrans de l'appli
+APPLI = "https://atelier-mtg.com/mes-decks/"
+COMPTE = (CHAT + f'\n      <a href="{APPLI}#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" '
+          'aria-label="Connexion"><span class="txt">Connexion</span></a>'
+          f'\n      <a href="{APPLI}#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>'
+          '\n      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>')
 
 
 def _page(cfg, dossier, donnees, entete):
@@ -180,9 +187,9 @@ def _page(cfg, dossier, donnees, entete):
          .replace('<script src="/static/app.js"></script>',
                   f'<script src="donnees.js?v={v["donnees.js"]}"></script>\n'
                   f'  <script src="{cfg.interface_url}app.js?v={v["app.js"]}"></script>')
-         # connecté (classe « connecte ») : le rond du compte, en haut à droite (app.js › menuCompte)
-         .replace(CHAT, CHAT + '\n      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>'))
-    if "/static/" in t or "/reglages.js" in t or 'id="btn-compte"' not in t:
+         .replace('<button id="btn-chat" class="btn btn-accent"', '<button id="btn-chat" class="btn btn-accent en-compte"')
+         .replace(CHAT, COMPTE))
+    if "/static/" in t or "/reglages.js" in t or 'id="btn-compte"' not in t or "btn-accent en-compte" not in t:
         raise RuntimeError("le modèle de page a changé : page non écrite")
     _ecrire(os.path.join(dossier, "index.html"), t)
     return v["donnees.js"]

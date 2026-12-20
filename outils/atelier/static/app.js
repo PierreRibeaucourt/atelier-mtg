@@ -308,6 +308,7 @@ $$("[data-ico]").forEach((el) => el.insertAdjacentHTML("afterbegin", ico(el.data
 const TITRE_PARTAGE = document.title;
 const DOMAINE_ATELIER = "https://atelier-mtg.com/";                 // les images de la page d'accueil, à sa racine (a-propos/)
 const ACCUEIL_ATELIER = DOMAINE_ATELIER + "fr/";                    // la page d'accueil, en français
+const DEPOT_ATELIER = "https://github.com/PierreRibeaucourt/atelier-mtg";      // son code source
 // pages du site de l'Atelier (site_atelier.py) : la page d'accueil, sa recherche de cartes, les articles et leur liste
 // (serveur/articles.py), les outils et leur liste ; ces deux derniers sont déjà écrits dans la page (PAGE_ECRITE) : app.js
 // n'y dessine que les outils (blocsArticle)
@@ -438,39 +439,33 @@ function menuCompte() {
 }
 menuCompte();
 // connecté (classe « connecte », posée avant l'affichage : pages.TETE_COMPTE), sur la page d'un autre : sa navigation à
-// lui, celle de l'appli (en haut ; au téléphone, ses écrans en bas), sans le bandeau pour découvrir l'Atelier
+// lui, celle de l'appli (en haut ; au téléphone, ses écrans en bas). Sans compte, la barre du site (Connexion, Créer un
+// compte : pages.py, telephone_site.py › voir, site_atelier.py › inserer), et au téléphone ses écrans en bas
 const CHEZ_UN_AUTRE = !!PARTAGE && !SITE_ATELIER && document.documentElement.classList.contains("connecte");
+const RECHERCHE_SITE = "/fr/recherche/";                // la recherche de cartes du site, ouverte à tous
 if (PARTAGE) {
-  const depot = PARTAGE.atelier ? esc(PARTAGE.atelier) : "";
   // la barre de tout le site (static/index.html) : connecté, ses decks, sa collection et la recherche sont dans son appli
   if (CHEZ_UN_AUTRE) {
     $(".logo").href = ACCUEIL_ATELIER;
     for (const [id, h] of [["#lien-recherche", "#/recherche"], ["#lien-decks", "#/"], ["#lien-classeur", "#/collection"]]) $(id).href = MES_DECKS_URL + h;
   } else if (SITE_ATELIER && document.documentElement.classList.contains("connecte")) $("#lien-recherche").href = MES_DECKS_URL + "#/recherche";
   else if (PARTAGE.recherche) $("#lien-recherche").href = PARTAGE.recherche;
-  // lien instantané (voir/ de l'appli) : la liste au moment du partage
-  if (PARTAGE.instantane && CHEZ_UN_AUTRE) $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-partage"><p>Deck tel qu'il était au moment du partage.</p></div>`);
-  else if (PARTAGE.instantane) $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-partage">
-    <p>Deck partagé avec <a href="${A_PROPOS}">l'Atelier MTG</a>, tel qu'il était au moment du partage. Pour gérer, tester et partager vos propres decks Commander, l'Atelier est gratuit.</p>
-    ${DEUX_CHOIX(" btn-petit")}
-  </div>`);
-  else if (!SITE_ATELIER && !CHEZ_UN_AUTRE) $(".barre").insertAdjacentHTML("afterend", `<div class="bandeau-partage">
-    <p>Page ${PARTAGE.auteur ? `de <strong>${esc(PARTAGE.auteur)}</strong>, ` : ""}partagée avec <a href="${A_PROPOS}">l'Atelier MTG</a>. Pour gérer, tester et partager vos propres decks Commander, l'Atelier est gratuit.</p>
-    ${DEUX_CHOIX(" btn-petit")}
-  </div>`);
-  $(".cadre").insertAdjacentHTML("afterend", piedPartage(PARTAGE.page === "a-propos" ? "" : A_PROPOS, depot, SITE_ATELIER,
-    SITE_ATELIER && PARTAGE.page !== "a-propos" ? PARTAGE.accueil : ""));
+  else $("#lien-recherche").href = RECHERCHE_SITE;                    // la page d'un deck : celle du site
 }
+// en bas de toutes les pages en ligne (site, decks, appli ; pas dans l'Atelier du PC), le même pied
+if (PARTAGE || SITE_APPLI) $(".cadre").insertAdjacentHTML("afterend", piedSite());
 
-// pied des pages partagées et de la page d'accueil de l'Atelier (site_atelier.py écrit le même sous ses pages légales) :
-// la mention exigée par la Fan Content Policy de Wizards, telle quelle ; les articles, mentions légales et confidentialité
-// sur les pages du site seulement (un site de decks est celui de son auteur) ; racine : la page d'accueil, depuis la page
-function piedPartage(aPropos, depot, legal, racine = "") {
+// le pied du site (site_atelier.py › _pied écrit le même sous ses pages sans JavaScript) : la mention exigée par la Fan
+// Content Policy de Wizards, telle quelle ; « C'est quoi, l'Atelier MTG ? » partout sauf sur cette page ; au téléphone,
+// le thème (en haut sur ordinateur ; dans Mon compte, dans l'appli)
+function piedSite() {
+  const presentation = !PARTAGE ? ADRESSE_ACCUEIL + "?presentation" : PARTAGE.page === "a-propos" ? "" : A_PROPOS;
   return `<footer class="pied-partage">
-    <nav>${aPropos ? `<a href="${aPropos}">C'est quoi, l'Atelier MTG ?</a>` : ""}${legal ? `<a href="${racine}articles/">Actus et guides</a>` : ""}${depot ? `<a href="${depot}" target="_blank" rel="noopener">Code source sur GitHub</a>
-      <a href="${depot}/blob/main/LICENSE" target="_blank" rel="noopener">Licence MIT</a>` : ""}${legal ? `
-      <a href="${racine}mentions-legales/">Mentions légales</a><a href="${racine}confidentialite/">Confidentialité</a>
-      <button type="button" class="pied-theme">Thème clair ou sombre</button>` : ""}</nav>
+    <nav>${presentation ? `<a href="${presentation}">C'est quoi, l'Atelier MTG ?</a>` : ""}<a href="${ARTICLES_URL}">Actus et guides</a>
+      <a href="${DEPOT_ATELIER}" target="_blank" rel="noopener">Code source sur GitHub</a>
+      <a href="${DEPOT_ATELIER}/blob/main/LICENSE" target="_blank" rel="noopener">Licence MIT</a>
+      <a href="/fr/mentions-legales/">Mentions légales</a><a href="/fr/confidentialite/">Confidentialité</a>
+      <button type="button" class="pied-theme">Thème clair ou sombre</button></nav>
     <p lang="en">L'Atelier MTG is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
     <p>Données des cartes : Scryfall.</p>
   </footer>`;
@@ -551,6 +546,10 @@ if (ECRAN_TELEPHONE) {
 // sur la page d'un autre : les écrans de son appli, en bas au téléphone (CSS) ; connecté, ses réglages sont dans Mon compte
 if (CHEZ_UN_AUTRE) document.body.insertAdjacentHTML("beforeend", `<nav class="app-onglets" aria-label="Mes écrans">${ECRANS_APPLI
   .filter(([k]) => k !== "options").map(([k, l, i]) => `<a href="${lienEcran(k, MES_DECKS_URL + "#/")}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
+// sans compte, sur la page d'un deck : ceux du site, comme sur ses pages (site_atelier.py › ONGLETS_SITE, hors compte)
+else if (PARTAGE && !SITE_ATELIER) document.body.insertAdjacentHTML("beforeend", `<nav class="app-onglets" aria-label="Écrans">${[
+  ["/fr/", "Accueil", "maison"], [OUTILS_URL, "Outils", "outils"], [ARTICLES_URL, "Articles", "journal"], [RECHERCHE_SITE, "Recherche", "chercher"]]
+  .map(([h, l, i]) => `<a href="${h}">${ico(i)}<span>${l}</span></a>`).join("")}</nav>`);
 // après chaque écran : son titre, le retour, ses actions, et l'onglet du bas allumé
 function barreAppli(parts, qs) {
   if (!ECRAN_TELEPHONE) return;
@@ -1431,7 +1430,6 @@ async function vueAccueilAppli() {
       <div class="acc-articles">${ARTICLES.map(article).join("")}</div></section>` : ""}
     <section class="acc-section">${tete("Outils", OUTILS_URL, "Tous les outils")}
       <div class="acc-outils">${OUTILS_SITE.filter((o) => o.adresse).map(lienOutil).join("")}</div></section>
-    ${SITE_APPLI ? `<p class="acc-pied"><a href="${ADRESSE_ACCUEIL}?presentation">C'est quoi, l'Atelier MTG ?</a></p>` : ""}
   </div>`;
   if ($("#av-creer")) { $("#av-creer").onclick = modaleNouveauDeck; $("#av-importer").onclick = modaleImportDecks; }
 }
@@ -6083,7 +6081,6 @@ function vueRechercheVitrine() {
 // « C'est quoi, l'Atelier MTG ? » : la page qui présente l'outil aux visiteurs d'une page partagée (bandeau et pied de page).
 // L'histoire est celle de l'auteur de l'Atelier, pas forcément celle de la personne qui partage ses decks.
 const AUTEUR_ATELIER = "PierreRibeaucourt";
-const DEPOT_ATELIER = "https://github.com/PierreRibeaucourt/atelier-mtg";
 // les captures de la page : sur le site de decks de l'auteur, pas dans le dépôt de code (on y voit des cartes et une discussion)
 // la page d'accueil a sa copie des captures (PARTAGE.captures) ; ailleurs, celle de la page d'accueil
 const CAPTURES_ATELIER = (PARTAGE && PARTAGE.captures) || DOMAINE_ATELIER + "a-propos/";
