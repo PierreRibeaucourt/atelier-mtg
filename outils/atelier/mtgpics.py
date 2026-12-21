@@ -128,14 +128,16 @@ def _ref_combos(nom):
 
 
 def _analyser(page):
+    """Les lignes d'une page de résultats. Une carte scindée, que MTGPics écrit « Fire / Ice », prend son nom des decks
+    (« Fire // Ice »), comme sur le serveur (combos_mtgpics._analyser)."""
     res = []
     for ligne in re.findall(r'(?s)<tr id="?r_\w+.*?</tr>', page):
-        ref = re.search(r"showcombo\?ref=(\d+)", ligne)
+        ref = re.search(r"showcombo(?:\.php)?\?ref=(\d+)", ligne)
         cellules = re.findall(r"(?s)<td[^>]*>(.*?)</td>", ligne)
         if not ref or len(cellules) < 4:
             continue
         liens = re.findall(r'(?:carte|card)\?ref=\w+"?>([^<]+)</a>', cellules[1])
-        noms = [_texte(n) for n in liens]
+        noms = [_texte(n).replace(" / ", " // ") for n in liens]
         parties = [p for p in _texte(cellules[1]).split(" + ") if p.strip()]
         top8, formats = None, ""
         for c in cellules[3:-1]:
@@ -201,7 +203,8 @@ def combos_gardees(carte=None):
         liste += [c for c in d["combos"].values() if c not in liste and any(ic._simple(n) == face for n in c["cartes"])]
     else:
         liste = list(d["combos"].values())
-    return [c for c in liste if not c.get("generique") and c.get("cartes")]
+    return [c for c in liste if c.get("cartes") and not c.get("generique")     # ni générique, ni déclarée cassée
+            and not (c.get("classe") or "").lower().startswith(("obsolete", "not "))]
 
 
 def classe(cl):

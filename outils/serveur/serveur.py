@@ -21,7 +21,8 @@ Les pages des decks toutes prêtes (GET/PUT /pages) : chaque appareil fait celle
 qu'un autre appareil qui a les mêmes fichiers les reprenne au lieu de les refaire (voir « pages toutes prêtes »).
 
 Les combos MTGPics (POST /mtgpics) : une base partagée entre tous les joueurs, que le serveur remplit lui-même en lisant
-MTGPics pour les cartes des decks (combos_mtgpics.py, lancé chaque minute par cron).
+MTGPics pour les cartes des decks, et toute la liste de ses combos chaque mois (combos_mtgpics.py, lancé chaque minute
+par cron).
 """
 import base64
 import functools
@@ -504,7 +505,8 @@ def creer(reglages):
     def mtgpics():
         """{cartes: [noms], complet: false (un deck : ses combos seulement), voir: nom (la carte qu'on attend)} ->
         {cartes: {nom: infos, ou null tant qu'elle n'est pas lue}, combos: {id: combo}}. Ce qui n'est pas lu est mis à
-        lire, tout de suite ; « voir » passe devant."""
+        lire, tout de suite ; « voir » passe devant. Une fois toute la liste des combos de MTGPics lue, une carte pas
+        encore lue a tout de suite celles de la base (sa lecture vient ensuite, pour vérifier)."""
         d = corps()
         noms, voir = d.get("cartes"), d.get("voir")
         if (not isinstance(noms, list) or len(noms) > combos_mtgpics.DEMANDE_MAX
@@ -513,7 +515,8 @@ def creer(reglages):
         voir = voir if combos_mtgpics.nom_valide(voir) else None
         with base.session() as s:
             combos_mtgpics.citer(s, noms + ([voir] if voir else []), g.compte, voir)
-            r = combos_mtgpics.etat_cartes(s, noms, complet=d.get("complet") is not False)
+            r = combos_mtgpics.etat_cartes(s, noms, complet=d.get("complet") is not False,
+                                           complete=combos_mtgpics.complete(dossier_mtgpics))
         if lecture_mtgpics and (voir or None in r["cartes"].values()):       # pas encore lues : tout de suite
             combos_mtgpics.lancer(base, dossier_mtgpics)
         return jsonify(r)

@@ -7,6 +7,7 @@ import gzip
 import html
 import json
 import os
+import re
 import shutil
 import struct
 import sys
@@ -36,7 +37,8 @@ class Essais(unittest.TestCase):
                 for t in TABLES:
                     s.faire(f"DROP TABLE IF EXISTS {t}")
         self.reglages = dict(base=adresse, poivre="poivre-essai", origines=[APPLI], courriel={"mode": "memoire"},
-                             quota=4000, taille_max=1500, mtgpics_lecture=False)
+                             quota=4000, taille_max=1500, mtgpics_lecture=False,
+                             mtgpics_dossier=self.dossier)
         self.app = serveur.creer(self.reglages)
         self.c = self.app.test_client()
         courriel.ENVOYES.clear()
@@ -892,11 +894,42 @@ FAUX_MTGPICS = {
     "Basalt Monolith": ("bm", "BM1", [("102", ["Sol Ring", "Basalt Monolith"], "Infinite", 12)]),
     "Llanowar Elves": ("le", "", []),
 }
+FAUX_LISTE = [                                                # toutes les combos (recherche sans carte), deux pages
+    [("101", ["Sol Ring", "Dramatic Reversal", "Isochron Scepter"], "Infinite (Win)", None),
+     ("102", ["Sol Ring", "Basalt Monolith"], "Infinite", 12)],
+    [("104", ["Fire / Ice", "Sol Ring"], "Synergy", 3),       # une carte scindée, comme l'écrit MTGPics
+     ("106", ["Sol Ring", "Basalt Monolith"], "Obsolete (Win)", 50)],   # cassée : ne part pas
+]
+FAUX_DERNIERES = [[("107", ["Llanowar Elves", "Sol Ring"], "Infinite"), ("102", ["Sol Ring", "Basalt Monolith"], "Infinite")],
+                  [("101", ["Sol Ring", "Dramatic Reversal", "Isochron Scepter"], "Infinite")]]   # « Latest combos »
+
+
+def faux_lignes(combos, derniers=False):
+    """Des lignes de résultats de MTGPics ; derniers : celles de « Latest combos » (fiche en .php, sans Top 8)."""
+    lignes = []
+    for i, c in enumerate(combos):
+        fiche = "showcombo.php" if derniers else "showcombo"
+        top8 = "" if derniers else "<td>%s</td>" % (c[3] or "")
+        cartes = " + ".join(f'<a href="card?ref=c{j}">{n}</a>' for j, n in enumerate(c[1]))
+        cartes += " + any artifact" if c[0] == "103" else ""
+        lignes.append(f'<tr id="r_{i}"><td><a href="{fiche}?ref={c[0]}">voir</a></td><td>{cartes}</td><td></td>{top8}'
+                      f'<td>Cmd</td><td>{c[2]}</td></tr>')
+    return "".join(lignes)
 
 
 def faux_get(appels, casse=()):
     def get(chemin, donnees=None):
         appels.append(chemin)
+        if chemin.startswith("/combos/results?rare_sel=&ordre=class&page_nb="):        # la liste complète
+            n = int(re.search(r"page_nb=(\d+)", chemin).group(1))
+            combos = FAUX_LISTE[n - 1] if n <= len(FAUX_LISTE) and f"liste{n}" not in casse else []
+            return (f'<input name="page_nb" value="{n}"> / {len(FAUX_LISTE)} {sum(map(len, FAUX_LISTE))} combos found'
+                    f'<table>{faux_lignes(combos)}</table>')
+        if chemin.startswith("/combos/index?page_nb="):
+            n = int(chemin.split("=")[1])
+            return f"<table>{faux_lignes(FAUX_DERNIERES[n - 1] if n <= len(FAUX_DERNIERES) else [], True)}</table>"
+        if chemin.startswith("/combos/showcombo?ref="):
+            return '<td width=20% align=center class=S14><img src=/graph/manas_cc/lG.png> Infinite (Win)</td>'
         if chemin.startswith("/combos/submit_search?n="):          # la recherche de la page des combos : ref des combos
             n = urllib.parse.unquote_plus(chemin.split("=", 1)[1], encoding="cp1252")
             if n in casse:
@@ -913,31 +946,97 @@ def faux_get(appels, casse=()):
             x = next(v for v in FAUX_MTGPICS.values() if v[0] == chemin.split("=")[1])
             return f'<a href="combos/results?card_to_search[{x[1]}]=x">See all combos</a>' if x[1] else "<p>fiche</p>"
         x = next(v for v in FAUX_MTGPICS.values() if v[1] and f"[{v[1]}]" in chemin)
-        lignes = "".join(
-            f'<tr id="r_{i}"><td><a href="showcombo?ref={ident}">voir</a></td><td>'
-            + " + ".join(f'<a href="card?ref=c{j}">{n}</a>' for j, n in enumerate(cartes))
-            + (" + any artifact" if ident == "103" else "")
-            + f'</td><td></td><td>{top8 or ""}</td><td>Cmd</td><td>{classe}</td></tr>'
-            for i, (ident, cartes, classe, top8) in enumerate(x[2]))
-        return f'<input name="page_nb" value="1"> / 1 {len(x[2])} combos found<table>{lignes}</table>'
+        return f'<input name="page_nb" value="1"> / 1 {len(x[2])} combos found<table>{faux_lignes(x[2])}</table>'
     return get
 
 
 class EssaisMtgpics(unittest.TestCase):
     setUp, tearDown, code, connecter, ecrire = Essais.setUp, Essais.tearDown, Essais.code, Essais.connecter, Essais.ecrire
 
-    def lire_mtgpics(self, appels=None, casse=()):
+    def lire_mtgpics(self, appels=None, casse=(), liste=False):
         import combos_mtgpics as cm
         appels = [] if appels is None else appels
         journal = []
         avant = cm._get, cm.PAUSE
         cm._get, cm.PAUSE = faux_get(appels, casse), 0
         try:
-            n = cm.lire(serveur.Base(self.reglages["base"]), os.path.join(self.dossier, "etat.json"), secondes=60,
-                        journal=journal.append)
+            n = cm.lire(serveur.Base(self.reglages["base"]), os.path.join(self.dossier, "mtgpics_etat.json"), secondes=60,
+                        journal=journal.append, liste=liste)
         finally:
             cm._get, cm.PAUSE = avant
         return n, journal
+
+    def etat_mtgpics(self, **changer):
+        chemin = os.path.join(self.dossier, "mtgpics_etat.json")
+        with open(chemin, encoding="utf-8") as f:
+            e = json.load(f)
+        if changer:
+            with open(chemin, "w", encoding="utf-8") as f:
+                json.dump({**e, **changer}, f)
+        return e
+
+    def test_liste_complete(self):
+        import combos_mtgpics as cm
+        h, _ = self.connecter()
+        self.demander(h, ["Sol Ring"])
+        appels = []
+        n, journal = self.lire_mtgpics(appels, liste=True)
+        self.assertEqual(n, 1)
+        self.assertEqual(appels[0], "/combos/submit_search?n=Sol+Ring")          # les cartes d'abord
+        self.assertEqual(appels[2:], [cm.LISTE.format(1), cm.LISTE.format(2)])     # puis toute la liste
+        self.assertIn("liste des combos lue en entier : 4 combos, 2 pages", journal)
+        e = self.etat_mtgpics()
+        self.assertTrue(e["complete"] and e["nouveautes"] and not e["liste"])
+        self.assertEqual(e["seuil"], 106)
+        self.assertEqual(self.lire_mtgpics(liste=True), (0, []))                  # rien à faire avant un mois
+        # une carte pas encore lue : ses combos tout de suite, celles de la base ; sa lecture vient ensuite
+        r = self.demander(h, ["Fire // Ice"], voir="Fire // Ice")
+        self.assertEqual(r["cartes"]["Fire // Ice"], {"ref": "", "total": 1, "combos": ["104"], "pages": 1, "lues": 1,
+                                                      "date": e["complete"], "base": True})
+        self.assertEqual(r["combos"]["104"]["cartes"], ["Fire // Ice", "Sol Ring"])    # le nom des decks
+        self.assertEqual(self.file()["Fire // Ice"], (0, 2))
+        appels = []
+        self.lire_mtgpics(appels, liste=True)
+        self.assertTrue(appels[0].startswith("/combos/submit_search?n=Fire"))
+        self.assertIsNone(self.demander(h, ["Fire // Ice"])["cartes"]["Fire // Ice"]["ref"])     # lue : introuvable
+        # la liste a mal fini (une page qui ne se lit plus) : la base reste comme avant, réessai le lendemain
+        self.etat_mtgpics(complete=0, liste_fin=0)
+        _, journal = self.lire_mtgpics(casse={"liste2"}, liste=True)              # la page 2 ne se lit plus
+        self.assertIn("liste des combos : 2 lues sur 4, arrêtée page 2 ; réessai demain", journal)
+        self.assertEqual(self.etat_mtgpics()["complete"], 0)
+        self.assertEqual(self.lire_mtgpics(liste=True), (0, []))
+
+    def test_les_plus_fortes(self):
+        import combos_mtgpics as cm
+        h, _ = self.connecter()
+        self.lire_mtgpics(liste=True)
+        avant = cm.MAX_PAR_CARTE
+        cm.MAX_PAR_CARTE = 1
+        try:
+            r = self.demander(h, ["Sol Ring"])
+            self.assertEqual(list(r["combos"]), ["101"])                          # la plus forte : une victoire
+            self.assertEqual(r["cartes"]["Sol Ring"]["combos"], ["101"])
+            self.assertEqual(r["cartes"]["Sol Ring"]["total"], 4)
+            r = self.demander(h, ["Sol Ring", "Basalt Monolith"])                  # et toutes celles faites de ces cartes
+            self.assertEqual(sorted(r["combos"]), ["101", "102"])
+            r = self.demander(h, ["Sol Ring", "Basalt Monolith"], complet=False)
+            self.assertEqual(sorted(r["combos"]), ["102"])                         # pas la 106, cassée
+        finally:
+            cm.MAX_PAR_CARTE = avant
+
+    def test_nouveautes(self):
+        h, _ = self.connecter()
+        self.lire_mtgpics(liste=True)
+        self.etat_mtgpics(nouveautes=0)
+        appels = []
+        _, journal = self.lire_mtgpics(appels, liste=True)
+        self.assertEqual(appels, ["/combos/index?page_nb=1", "/combos/showcombo?ref=107", "/combos/index?page_nb=2"])
+        self.assertIn("1 nouvelle combo", journal)
+        self.assertEqual(self.etat_mtgpics()["seuil"], 107)
+        r = self.demander(h, ["Llanowar Elves"])
+        self.assertEqual(r["combos"]["107"]["classe"], "Infinite (Win)")         # la classe de sa fiche
+        self.assertEqual(r["combos"]["107"]["cartes"], ["Llanowar Elves", "Sol Ring"])
+        self.assertEqual(self.lire_mtgpics(liste=True)[1], [])                     # une fois par jour
 
     def demander(self, h, cartes, **x):
         r = self.c.post("/mtgpics", json=dict(cartes=cartes, **x), headers=h)
@@ -1077,7 +1176,7 @@ class EssaisMtgpics(unittest.TestCase):
         cm._get = panne
         try:
             journal = []
-            etat = os.path.join(self.dossier, "etat.json")
+            etat = os.path.join(self.dossier, "mtgpics_etat.json")
             self.assertEqual(cm.lire(serveur.Base(self.reglages["base"]), etat, journal=journal.append), 0)
             self.assertIn("pause", journal[0])
             cm._get = avant
