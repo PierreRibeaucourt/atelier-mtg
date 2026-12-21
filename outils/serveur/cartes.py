@@ -328,7 +328,7 @@ HTACCESS_IMAGES = """# Les images des cartes (outils/serveur/cartes.py) : gardé
 # peut être remplacée), permises aux autres pages (l'image d'un deck se dessine dans un canvas : partage.js) ; les
 # fichiers de travail (editions.json, controles.json, .verrou, *.tmp) ne sont pas servis
 Options -Indexes
-<FilesMatch "^(?!.*\\.jpg$)">
+<FilesMatch "(\\.json|\\.tmp|^\\.verrou)$">
   Require all denied
 </FilesMatch>
 <IfModule mod_expires.c>
