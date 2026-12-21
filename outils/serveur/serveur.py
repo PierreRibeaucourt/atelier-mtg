@@ -129,9 +129,12 @@ def chemin_valide(c):
     return len(parts) >= 2 and all(p.strip() and p == p.strip() and not p.startswith(".") for p in parts)
 
 
+def chemin_reglages():
+    return os.environ.get("ATELIER_API_REGLAGES") or os.path.expanduser("~/atelier-mtg-api/reglages.json")
+
+
 def lire_reglages():
-    chemin = os.environ.get("ATELIER_API_REGLAGES") or os.path.expanduser("~/atelier-mtg-api/reglages.json")
-    with open(chemin, encoding="utf-8") as f:
+    with open(chemin_reglages(), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -149,6 +152,10 @@ def creer(reglages):
     page_max = int(reglages.get("page_max", PAGE_MAX))
     envoi = reglages.get("courriel", {"mode": "memoire"})
     redacteurs = {int(x) for x in reglages.get("redacteurs", [])}
+    # combos MTGPics : une carte attendue, ou de nouvelles cartes, sont lues tout de suite en fond (combos_mtgpics.lancer) ;
+    # « mtgpics_lecture »: false les laisse au cron (les essais)
+    lecture_mtgpics = reglages.get("mtgpics_lecture", True)
+    dossier_mtgpics = reglages.get("mtgpics_dossier") or os.path.dirname(os.path.abspath(chemin_reglages()))
 
     def empreinte(*morceaux):
         return hashlib.sha256(poivre + "\0".join(morceaux).encode()).hexdigest()
@@ -484,7 +491,9 @@ def creer(reglages):
             try:
                 noms = [n for texte in listes for n in combos_mtgpics.noms_du_deck(texte)]
                 with base.session() as s:
-                    combos_mtgpics.citer(s, noms, g.compte)
+                    nouvelles = combos_mtgpics.citer(s, noms, g.compte)
+                if nouvelles and lecture_mtgpics:
+                    combos_mtgpics.lancer(base, dossier_mtgpics)
             except Exception as e:                              # noqa: BLE001 - les fichiers sont écrits : ça suffit
                 print(f"mtgpics : {type(e).__name__} : {e}", file=sys.stderr, flush=True)
         return jsonify(revision=revision, ecrits=ecrits, conflits=conflits)
@@ -495,7 +504,7 @@ def creer(reglages):
     def mtgpics():
         """{cartes: [noms], complet: false (un deck : ses combos seulement), voir: nom (la carte qu'on attend)} ->
         {cartes: {nom: infos, ou null tant qu'elle n'est pas lue}, combos: {id: combo}}. Ce qui n'est pas lu est mis à
-        lire ; « voir » passe devant."""
+        lire, tout de suite ; « voir » passe devant."""
         d = corps()
         noms, voir = d.get("cartes"), d.get("voir")
         if (not isinstance(noms, list) or len(noms) > combos_mtgpics.DEMANDE_MAX
@@ -504,7 +513,10 @@ def creer(reglages):
         voir = voir if combos_mtgpics.nom_valide(voir) else None
         with base.session() as s:
             combos_mtgpics.citer(s, noms + ([voir] if voir else []), g.compte, voir)
-            return jsonify(combos_mtgpics.etat_cartes(s, noms, complet=d.get("complet") is not False))
+            r = combos_mtgpics.etat_cartes(s, noms, complet=d.get("complet") is not False)
+        if lecture_mtgpics and (voir or None in r["cartes"].values()):       # pas encore lues : tout de suite
+            combos_mtgpics.lancer(base, dossier_mtgpics)
+        return jsonify(r)
 
     # --- articles du site (articles.py) : le BO de l'appli, pour les comptes rédacteurs ----------------------------
     cfg_articles = reglage_articles(reglages)

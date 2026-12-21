@@ -2302,11 +2302,12 @@
   }
   // ------------------------------------------------------------------ combos MTGPics : la base partagée du serveur
   // Le serveur lit MTGPics pour tous les joueurs, dès qu'une carte entre dans un deck (outils/serveur/combos_mtgpics.py).
-  // L'appli lui demande les combos des cartes d'un deck ; une réponse sert 20 s (le temps de changer d'onglet).
+  // L'appli lui demande les combos des cartes d'un deck ; une réponse sert 8 s (le temps de changer d'onglet ; l'onglet
+  // Combos redemande toutes les 10 s tant que des cartes attendent).
   const mtgpicsVus = new Map();
   async function mtgpicsDe(noms, complet, voir = "", force = false) {
     const k = JSON.stringify([noms, complet, voir]), x = mtgpicsVus.get(k);
-    if (x && !force && Date.now() - x.t < 20000) return x.r;
+    if (x && !force && Date.now() - x.t < 8000) return x.r;
     const r = await serveur("/mtgpics", "POST", { cartes: noms, complet, ...(voir ? { voir } : {}) });
     mtgpicsVus.delete(k);
     mtgpicsVus.set(k, { t: Date.now(), r });

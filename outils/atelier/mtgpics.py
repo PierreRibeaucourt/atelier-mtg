@@ -16,6 +16,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -82,8 +83,34 @@ def _texte(s):
 
 
 # ---------------------------------------------------------------- lecture des pages
+def _cle(s):
+    """Un nom comparable à celui de MTGPics : minuscules sans accents, « Æ » en « ae », « // » en « / » (Fire / Ice)."""
+    s = unicodedata.normalize("NFD", s.lower().replace("æ", "ae"))
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").replace(" // ", " / ")
+
+
+def _ref_rapide(nom):
+    """La référence des combos d'une carte par la recherche de cartes de la page des combos de MTGPics : 0,1 s, quand
+    la recherche du site en prend 4 et qu'il faut ensuite ouvrir la fiche. Ses 10 premiers résultats, le nom exact en
+    tête ; elle ne trouve rien avec une apostrophe : « % » à sa place. Une carte à deux faces : la première, puis
+    les deux, comme MTGPics écrit les cartes scindées (Fire / Ice). None : elle ne la donne pas (comme
+    outils/serveur/combos_mtgpics.py › _ref_rapide)."""
+    face = nom.split(" // ")[0]
+    for cherche in dict.fromkeys([face, nom.replace(" // ", " / ")]):
+        if len(cherche) < 3:
+            continue
+        page = _get("/combos/submit_search?n=" + _q(cherche.replace("'", "%")), b"")
+        for ref, titre in re.findall(r"<a href=/card\?ref=(\w+) id=c_t_\w+>([^<]+)</a>", page):
+            if _cle(_texte(titre)) in (_cle(nom), _cle(face)):
+                return ref
+    return None
+
+
 def _ref_combos(nom):
     """Code de référence de la carte pour ses combos ; "" = aucune combo ; None = carte introuvable sur MTGPics."""
+    ref = _ref_rapide(nom)
+    if ref:
+        return ref
     face = nom.split(" // ")[0]
     page = _get("/results.php?zbob=1", ("cardtitle_search=" + _q(face)).encode())
     m = re.search(r"""location(?:\.href)?\s*=\s*["'][^"']*card\?ref=(\w+)""", page)
@@ -217,7 +244,7 @@ def ranger_serveur(r):
 # ---------------------------------------------------------------- toutes les cartes des decks, en fond
 LOT_SERVEUR = 200                  # cartes par demande au serveur
 PAUSE_FOND = 60                    # secondes entre deux passages
-PAUSE_ATTENTE = 120                # le serveur n'a pas encore tout lu : il est redemandé dans 2 min
+PAUSE_ATTENTE = 20                 # le serveur n'a pas encore tout lu (il les lit tout de suite) : redemandé dans 20 s
 PAUSE_ERREUR = 900                 # MTGPics ou le serveur ne répondent pas : un quart d'heure
 reveil = threading.Event()
 _fond = dict(actif=False, fait=0, total=0, erreur="")

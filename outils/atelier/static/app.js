@@ -5425,6 +5425,8 @@ const sansPc = () => !!TELEPHONE && !TELEPHONE.pc;
 
 // Combos MTGPics : lues toutes seules, carte par carte, dès qu'une carte entre dans un deck (par le serveur, pour tous
 // les joueurs ; sans compte, par l'Atelier du PC), et gardées 30 jours. Tant qu'il en reste, la vue se complète seule.
+// Une carte attendue : le serveur la lit tout de suite (quelques secondes) ; redemandée toutes les 3 s, puis toutes les 30 s
+const attenteMtgpics = (n) => (n < 10 ? 3000 : 30000);
 function rendreMtgpics(zone, d, st, apres) {
   if (!st) { zone.innerHTML = ""; return; }
   const reste = st.cartes - st.connues;
@@ -5444,7 +5446,7 @@ function rendreMtgpics(zone, d, st, apres) {
     if (!zone.isConnected || !r || !r.mtgpics) return;
     if (r.mtgpics.connues !== st.connues) apres(r);
     else rendreMtgpics(zone, d, r.mtgpics, apres);
-  }, sansPc() ? 60000 : 15000);
+  }, 10000);
 }
 
 function rendreClaude(zone, d, st, apres) {
@@ -5499,7 +5501,7 @@ async function vueCombosCarte(zone, d, carte = null) {
   const champ = $("#cb-carte", zone), coul = $("#cb-couleurs", zone), liste = $("#cb-liste", zone), src = $("#cb-src", zone);
   let courante = carte;
 
-  const afficher = async (force = false, discret = false) => {
+  const afficher = async (force = false, discret = false, n = 0) => {
     if (!courante) return;
     const nom = courante;
     if (!discret) {
@@ -5515,7 +5517,7 @@ async function vueCombosCarte(zone, d, carte = null) {
       : m ? `<span class="muet">MTGPics${m.ref === null ? " : carte introuvable"
         : `${m.lues < m.pages ? ` · les ${m.lues * 20} plus fortes` : ""} · ${new Date((m.lu || m.date) * 1000).toLocaleDateString("fr-FR")}`}</span>
       <button class="btn btn-petit btn-discret" data-actualiser>Actualiser</button>` : "";
-    if (m && m.attente) setTimeout(() => { if (courante === nom && zone.isConnected) afficher(true, true); }, 30000);
+    if (m && m.attente) setTimeout(() => { if (courante === nom && zone.isConnected) afficher(true, true, n + 1); }, attenteMtgpics(n));
     const faisables = r.combos.filter((c) => !c.manque.length).length;
     liste.innerHTML = (r.erreur ? `<p class="erreur petit">${esc(r.erreur)}</p>` : "") + (r.combos.length ? `
       <p class="petit"><strong>${r.combos.length} combo${r.combos.length > 1 ? "s" : ""} avec ${esc(affiche(nom))}</strong>${faisables ? ` · ${faisables} déjà faisable${faisables > 1 ? "s" : ""} avec le deck` : ""}</p>
@@ -7216,7 +7218,7 @@ async function vueCarte(s) {
 }
 
 // les combos de la page d'une carte ; d : le deck dont on garde les couleurs (null : toutes)
-async function combosCarte(x, d, force = false, discret = false) {
+async function combosCarte(x, d, force = false, discret = false, n = 0) {
   const liste = $("#pc-liste"), src = $("#pc-src"), nb = $("#pc-nb");
   if (!liste) return;
   const cle = (d ? d.id : "") + "|" + x.nom;
@@ -7230,7 +7232,7 @@ async function combosCarte(x, d, force = false, discret = false) {
   if (!liste.isConnected || liste.dataset.cle !== cle) return;
   const m = r.mtgpics;
   src.innerHTML = m && m.attente ? `<span class="muet"><span class="pulse">●</span> MTGPics : lecture en cours</span>` : "";
-  if (m && m.attente) setTimeout(() => { if (liste.isConnected && liste.dataset.cle === cle) combosCarte(x, d, true, true); }, 30000);
+  if (m && m.attente) setTimeout(() => { if (liste.isConnected && liste.dataset.cle === cle) combosCarte(x, d, true, true, n + 1); }, attenteMtgpics(n));
   nb.hidden = !r.combos.length;
   nb.textContent = r.combos.length;
   const ligne = (c, i) => ligneCombo(c, x.nom, !!d).replace("<article ", `<article ${i >= COMBOS_PAGE ? "hidden " : ""}`);

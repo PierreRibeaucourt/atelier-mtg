@@ -4,6 +4,7 @@
 Sur o2switch, contre MariaDB : ATELIER_API_ESSAI_BASE="mysql://…" python essais.py (base d'essai vide).
 """
 import gzip
+import html
 import json
 import os
 import shutil
@@ -35,7 +36,7 @@ class Essais(unittest.TestCase):
                 for t in TABLES:
                     s.faire(f"DROP TABLE IF EXISTS {t}")
         self.reglages = dict(base=adresse, poivre="poivre-essai", origines=[APPLI], courriel={"mode": "memoire"},
-                             quota=4000, taille_max=1500)
+                             quota=4000, taille_max=1500, mtgpics_lecture=False)
         self.app = serveur.creer(self.reglages)
         self.c = self.app.test_client()
         courriel.ENVOYES.clear()
@@ -896,6 +897,12 @@ FAUX_MTGPICS = {
 def faux_get(appels, casse=()):
     def get(chemin, donnees=None):
         appels.append(chemin)
+        if chemin.startswith("/combos/submit_search?n="):          # la recherche de la page des combos : ref des combos
+            n = urllib.parse.unquote_plus(chemin.split("=", 1)[1], encoding="cp1252")
+            if n in casse:
+                raise ValueError("page inattendue")
+            return "".join(f'<tr><td><a href=/card?ref={v[1]} id=c_t_{v[1]}>{html.escape(nom)}</a></td></tr>'
+                           for nom, v in FAUX_MTGPICS.items() if v[1] and n.lower() in nom.lower())
         if chemin.startswith("/results.php"):
             nom = urllib.parse.unquote_plus(donnees.decode().split("=", 1)[1], encoding="cp1252")
             if nom in casse:
@@ -977,7 +984,7 @@ class EssaisMtgpics(unittest.TestCase):
             self.assertEqual(cm.prochaine(s, t), "Llanowar Elves")
         appels = []
         self.lire_mtgpics(appels)
-        self.assertEqual(appels[0], "/results.php?zbob=1")
+        self.assertEqual(appels[:2], ["/combos/submit_search?n=Llanowar+Elves", "/results.php?zbob=1"])   # sans combo : la fiche
         with b.session() as s:                                                    # lue il y a 31 jours
             s.faire("UPDATE mtgpics_cartes SET lu = ?, cite = ?", t - 31 * 86400, t - 40 * 86400)
             self.assertIsNone(cm.prochaine(s, t))                                 # personne ne l'a citée depuis : pas relue
@@ -987,6 +994,54 @@ class EssaisMtgpics(unittest.TestCase):
         self.demander(h, ["Basalt Monolith"], voir="Basalt Monolith")
         with b.session() as s:
             self.assertEqual(cm.prochaine(s, t), "Basalt Monolith")
+
+    def test_reference_rapide(self):
+        import combos_mtgpics as cm
+        appels = []
+        self.demander(self.connecter()[0], ["Sol Ring"])
+        self.lire_mtgpics(appels)
+        self.assertEqual(appels[0], "/combos/submit_search?n=Sol+Ring")           # ni la recherche du site, ni la fiche
+        self.assertTrue(appels[1].startswith("/combos/results?") and "[SR1]" in appels[1])
+        self.assertEqual(len(appels), 2)
+        page = ("<a href=/card?ref=apo128 id=c_t_apo128>Fire / Ice</a><a href=/card?ref=xln090 id=c_t_xln090>"
+                "Arguel&#039;s Blood Fast</a><a href=/card?ref=drs091 id=c_t_drs091>Aether Vial</a>"
+                "<a href=/card?ref=eld039 id=c_t_eld039>Brazen Borrower</a><a href=/card?ref=x1 id=c_t_x1>Opt Out</a>")
+        avant = cm._get, cm.PAUSE
+        vus = []
+        cm._get, cm.PAUSE = (lambda chemin, donnees=None: vus.append(chemin) or page), 0
+        try:
+            self.assertEqual(cm._ref_rapide("Fire // Ice"), "apo128")
+            self.assertEqual(cm._ref_rapide("Arguel's Blood Fast // Temple of Aclazotz"), "xln090")
+            self.assertIn("n=Arguel%25s+Blood+Fast", vus[-1])                     # l'apostrophe : « % »
+            self.assertEqual(cm._ref_rapide("Æther Vial"), "drs091")
+            self.assertEqual(cm._ref_rapide("Brazen Borrower // Petty Theft"), "eld039")
+            self.assertIsNone(cm._ref_rapide("Opt"))                              # pas le nom exact
+            n = len(vus)
+            self.assertIsNone(cm._ref_rapide("Ow"))                               # trop court : pas demandé
+            self.assertEqual(len(vus), n)
+        finally:
+            cm._get, cm.PAUSE = avant
+
+    @unittest.skipUnless(sys.platform != "win32", "verrou fcntl : Linux (o2switch)")
+    def test_lecture_tout_de_suite(self):
+        import combos_mtgpics as cm
+        self.app = serveur.creer({**self.reglages, "mtgpics_lecture": True, "mtgpics_dossier": self.dossier})
+        self.c = self.app.test_client()
+        h, _ = self.connecter()
+        fils, lancer = [], cm.lancer
+        avant = cm._get, cm.PAUSE, cm.lancer
+        cm._get, cm.PAUSE, cm._lancee[0] = faux_get([]), 0, 0
+        cm.lancer = lambda *a: fils.append(lancer(*a)) or fils[-1]
+        try:
+            self.assertIsNone(self.demander(h, ["Sol Ring"], voir="Sol Ring")["cartes"]["Sol Ring"])
+            self.assertTrue(fils and fils[0])
+            fils[0].join(10)
+            self.assertEqual(self.demander(h, ["Sol Ring"])["cartes"]["Sol Ring"]["combos"], ["101", "102", "103"])
+            self.assertIn("1 carte lue (à la demande)", open(os.path.join(self.dossier, "mtgpics.log"), encoding="utf-8").read())
+            self.demander(h, ["Basalt Monolith"])                                  # moins de 5 s après : pas relancée
+            self.assertIsNone(fils[-1])
+        finally:
+            cm._get, cm.PAUSE, cm.lancer = avant
 
     def test_limites(self):
         import combos_mtgpics as cm

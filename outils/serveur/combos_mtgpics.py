@@ -9,7 +9,8 @@ Les cartes à lire (table mtgpics_cartes, lu = 0) arrivent :
 - au départ : python combos_mtgpics.py --semer (les cartes de tous les decks déjà dans les comptes).
 
 La lecture : python combos_mtgpics.py --lire, lancé chaque minute par cron, 50 s environ, un seul à la fois, une
-requête toutes les 1,5 s (comme l'Atelier du PC, mtgpics.py, dont viennent la lecture des pages et le format).
+requête toutes les 1,5 s (comme l'Atelier du PC, mtgpics.py, dont viennent la lecture des pages et le format) ; et tout
+de suite, en fond dans le serveur (lancer), quand une carte est attendue ou que des cartes nouvelles arrivent.
 Une carte est relue au bout de 30 jours si un deck ou une demande l'a citée depuis. MTGPics ne répond pas, ou refuse :
 plus rien pendant un quart d'heure. Une carte dont la page ne se lit pas : mise de côté au troisième essai.
 """
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -167,8 +169,33 @@ def _texte(s):
     return re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
 
 
+def _cle(s):
+    """Un nom comparable à celui de MTGPics : minuscules sans accents, « Æ » en « ae », « // » en « / » (Fire / Ice)."""
+    s = unicodedata.normalize("NFD", s.lower().replace("æ", "ae"))
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").replace(" // ", " / ")
+
+
+def _ref_rapide(nom):
+    """La référence des combos d'une carte par la recherche de cartes de la page des combos de MTGPics : 0,1 s, quand
+    la recherche du site en prend 4 et qu'il faut ensuite ouvrir la fiche. Ses 10 premiers résultats, le nom exact en
+    tête ; elle ne trouve rien avec une apostrophe : « % » à sa place. Une carte à deux faces : la première, puis
+    les deux, comme MTGPics écrit les cartes scindées (Fire / Ice). None : elle ne la donne pas."""
+    face = nom.split(" // ")[0]
+    for cherche in dict.fromkeys([face, nom.replace(" // ", " / ")]):
+        if len(cherche) < 3:
+            continue
+        page = _get("/combos/submit_search?n=" + _q(cherche.replace("'", "%")), b"")
+        for ref, titre in re.findall(r"<a href=/card\?ref=(\w+) id=c_t_\w+>([^<]+)</a>", page):
+            if _cle(_texte(titre)) in (_cle(nom), _cle(face)):
+                return ref
+    return None
+
+
 def _ref_combos(nom):
     """Code de référence de la carte pour ses combos ; "" = aucune combo ; None = carte introuvable sur MTGPics."""
+    ref = _ref_rapide(nom)
+    if ref:
+        return ref
     face = nom.split(" // ")[0]
     page = _get("/results.php?zbob=1", ("cardtitle_search=" + _q(face)).encode())
     m = re.search(r"""location(?:\.href)?\s*=\s*["'][^"']*card\?ref=(\w+)""", page)
@@ -291,6 +318,49 @@ def lire(base, chemin_etat, secondes=SECONDES, journal=print):
     return lues
 
 
+def lire_et_noter(base, dossier, quand=""):
+    """Une lecture (lire), notée dans mtgpics.log ; dossier : celui des réglages (mtgpics_etat.json, mtgpics.log)."""
+    journal = _journal(os.path.join(dossier, "mtgpics.log"))
+    n = lire(base, os.path.join(dossier, "mtgpics_etat.json"), journal=journal)
+    if n:
+        journal(f"{n} carte{'s' if n > 1 else ''} lue{'s' if n > 1 else ''}{quand}")
+    return n
+
+
+_lancee = [0.0]
+
+
+def lancer(base, dossier):
+    """Une lecture tout de suite, en fond dans le serveur (une carte attendue, des cartes nouvelles), sans attendre le
+    cron : une seule à la fois (le verrou du cron ; celle qui tourne prend la carte attendue juste après la sienne), une
+    demande toutes les 5 s au plus. Renvoie le fil de la lecture, ou None."""
+    t = time.time()
+    if t - _lancee[0] < 5:
+        return None
+    _lancee[0] = t
+    try:
+        import fcntl
+        verrou = open(os.path.join(dossier, "mtgpics.verrou"), "a")
+    except (ImportError, OSError):
+        return None
+    try:
+        fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        verrou.close()
+        return None
+
+    def lecture():
+        try:
+            lire_et_noter(base, dossier, " (à la demande)")
+        except Exception as e:                              # noqa: BLE001 - le cron reprendra
+            print(f"mtgpics : {type(e).__name__} : {e}", file=sys.stderr, flush=True)
+        finally:
+            verrou.close()                                  # rend le verrou
+    fil = threading.Thread(target=lecture, daemon=True)
+    fil.start()
+    return fil
+
+
 def _echec(base, nom, erreur, journal):
     journal(f"{nom} : {erreur}")
     with base.session() as s:
@@ -374,10 +444,7 @@ if __name__ == "__main__":
             pass
         except OSError:
             sys.exit(0)
-        journal = _journal(os.path.join(dossier, "mtgpics.log"))
-        n = lire(la_base, etat, journal=journal)
-        if n:
-            journal(f"{n} carte{'s' if n > 1 else ''} lue{'s' if n > 1 else ''}")
+        lire_et_noter(la_base, dossier)
     elif "--semer" in sys.argv:
         la_base.creer_tables()
         print(semer(la_base), "cartes mises à lire")
