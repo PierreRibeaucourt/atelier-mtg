@@ -74,8 +74,9 @@ const colores = (syms) => {
   }
   return res;
 };
-const image = (u, taille = "normal") => (u ? `https://cards.scryfall.io/${taille}/front/${u[0]}/${u[1]}/${u}.jpg` : "");
-const chemin = (c, taille = "normal") => (c ? `https://cards.scryfall.io/${taille}/${c}` : "");
+const IMAGES = "https://atelier-mtg.com/img/";          // notre copie des images (app.js › IMAGES_ATELIER)
+const image = (u, taille = "normal") => (u ? `${IMAGES}${taille}/front/${u[0]}/${u[1]}/${u}.jpg` : "");
+const chemin = (c, taille = "normal") => (c ? `${IMAGES}${taille}/${c}` : "");
 const numero = (n) => { const m = String(n || "").match(/^\d+/); return m ? parseInt(m[0], 10) : 1e6; };
 const nombre = (s) => { if (s == null || String(s).trim() === "") return null; const v = Number(String(s).replace(",", ".")); return Number.isFinite(v) ? v : null; };
 const inter = (a, b) => { for (const x of a) if (b.has(x)) return true; return false; };

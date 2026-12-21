@@ -11,7 +11,18 @@ const vue = $("#vue");
 const etat = { decks: [], deck: null, filtre: "" };
 // page partagée (atelier-mtg.com/decks/…, écrite par le serveur des comptes) : les réponses de l'API sont figées dans donnees.js,
 // et tout ce qui modifie (classe « ecrit »), la recherche et la discussion sont masqués
-const PARTAGE = window.PARTAGE || null;
+// les images des cartes : notre copie (outils/serveur/cartes.py › IMAGES ; img.php prend chez Scryfall celle qui manque),
+// au même chemin que chez Scryfall. Les données en gardent l'adresse Scryfall (fiches du PC, pages des decks, articles) :
+// remplacée ici, avant tout affichage, dans les réponses de l'API et les données des pages publiques
+const IMAGES_ATELIER = "https://atelier-mtg.com/img/";
+const IMAGES_SCRYFALL = "https://cards.scryfall.io/";
+function imagesAtelier(v) {
+  if (typeof v === "string") return v.includes(IMAGES_SCRYFALL) ? v.replaceAll(IMAGES_SCRYFALL, IMAGES_ATELIER) : v;
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = imagesAtelier(v[i]); return v; }
+  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) for (const k in v) v[k] = imagesAtelier(v[k]);
+  return v;
+}
+const PARTAGE = imagesAtelier(window.PARTAGE || null);
 if (PARTAGE) document.documentElement.classList.add("partage");
 // appli du téléphone (static/telephone/telephone.js) : les données viennent de la sauvegarde en ligne, préparées par le
 // PC ; la discussion, la simulation et la recherche restent sur le PC
@@ -91,6 +102,9 @@ const PREF = {
 };
 
 async function api(chemin, opts = {}) {
+  return imagesAtelier(await apiBrut(chemin, opts));
+}
+async function apiBrut(chemin, opts = {}) {
   if (PARTAGE) return apiPartage(chemin, opts);
   if (TELEPHONE) return TELEPHONE.api(chemin, opts);
   const init = { ...opts, headers: { "Content-Type": "application/json" } };
@@ -8063,7 +8077,7 @@ async function fichierBase(nom) {
   const flux = new Blob([oct]).stream();
   return new Response(oct[0] === 0x1f && oct[1] === 0x8b ? flux.pipeThrough(new DecompressionStream("gzip")) : flux).json();
 }
-const imageScryfall = (u, taille = "normal") => (u ? `https://cards.scryfall.io/${taille}/front/${u[0]}/${u[1]}/${u}.jpg` : "");
+const imageScryfall = (u, taille = "normal") => (u ? `${IMAGES_ATELIER}${taille}/front/${u[0]}/${u[1]}/${u}.jpg` : "");
 
 // les exemples du gabarit (base_telephone.py › exemples) : par identité de couleur, 4 cartes de chaque rôle
 let exemplesGabarit = null;

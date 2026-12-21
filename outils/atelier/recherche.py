@@ -187,8 +187,11 @@ def _colores(syms):
     return res
 
 
+IMAGES = "https://atelier-mtg.com/img/"         # notre copie des images, au chemin de Scryfall (app.js › IMAGES_ATELIER)
+
+
 def _image(chemin, taille="normal"):
-    return f"https://cards.scryfall.io/{taille}/{chemin}" if chemin else ""
+    return f"{IMAGES}{taille}/{chemin}" if chemin else ""
 
 
 def _chemin_image(c):

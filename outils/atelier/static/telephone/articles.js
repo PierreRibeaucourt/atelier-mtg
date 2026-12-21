@@ -47,7 +47,7 @@
 
   let ed = null;                 // l'article ouvert : { a (tel qu'enregistré), sale, enCours, adresseAuto, une, plage, categories }
   let modeCarte = "nom";         // le bouton « Carte » insère son nom (aperçu au survol) ou son image
-  const IMG_CARTE = 'img[src*=".scryfall.io/"]';
+  const IMG_CARTE = 'img[src*=".scryfall.io/"], img[src*="atelier-mtg.com/img/"]';
 
   // ------------------------------------------------------------------ la liste
   async function liste(vue) {

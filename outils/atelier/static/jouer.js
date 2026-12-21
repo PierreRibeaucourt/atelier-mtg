@@ -51,12 +51,19 @@ async function api(url) {
     const p = [...u.searchParams].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     const cle = decodeURIComponent(u.pathname) + (p.length ? "?" + p.map(([k, v]) => `${k}=${v}`).join("&") : "");
     if (!(cle in PARTAGE.api)) throw new Error("Indisponible sur cette page.");
-    return structuredClone(PARTAGE.api[cle]);
+    return imagesAtelier(structuredClone(PARTAGE.api[cle]));
   }
   const r = await fetch(url);
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.erreur || r.statusText);
-  return d;
+  return imagesAtelier(d);
+}
+// les images des cartes : notre copie, au même chemin que chez Scryfall (app.js › imagesAtelier)
+function imagesAtelier(v) {
+  if (typeof v === "string") return v.replaceAll("https://cards.scryfall.io/", "https://atelier-mtg.com/img/");
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = imagesAtelier(v[i]); return v; }
+  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) for (const k in v) v[k] = imagesAtelier(v[k]);
+  return v;
 }
 
 const enJeu = (c) => c.cat !== "Maybeboard";
