@@ -243,6 +243,10 @@ Un deck incomplet (2026-12-20) : la place libre (100 cartes moins les sorts, car
 terrains que dans le repère du gabarit (Équilibré 36 à 38, `--style`). Au-delà, l'outil vise la formule de Karsten
 ramenée dans ce repère (« 38 terrains à viser … il restera 13 places pour vos prochains sorts »), calcule les sources
 pour ce nombre, garde ses terrains et liste « N terrains à ajouter » (un ajout n'a pas le seuil d'un échange).
+Avec ses terrains (2026-12-21), la base proposée n'est jamais plus loin des cibles que la sienne : le manque de sources
+de chaque couleur, compté selon la place de la couleur dans le deck (ses cartes), ne monte pas. Un terrain engagé à
+deux ou trois couleurs n'est donc pas remplacé par un terrain de base si ses couleurs manquent déjà de sources (deck à
+4 ou 5 couleurs, petit budget) ; à 0 €, l'outil peut répondre « Vos terrains sont déjà les meilleurs pour ce budget ».
 
 ### Combien de sources pour chaque couleur (Karsten)
 

@@ -8425,20 +8425,42 @@ function composerTerrains(d, T, { avec, budget, ub, possedees }) {
       typesPour: (t) => { const m = masqueCouleurs(t.cols); return [...t.cols].reduce((s, c) => s + (b[c] || 0), 0)
         + typés.filter((y) => y.nom !== t.nom && y.types & m).length; } };
   };
-  for (let passe = 0; passe < 3; passe++) {
-    const x = contexte();
-    const vBase = 50 + 50 * [...ident].reduce((s, c) => s + d.part[c] ** 2, 0);    // un terrain de base, en moyenne
-    const items = [];
-    for (const t of cands) {
-      const { v } = valeurTerrain(t, x);
-      // un terrain de base a aussi ses atouts (cartes qui cherchent un terrain de base, battlelands…) : un autre terrain
-      // n'est proposé que s'il vaut nettement mieux, et un échange doit valoir la peine (pas un ajout : il reste de la place)
-      const g = v - vBase - (dedans.has(t.nom) ? 0 : avec && !ajouts ? 8 : 6);
-      if (g > 0) items.push({ t, g, prix: prixDe(t) });
+  // gardes : les terrains du deck à garder quoi qu'il arrive (voir plus bas)
+  const composer = (gardes) => {
+    for (let passe = 0; passe < 3; passe++) {
+      const x = contexte();
+      const vBase = 50 + 50 * [...ident].reduce((s, c) => s + d.part[c] ** 2, 0);    // un terrain de base, en moyenne
+      const items = [];
+      for (const t of cands) {
+        if (gardes.has(t.nom)) continue;
+        const { v } = valeurTerrain(t, x);
+        // un terrain de base a aussi ses atouts (cartes qui cherchent un terrain de base, battlelands…) : un autre terrain
+        // n'est proposé que s'il vaut nettement mieux, et un échange doit valoir la peine (pas un ajout : il reste de la place)
+        const g = v - vBase - (dedans.has(t.nom) ? 0 : avec && !ajouts ? 8 : 6);
+        if (g > 0) items.push({ t, g, prix: prixDe(t) });
+      }
+      items.sort((a, b) => b.g - a.g);
+      choisis = actuels.filter((t) => gardes.has(t.nom)).concat(sacTerrains(items, budget, places - minBases() - gardes.size).map((it) => it.t));
+      bases = repartirBases(places - choisis.length, choisis, ident, d.cible, avec ? d.bases : null, d.fixes);
     }
-    items.sort((a, b) => b.g - a.g);
-    choisis = sacTerrains(items, budget, places - minBases()).map((it) => it.t);
-    bases = repartirBases(places - choisis.length, choisis, ident, d.cible, avec ? d.bases : null, d.fixes);
+  };
+  // ce qui manque à chaque couleur pour atteindre sa cible, compté selon la place de la couleur dans le deck (ses cartes)
+  const total = [...ident].reduce((s, c) => s + d.poids[c], 0) || 1;
+  const manque = (terrains, b) => { const s = sourcesTerrains(terrains, b, ident, d.fixes); return [...ident].reduce((m, c) => m + d.poids[c] / total * Math.max(0, d.cible[c] - s[c]), 0); };
+  // avec ses terrains : jamais une base plus loin de ses objectifs que la sienne (seul le manque compte) ; sinon, on
+  // garde celui des terrains sortis qui comble le mieux ce qui manque, et on refait le choix
+  const gardes = new Set();
+  composer(gardes);
+  const avant = avec ? manque(actuels, d.bases) : Infinity;
+  while (manque(choisis, bases) > avant + 1e-9) {
+    const restent = new Set(choisis.map((t) => t.nom)), sortis = actuels.filter((t) => !restent.has(t.nom) && !gardes.has(t.nom));
+    if (!sortis.length) break;
+    const s = sourcesTerrains(choisis, bases, ident, d.fixes), x = contexte();
+    const aide = (t) => Math.round(1e6 * [...ident].reduce((a, c) => a + ((t.cols === "*" || t.cols.includes(c)) && s[c] < d.cible[c] - 1e-9 ? poidsTerrain(t, ident) : 0), 0));
+    const cle = (t) => [aide(t), valeurTerrain(t, x).v];
+    const t = sortis.reduce((m, t) => { const [a, v] = cle(t), [am, vm] = cle(m); return a > am || (a === am && v > vm) ? t : m; });
+    gardes.add(t.nom);
+    composer(gardes);
   }
   const x = contexte();
   const lignes = choisis.map((t) => ({ t, ...valeurTerrain(t, x), prix: prixDe(t), a: possedees.has(t.nom) && !dedans.has(t.nom) }));

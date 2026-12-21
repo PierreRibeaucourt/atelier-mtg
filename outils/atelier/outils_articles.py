@@ -637,19 +637,46 @@ def composer_terrains(d, T, avec, budget, ub, possedees):
         copie = sum(d["part"][c] * (1 - (1 - min(1, src[c] / nb)) ** 3) for c in ident) if nb else 0
         return dict(ident=ident, part=d["part"], bases=nb_bases, types=types, trouveurs=trouveurs, copie=copie,
                     types_pour=types_pour)
-    for _ in range(3):
+    def composer(gardes):
+        nonlocal choisis, bases
+        for _ in range(3):
+            x = contexte()
+            v_base = 50 + 50 * sum(d["part"][c] ** 2 for c in ident)
+            items = []
+            for t in cands:
+                if t["nom"] in gardes:
+                    continue
+                v = valeur_terrain(t, x)["v"]
+                g = v - v_base - (0 if t["nom"] in dedans else 8 if avec and not ajouts else 6)   # un ajout n'est pas un échange
+                if g > 0:
+                    items.append(dict(t=t, g=g, prix=prix_de(t)))
+            items.sort(key=lambda it: -it["g"])
+            limite = places - min_bases() - len(gardes)
+            choisis = [t for t in actuels if t["nom"] in gardes] + [it["t"] for it in sac_terrains(items, budget, limite)]
+            bases = repartir_bases(places - len(choisis), choisis, ident, d["cible"], d["bases"] if avec else None, d["fixes"])
+
+    # ce qui manque à chaque couleur pour atteindre sa cible, compté selon la place de la couleur dans le deck (ses cartes)
+    poids = {c: d["poids"][c] / (sum(d["poids"][k] for k in ident) or 1) for c in ident}
+
+    def manque(terrains_, bases_):
+        s = sources_terrains(terrains_, bases_, ident, d["fixes"])
+        return sum(poids[c] * max(0, d["cible"][c] - s[c]) for c in ident)
+    # avec ses terrains : jamais une base plus loin de ses objectifs que la sienne (seul le manque compte) ; sinon, on
+    # garde celui des terrains sortis qui comble le mieux ce qui manque, et on refait le choix
+    gardes = set()
+    composer(gardes)
+    avant = manque(actuels, d["bases"]) if avec else INF
+    while manque(choisis, bases) > avant + 1e-9:
+        restent = {t["nom"] for t in choisis}
+        sortis = [t for t in actuels if t["nom"] not in restent and t["nom"] not in gardes]
+        if not sortis:
+            break
+        s = sources_terrains(choisis, bases, ident, d["fixes"])
         x = contexte()
-        v_base = 50 + 50 * sum(d["part"][c] ** 2 for c in ident)
-        items = []
-        for t in cands:
-            v = valeur_terrain(t, x)["v"]
-            g = v - v_base - (0 if t["nom"] in dedans else 8 if avec and not ajouts else 6)   # un ajout n'est pas un échange
-            if g > 0:
-                items.append(dict(t=t, g=g, prix=prix_de(t)))
-        items.sort(key=lambda it: -it["g"])
-        limite = places - min_bases()
-        choisis = [it["t"] for it in sac_terrains(items, budget, limite)]
-        bases = repartir_bases(places - len(choisis), choisis, ident, d["cible"], d["bases"] if avec else None, d["fixes"])
+        t = max(sortis, key=lambda t: (round(1e6 * sum(poids_terrain(t, ident) for c in ident if (t["cols"] == "*" or c in t["cols"])
+                                                       and s[c] < d["cible"][c] - 1e-9)), valeur_terrain(t, x)["v"]))
+        gardes.add(t["nom"])
+        composer(gardes)
     x = contexte()
     lignes = [dict(t=t, **valeur_terrain(t, x), prix=prix_de(t), a=t["nom"] in possedees and t["nom"] not in dedans) for t in choisis]
     return dict(lignes=lignes, bases=bases, x=x, places=places, utilitaires=utilitaires,
