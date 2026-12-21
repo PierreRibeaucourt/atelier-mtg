@@ -156,7 +156,7 @@ def fiches(chemin_sqlite, noms):
     db = sqlite3.connect(f"file:{chemin_sqlite}?mode=ro", uri=True)
     try:
         res = {}
-        for n in noms[:60]:
+        for n in noms[:400]:
             r = db.execute("SELECT c.donnees FROM noms n JOIN cartes c ON c.slug = n.slug WHERE n.cle = ?",
                            (str(n).lower(),)).fetchone()
             if r:

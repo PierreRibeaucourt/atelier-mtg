@@ -135,7 +135,7 @@ try {
     exit($d);
   }
   $corps = json_decode(file_get_contents('php://input'), true);
-  $noms = is_array($corps) && isset($corps['noms']) && is_array($corps['noms']) ? array_slice($corps['noms'], 0, 60) : [];
+  $noms = is_array($corps) && isset($corps['noms']) && is_array($corps['noms']) ? array_slice($corps['noms'], 0, 400) : [];
   $q = $db->prepare('SELECT c.donnees FROM noms n JOIN cartes c ON c.slug = n.slug WHERE n.cle = ?');
   $res = [];
   foreach ($noms as $n) {

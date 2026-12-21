@@ -2336,7 +2336,7 @@
   async function fichesCombos(noms) {
     if (!etatBase.prete) {
       try {
-        const r = await fetch("/fr/cartes/fiches.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noms: noms.slice(0, 60) }) });
+        const r = await fetch("/fr/cartes/fiches.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noms: noms.slice(0, 400) }) });
         if (r.ok) {
           const I = await r.json(), reste = noms.filter((n) => !I[n]);
           return reste.length ? { ...(await fiches(reste).catch(() => ({}))), ...I } : I;
