@@ -2279,6 +2279,10 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .outil-texte b { font-weight: 700; }
 .outil-texte span { color: var(--texte-2); font-size: .88rem; }
 .outil-page .art-corps .bloc { margin-top: 0; }
+/* sous l'outil : comment il fonctionne, puis ses questions fréquentes (site_atelier.py › methode_outil) */
+.outil-methode { margin-top: 2.8rem; }
+.outil-methode .ap-faq-rep p { margin: 0 0 .5rem; }
+.outil-methode h2 + .ap-faq { border-top: 1px solid var(--bord); }
 .outil-articles { margin-top: 2rem; }
 .outil-articles:empty { display: none; }
 /* sur l'accueil de l'appli, sous les articles : des cartes, trois par ligne ; en lignes au téléphone */

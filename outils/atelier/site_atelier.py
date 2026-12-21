@@ -40,6 +40,7 @@ sys.path[:0] = [ICI, os.path.dirname(ICI)]
 
 import partage  # noqa: E402
 import recherche  # noqa: E402
+import textes_outils  # noqa: E402
 from version import __version__  # noqa: E402
 
 RACINE = partage.DOMAINE_ATELIER                                         # https://atelier-mtg.com/
@@ -102,6 +103,7 @@ ICONES = {
     "liste": '<path d="M9 6h11M9 12h11M9 18h11"/>' + "".join(POINT.format(4.5, y) for y in (6, 12, 18)),
     "bracket": '<path d="M12 21s7-3.3 7-9.2V5.6L12 3 5 5.6v6.2C5 17.7 12 21 12 21z"/>',
     "stats": '<path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-6"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',                     # une question fréquente : le + tourne en × à l'ouverture
 }
 
 
@@ -798,10 +800,28 @@ def verifier_app():
                 raise SystemExit(f"Outil « {o['nom']} » : absent d'app.js › OUTILS_SITE.")
 
 
+def methode_outil(bloc):
+    """Sous un outil : « Comment fonctionne cet outil » et ses questions fréquentes (textes_outils.py), dans le HTML de la
+    page (rien à attendre d'app.js) ; et ces questions pour FAQPage."""
+    t = textes_outils.TEXTES.get(bloc)
+    if not t:
+        raise SystemExit(f"Outil « {bloc} » : pas de texte dans textes_outils.py.")
+    faq = [(textes_outils.html(q), textes_outils.html(r)) for q, r in t["faq"]]
+    corps = ('<section class="art-corps outil-methode"><h2 id="comment-fonctionne-cet-outil">Comment fonctionne cet outil</h2>'
+             + textes_outils.html(t["methode"])
+             + '<h2 id="questions-frequentes">Questions fréquentes</h2>'
+             + "".join(f'<details class="ap-faq"><summary>{q}{ico("plus")}</summary><div class="ap-faq-rep">{r}</div></details>'
+                       for q, r in faq)
+             + "</section>")
+    questions = [{"@type": "Question", "name": _texte(q), "acceptedAnswer": {"@type": "Answer", "text": _texte(r)}} for q, r in faq]
+    return corps, questions
+
+
 def outils(fr):
     """fr/outils/ : les outils du site, ouverts à tous (sans compte, on colle sa liste ; connecté, on peut aussi choisir
-    un de ses decks : app.js › sourceDeck), puis une page par outil : l'outil en haut, et dessous, les articles publiés
-    qui l'ont (le serveur des articles les écrit à chaque publication : articles.py › ecrire_outils)."""
+    un de ses decks : app.js › sourceDeck), puis une page par outil : l'outil en haut ; dessous, comment il fonctionne et
+    ses questions fréquentes (methode_outil), puis les articles publiés qui l'ont (le serveur des articles les écrit à
+    chaque publication : articles.py › ecrire_outils)."""
     verifier_app()
     site = {"@id": RACINE + "#site"}
     groupes, items = [], []
@@ -832,15 +852,18 @@ def outils(fr):
     for _, liste in OUTILS:
         for o in (x for x in liste if x["bloc"]):
             u, image = f'{url}{o["adresse"]}/', CAPTURES + image_outil(o)
+            methode, questions = methode_outil(o["bloc"])
             corps = ('<article class="a-propos art outil-page">' + _fil(("Atelier MTG", "/fr/"), ("Outils", OUTILS_CHEMIN))
                      + f'<h1>{html_.escape(o["nom"], False)}</h1><p class="outil-chapo">{html_.escape(o["description"], False)}</p>'
-                     f'<div class="art-corps"><div class="bloc" data-bloc="{o["bloc"]}"></div></div>'
-                     f'<section id="outil-articles" class="art-corps outil-articles" data-bloc="{o["bloc"]}"></section></article>')
+                     f'<div class="art-corps"><div class="bloc" data-bloc="{o["bloc"]}"></div></div>' + methode
+                     + f'<section id="outil-articles" class="art-corps outil-articles" data-bloc="{o["bloc"]}"></section></article>')
             ld = _ld({"@graph": [
                 {"@type": "WebApplication", "@id": u + "#outil", "name": o["nom"], "url": u, "description": o["description"],
                  "inLanguage": "fr", "applicationCategory": "GameApplication", "operatingSystem": "Tous (navigateur)",
                  "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
                  "image": image, "isPartOf": site, "author": {"@id": AUTEUR["@id"]}, "about": MAGIC},
+                {"@type": "FAQPage", "@id": u + "#faq", "url": u, "inLanguage": "fr", "about": {"@id": u + "#outil"},
+                 "mainEntity": questions},
                 {"@type": "BreadcrumbList", "itemListElement": fil + [
                     {"@type": "ListItem", "position": 3, "name": o["nom"], "item": u}]}]})
             entete = dict(titre=f'{o["titre"]} | Atelier MTG', description=o["description"], url=u,
