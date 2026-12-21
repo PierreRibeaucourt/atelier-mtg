@@ -7128,7 +7128,7 @@ async function vueCarte(s) {
         <div class="petit muet">${esc(x.type_fr || x.type)}${x.pt ? " · " + esc(x.pt) : ""}</div>
         <div class="chiffres">
           <span class="badge ${cher ? "badge-cher" : ""}" title="Le moins cher, toutes éditions (prix Cardmarket du jour)">${prixRch(x)}</span>
-          ${x.legal ? `<span class="badge">Commander</span>` : ""}${badgesRch(x, null)}
+          ${badgesRch(x, null)}
         </div>
         <div class="ou-est petit" hidden></div>
         ${x.texte_fr || x.texte ? `<div class="texte fs-texte">${texte(x.texte_fr || x.texte)}</div>` : ""}
