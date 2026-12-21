@@ -412,8 +412,8 @@ function routeHash() {
   if (PARTAGE && PARTAGE.deck) {
     // voir/ (lien instantané) : l'adresse garde la liste après « # » ; l'onglet à ouvrir vient de « ?o= » (blocBracket)
     if (PARTAGE.instantane && !location.hash.startsWith("#/")) {
-      const o = new URLSearchParams(location.search).get("o");
-      return `#/deck/${enc(PARTAGE.deck)}/${ONGLETS.some(([k]) => k === o) ? o : "liste"}`;
+      const q = new URLSearchParams(location.search), o = q.get("o"), fn = q.get("fn");      // fn : blocSuggestions
+      return `#/deck/${enc(PARTAGE.deck)}/${ONGLETS.some(([k]) => k === o) ? o : "liste"}${o === "suggestions" && fn ? "/" + enc(fn) : ""}`;
     }
     const r = location.hash.replace(/^#\/?/, ""), o = r.split(/[/?]/)[0];
     if (o && !ECRANS_APPLI_ROUTE.has(o)) return `#/deck/${enc(PARTAGE.deck)}/${r}`;
@@ -1861,7 +1861,8 @@ function passeFiltresSugg(x, f) {
 
 const optionsSugg = (vide, liste) => `<option value="">${vide}</option>${liste.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join("")}`;
 
-// demande : un groupe à ouvrir (#/deck/<deck>/suggestions/combos, le renvoi de l'onglet Combos)
+// demande : un groupe à ouvrir (#/deck/<deck>/suggestions/combos, le renvoi de l'onglet Combos), ou une fonction à
+// filtrer (#/deck/<deck>/suggestions/Pioche, le bloc d'article blocSuggestions)
 async function ongletSuggestions(el, d, demande = null) {
   el.innerHTML = `<p class="chargement">Calcul des suggestions…</p>`;
   let r;
@@ -1880,7 +1881,10 @@ async function ongletSuggestions(el, d, demande = null) {
   let sens = PREF.get("sens-sugg", TRI_SUGG_DESC[tri] ? "desc" : "asc");
   let vueImages = PREF.get("vue-sugg", "liste") === "images";
   const filtres = { ...FILTRES_SUGG_VIDES };
-  const fonctions = ORDRE_FONCTIONS.filter((f) => r.cartes.some((x) => (x.fonctions || []).includes(f))).map((f) => [f, f]);
+  // la fonction demandée reste choisie même sans suggestion (« Aucune suggestion », pas toute la liste)
+  const fnDemande = ORDRE_FONCTIONS.includes(demande) ? demande : "";
+  const fonctions = ORDRE_FONCTIONS.filter((f) => f === fnDemande || r.cartes.some((x) => (x.fonctions || []).includes(f))).map((f) => [f, f]);
+  if (fnDemande) { filtres.fn = fnDemande; groupe = "tout"; }        // les classiques de la fonction sont dans « Tout »
   // au-dessus de la liste, deux lignes : les groupes (avec leur nombre de cartes) et Liste | Images, puis les filtres ;
   // les filtres ne se redessinent pas (le champ texte garde la main pendant qu'on tape)
   el.innerHTML = `
@@ -1896,6 +1900,11 @@ async function ongletSuggestions(el, d, demande = null) {
     </div>
     <div class="sg-res"></div>`;
   const tete = $(".sg-tete", el), zone = $(".sg-res", el), barre = $(".sg-filtres", el);
+  if (filtres.fn) {                                          // la fonction demandée : choisie et visible, même repliée
+    $('[data-f="fn"]', barre).value = filtres.fn;
+    barre.classList.add("ouvert");
+    $(".outils-plus", barre).setAttribute("aria-expanded", "true");
+  }
   const entete = () => `<div class="rch-cols">${COLONNES_SUGG.map(([k, l]) => {
     const actif = tri === k;
     return `<button type="button" class="rch-col ${actif ? "actif" : ""}" data-tri="${k}" aria-pressed="${actif}">${l}${actif ? `<span aria-label="${sens === "desc" ? "décroissant" : "croissant"}">${sens === "desc" ? "↓" : "↑"}</span>` : ""}</button>`;
@@ -8003,12 +8012,14 @@ function brancherAideListe(el) {
   });
 }
 // le lien instantané du deck (voir/ de l'appli en ligne : telephone.js › lireLien) : sa page complète, sans compte
-async function lienVoirArticle(texte, titre, onglet = "") {
+// params : le reste de « ? » (blocSuggestions : fn, la fonction à filtrer ; ub=0, sans Universes Beyond)
+async function lienVoirArticle(texte, titre, onglet = "", params = {}) {
   const flux = new Blob([JSON.stringify({ l: texte, t: titre || "Mon deck" })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
   const o = new Uint8Array(await new Response(flux).arrayBuffer());
   let b = "";
   for (const x of o) b += String.fromCharCode(x);
-  return MES_DECKS_URL + "voir/" + (onglet ? "?o=" + onglet : "") + "#" + btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const q = new URLSearchParams({ ...(onglet ? { o: onglet } : {}), ...params }).toString();
+  return MES_DECKS_URL + "voir/" + (q ? "?" + q : "") + "#" + btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function blocAnalyse(el) {
   let res = null;                                    // la dernière analyse : redessinée quand le style change
@@ -8114,6 +8125,44 @@ function blocBracket(el) {
       : typeof CompressionStream !== "function" ? "Ce navigateur est trop ancien pour ouvrir le deck dans l'Atelier."
         : "Collez d'abord une liste, une carte par ligne.";
     (deck ? $(".src-liste", el) : champ).focus();
+  };
+}
+
+// ---- les suggestions d'un deck (article « deck résistant au contrôle ») : comme blocBracket, la liste collée ouvre sa
+// page dans l'Atelier (voir/), sur l'onglet Suggestions (le thème du deck : suggestions.py), filtré sur la fonction
+// choisie, sans Universes Beyond ; un de ses decks : son onglet Suggestions dans l'appli, avec ses propres réglages
+const FONCTIONS_ARTICLE = [["Pioche", "Pioche"], ["Recursion", "Récursion"], ["Protection", "Protection"], ["Contresorts", "Contresorts"]];
+function blocSuggestions(el) {
+  el.innerHTML = `<div class="bloc-titre"><label for="sugg-liste">Votre liste</label>${AIDE_LISTE}</div>
+    <textarea id="sugg-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Edgar Markov [Commander]&#10;1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+    <div class="analyse-actions sugg-actions">
+      <select class="champ" aria-label="Fonction">${FONCTIONS_ARTICLE.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+      <a class="btn btn-accent" href="#" target="_blank" rel="noopener">${ico("suggestions")}Voir les suggestions</a></div>
+    <p class="analyse-res muet" aria-live="polite"></p>`;
+  const champ = $("textarea", el), fn = $("select", el), lien = $(".analyse-actions a", el), msg = $(".analyse-res", el), titre = $(".bloc-titre", el);
+  brancherAideListe(el);
+  let pret = false, tour = 0, deck = "";
+  const maj = async () => {
+    const t = ++tour, texte = champ.value, lus = lireListeArticle(texte);
+    pret = false;
+    msg.textContent = "";
+    if (deck) { lien.href = lienDeckAppli(deck, "suggestions/" + fn.value); pret = true; return; }
+    if (!lus.length || typeof CompressionStream !== "function") return;
+    const h = await lienVoirArticle(texte, lus.filter((e) => e.cmd).map((e) => e.nom).join(" + "), "suggestions",
+      { fn: fn.value, ub: "0" }).catch(() => "");
+    if (t === tour && h) { lien.href = h; pret = true; }
+  };
+  champ.addEventListener("input", () => { deck = ""; maj(); });
+  fn.addEventListener("change", maj);
+  sourceDeck(el, { titre, champ, decks: mesDecksAppli(), choisi: (id) => { deck = id; maj(); } });
+  lien.onclick = (ev) => {
+    if (pret) return;
+    ev.preventDefault();
+    const choix = el.classList.contains("src-decks");
+    msg.textContent = choix ? "Choisissez d'abord un deck."
+      : typeof CompressionStream !== "function" ? "Ce navigateur est trop ancien pour ouvrir le deck dans l'Atelier."
+        : "Collez d'abord une liste, une carte par ligne.";
+    (choix ? $(".src-liste", el) : champ).focus();
   };
 }
 
@@ -9069,7 +9118,7 @@ function blocCommandants(el) {
 }
 
 const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains,
-  commandants: blocCommandants, bracket: blocBracket };
+  commandants: blocCommandants, bracket: blocBracket, suggestions: blocSuggestions };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];

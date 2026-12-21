@@ -3088,7 +3088,19 @@
     const id = "Deck " + titre, f = { [`${id}/archidekt.txt`]: texte };
     document.title = `${titre} · Atelier MTG`;
     window.REGLAGES = { ...(window.REGLAGES || {}), budget: Number(d.b) || 0 };     // le budget de celui qui partage
-    if (await BD.lire("@base").catch(() => null)) await laBase().catch(() => {});   // déjà gardée par l'appli : les fonctions des cartes
+    // venu du bloc « suggestions » d'un article (app.js › blocSuggestions) : sans Universes Beyond, et la base de cartes
+    // même la première fois (téléchargée, avec son avancement), sinon l'onglet Suggestions serait vide
+    const q = new URLSearchParams(location.search), sugg = q.get("o") === "suggestions";
+    if (q.get("ub") === "0") window.REGLAGES.sans_ub_suggestions = true;
+    if (sugg || await BD.lire("@base").catch(() => null)) {                         // déjà gardée par l'appli : les fonctions des cartes
+      const c = etatBase.construction, p = document.querySelector("#vue .chargement");
+      const suivi = sugg && p && setInterval(() => {
+        if (c.etape === "Téléchargement" && c.total) p.textContent = `Chargement des cartes… ${Math.floor(100 * c.fait / c.total)}%`;
+        else if (c.etape) p.textContent = "Chargement des cartes…";
+      }, 250);
+      await laBase().catch(() => {});
+      if (suivi) { clearInterval(suivi); p.textContent = "Chargement du deck…"; }
+    }
     await analyserSpellbook("@voir", entrees).catch(() => {});                     // combos et bracket (retrouvés par la liste)
     const o = outilsPages(f);
     o.fiches = (noms) => fiches(noms);
