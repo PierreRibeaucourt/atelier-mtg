@@ -1001,6 +1001,38 @@ html.connecte :is(#lien-options, .app-onglets [data-ecran="options"]) { display:
 .rf-n .champ { width: 4rem; padding: .35rem .45rem; }
 .rf-deja { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
 .rf-deja a { color: var(--accent); }
+/* une carte est un lien vers sa page (app.js › lienCarte) : même allure qu'avant */
+a.lien-carte { text-decoration: none; }
+a.rch-nom.lien-carte:hover, a.cc.lien-carte:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ligne .nom a.lien-carte { color: inherit; }
+/* dans une fiche : « Page de la carte ↗ », à côté de la croix */
+.fc-page { position: absolute; z-index: 2; top: .55rem; right: 3.1rem; padding: .45rem .5rem; font-size: .88rem; font-weight: 600;
+  color: var(--accent); text-decoration: none; }
+.fc-page:hover { text-decoration: underline; text-underline-offset: 3px; }
+.modale-corps:has(> .fc-page) { padding-top: 3rem; }
+@media (pointer: coarse) { .fc-page { right: 3.4rem; top: .55rem; padding: .7rem .5rem; } }
+/* la page d'une carte (app.js › vueCarte) */
+.page-carte { max-width: 1000px; margin: 0 auto; }
+.page-carte .fiche-carte { grid-template-columns: 320px minmax(0, 1fr); }
+.page-carte h1 { margin: 0; font-size: 1.45rem; }
+.page-carte .fc-liens { margin-top: 0; }
+.pc-ajout { display: grid; gap: .6rem; margin-top: 0; padding: .75rem .8rem; }
+.pc-ajout .deux-choix { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pc-deck { display: flex; align-items: center; gap: .5rem; }
+.pc-deck .champ { flex: 1; min-width: 0; }
+.pc-ajout .rf-ajout { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 0; background: none; }
+.pc-ajout #rf-tags { flex: 1 1 10rem; min-width: 0; }
+.pc-ajout .rf-ajout > .btn-accent { margin-left: auto; }
+.pc-combos { margin-top: 1.8rem; }
+.pc-combos-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; margin-bottom: .6rem; }
+.pc-combos-tete h2 { margin: 0; }
+.pc-combos #pc-tout { margin-top: .8rem; }
+@media (max-width: 640px) {
+  .page-carte .fiche-carte { grid-template-columns: 1fr; }
+  .pc-ajout #rf-tags { flex: 1 1 0; }
+  .pc-ajout .rf-dest { order: -1; flex: 1 1 100%; display: flex; }
+  .pc-ajout .rf-dest button { flex: 1; max-width: none; }
+}
 .fc-liens { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; font-size: .88rem; }
 .fc-liens a { color: var(--texte-2); text-decoration: underline; text-decoration-color: var(--bord); text-underline-offset: 3px; }
 .fc-liens a:hover { color: var(--accent); text-decoration-color: currentColor; }

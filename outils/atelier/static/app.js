@@ -105,6 +105,8 @@ async function api(chemin, opts = {}) {
 // même clé que partage.py : chemin décodé, paramètres triés
 function apiPartage(chemin, opts) {
   const u = new URL(chemin, "http://atelier");
+  if (PARTAGE.page === "carte" && u.pathname === `/api/cartes/${PARTAGE.carte.slug}`) return structuredClone(PARTAGE.carte);
+  if (PARTAGE.page === "carte" && u.pathname === "/api/combos/carte") return combosVisiteur(u.searchParams.get("nom") || "");
   if (BASE_WEB && BASE_WEB.routes[u.pathname]) return BASE_WEB.routes[u.pathname](u.searchParams, opts.method || "GET");
   if ((opts.method || "GET") !== "GET") throw new Error("Page en lecture seule.");
   const p = [...u.searchParams].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -373,7 +375,7 @@ if (PARTAGE && PARTAGE.page === "article" && !location.pathname.includes("/aperc
 // route écrite dans l'adresse (lien « #/… », location.hash = …) est traduite (hashchange, plus bas).
 const SITE_APPLI = !!TELEPHONE && !PARTAGE && !window.ATELIER_VOIR;
 const CHEMIN_APPLI = SITE_APPLI ? new URL(".", document.currentScript.src).pathname : "";
-const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module", "articles", "accueil"]);
+const ECRANS_APPLI_ROUTE = new Set(["deck", "recherche", "options", "collection", "classeur", "proxies", "compte", "deconnexion", "slug", "a-propos", "module", "articles", "accueil", "carte"]);
 const pseudoLocal = () => { try { return (JSON.parse(localStorage.getItem("atelier-compte") || "null") || {}).pseudo || ""; } catch (_) { return ""; } };
 // L'accueil de l'appli (#/accueil, où mène le logo) s'ouvre à son adresse nue (l'appli installée) et s'affiche à celle de
 // la page d'accueil du site : une seule adresse d'accueil, qui montre la présentation à qui n'a pas de compte, et renvoie
@@ -382,11 +384,45 @@ const ADRESSE_ACCUEIL = "/fr/";
 // la recherche aussi : celle de l'appli s'affiche à l'adresse de la recherche du site, qui renvoie ici qui a un compte
 // (site_atelier.py › RECHERCHE_CONNECTE) ; sans compte (appli d'avant les comptes), elle reste à l'adresse de l'appli
 const RECHERCHE_SITE = "/fr/recherche/";                // la recherche de cartes du site, ouverte à tous
+// la page d'une carte (/fr/cartes/<adresse>/, serveur/cartes.py) : une adresse par carte, à garder ou à envoyer. Connecté,
+// elle renvoie ici (#/carte/<adresse>), qui la montre à son adresse ; dans l'Atelier du PC, #/carte/<adresse>
+const PAGE_CARTES = "/fr/cartes/";
+// son adresse, tirée du nom anglais : comme cartes.js › slugCarte, recherche.py › slug_carte et serveur/cartes.py › slug
+const slugCarte = (nom) => String(nom || "").replace(/['’‘]/g, "").replace(/Æ/g, "Ae").replace(/æ/g, "ae").replace(/Œ/g, "Oe")
+  .replace(/œ/g, "oe").normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const lienCarte = (nom) => { const s = slugCarte(nom); return !s ? "" : PC ? `#/carte/${s}` : `${PAGE_CARTES}${s}/`; };
+const hrefCarte = (nom) => esc(lienCarte(nom) || "#");
+// une carte qui ouvre sa fiche (clic simple) est un vrai lien vers sa page (classe lien-carte) : Ctrl+clic, clic molette,
+// clic droit « Ouvrir dans un nouvel onglet », appui long au doigt l'ouvrent ailleurs. vers-page : un lien qui mène à la
+// page de la carte (dans l'appli : sans la recharger)
+document.addEventListener("click", (ev) => {
+  const a = ev.target.closest && ev.target.closest("a.lien-carte");
+  if (!a) return;
+  if (ev.ctrlKey || ev.metaKey) { ev.stopPropagation(); return; }           // le navigateur ouvre sa page à côté
+  if (ev.button !== 0) return;
+  if (a.classList.contains("vers-page")) {
+    if (PARTAGE) return;                                                     // une page du site : on y va
+    ev.preventDefault();
+    if (!$("#modale").hidden) fermerModale();      // d'abord : sa fermeture remet l'adresse d'avant la fiche
+    location.hash = "#/carte/" + slugCarte(a.dataset.nom || "");
+    return;
+  }
+  ev.preventDefault();                                                       // la fiche, comme avant
+}, true);
+// la fiche d'une carte (pop-up de la recherche) montre l'adresse de sa page ; celle d'avant revient à sa fermeture
+let adresseAvantFiche = null;
+function adresseFiche(nom) {
+  if (PC || !lienCarte(nom)) return;
+  if (adresseAvantFiche === null) adresseAvantFiche = location.href;
+  history.replaceState(history.state, "", lienCarte(nom));
+}
 const jetonLocal = () => { try { return !!(JSON.parse(localStorage.getItem("atelier-compte") || "null") || {}).jeton; } catch (_) { return false; } };
 function adresseDeRoute(h) {
   const p = pseudoLocal(), r = String(h || "").replace(/^#\/?/, "");
   if (r === "accueil") return ADRESSE_ACCUEIL;
   if (/^recherche([?]|$)/.test(r) && jetonLocal()) return RECHERCHE_SITE + "#/" + r;
+  const c = r.match(/^carte\/([a-z0-9-]+)$/);
+  if (c && jetonLocal()) return `${PAGE_CARTES}${c[1]}/`;       // la page d'une carte : son adresse sur le site
   if (!p) return CHEMIN_APPLI + "#/" + r;
   if (!r) return `/decks/${p}/`;
   const m = r.match(/^deck\/([^/?]+)\/?(.*)$/s);
@@ -397,6 +433,8 @@ function routeDepuisAdresse() {
   const h = location.hash, r = h.replace(/^#\/?/, "");
   if (SITE_APPLI && !h && [CHEMIN_APPLI, ADRESSE_ACCUEIL].includes(location.pathname)) return "#/accueil";
   if (SITE_APPLI && !h && location.pathname === RECHERCHE_SITE) return "#/recherche";
+  const c = SITE_APPLI && !h && location.pathname.match(/^\/fr\/cartes\/([a-z0-9-]+)\/$/);
+  if (c) return "#/carte/" + c[1];
   if (!SITE_APPLI || location.pathname.startsWith(CHEMIN_APPLI)) return h;
   const m = location.pathname.match(/^\/decks\/[^/]+\/(?:([^/]+)\/)?$/);
   if (!m || ECRANS_APPLI_ROUTE.has(r.split(/[/?]/)[0])) return h;
@@ -1036,6 +1074,7 @@ function ouvrirModale(html, monte, { focus = true, large = false, fermer = null 
 }
 function fermerModale(parRetour) {
   const ouverte = !$("#modale").hidden;
+  if (adresseAvantFiche !== null) { history.replaceState(history.state, "", adresseAvantFiche); adresseAvantFiche = null; }
   $("#modale").hidden = true;
   $("#modale").innerHTML = "";
   cacherApercu();
@@ -1119,7 +1158,7 @@ function majTitre() {
       compte: "Mon compte" }[parts[0]];
   } else if (parts[0] === "proxies") {
     t = "Proxies · " + (new URLSearchParams(qs || "").get("deck") || "").replace(/^Deck /, "");
-  }
+  } else if (parts[0] === "carte") t = etat.titreCarte || "Carte";
   document.title = t + " — Atelier MTG";
 }
 
@@ -1166,7 +1205,8 @@ async function route() {
   vue.classList.remove("vue-pleine");                       // la page « C'est quoi » la remet : son en-tête prend toute la largeur
   document.body.classList.toggle("impression", parts[0] === "proxies");   // à l'impression, rien d'autre que les feuilles
   try {
-    if (PARTAGE && parts[0] === "a-propos" && PARTAGE.page !== "a-propos")                              // ancienne adresse
+    if (PARTAGE && PARTAGE.page === "carte" && !parts[0]) await vueCarte(PARTAGE.carte.slug);
+    else if (PARTAGE && parts[0] === "a-propos" && PARTAGE.page !== "a-propos")                              // ancienne adresse
       location.replace(A_PROPOS + (parts[1] === "installation" ? "#module-claude" : ""));
     else if (parts[0] === "a-propos") vueAPropos(parts[1] === "installation");
     else if (PARTAGE && PARTAGE.page === "a-propos" && (!parts[0] || ["installation", "module-claude"].includes(parts[0]))) vueAPropos(!!parts[0]);
@@ -1176,6 +1216,7 @@ async function route() {
       parts[0] === "deck" && parts[2] === "suggestions" && parts[3] ? parts[3] : null);   // « Trouver d'autres combos »
     else if (PARTAGE && parts[0] === "deck" && parts[1]) location.replace(lienDeck(decodeURIComponent(parts[1])));
     else if (parts[0] === "recherche") await vueRecherche(new URLSearchParams(qs || ""));
+    else if (parts[0] === "carte" && parts[1]) await vueCarte(parts[1]);
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "compte") vueCompte();
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "deconnexion") await deconnexionDemandee();
     else if (window.TELEPHONE && !PARTAGE && parts[0] === "module") await vueModule(parts[1], parts[2]);
@@ -1198,6 +1239,7 @@ if (SITE_APPLI) {
   // (Firefox : un minuteur posé dans popstate passe avant hashchange). La route se relit donc toujours dans l'adresse,
   // et une route déjà affichée ne se rouvre pas ; un lien vers la page affichée ne fait que remettre son adresse
   const suivreAdresse = () => {
+    if (history.state && history.state.modale && $("#modale").hidden) return;     // l'étape d'une fenêtre fermée : passée
     const r = routeDepuisAdresse();
     if (r !== routeActuelle) { routeActuelle = r; route(); return; }
     const voulue = new URL(adresseDeRoute(r), location.href).href;
@@ -1680,7 +1722,7 @@ async function vueDeck(id, onglet, extra = null, donnees = null) {
     <div class="entete-deck ${cmdsEntete.length ? "avec-cmd" : ""} ${cmdsEntete.length > 1 ? "duo" : ""}">
       <div class="bandeau" style="background-image:url('${esc(d.art)}')"></div>
       ${cmdsEntete.length ? `<div class="cmds-entete">${cmdsEntete.map((c) =>
-        `<button type="button" class="cmd-entete" data-carte="${c.index}" aria-label="${esc(c.nom)} : fiche et actions"><img src="${esc(c.info.image)}" alt=""></button>`).join("")}</div>` : ""}
+        `<a class="cmd-entete lien-carte" href="${hrefCarte(c.nom)}" data-carte="${c.index}" aria-label="${esc(c.nom)} : fiche et actions"><img src="${esc(c.info.image)}" alt=""></a>`).join("")}</div>` : ""}
       <div class="infos">
         <div>
           <h1>${esc(d.titre)}</h1>
@@ -1805,10 +1847,10 @@ function ligneSugg(x, i, d) {
   const texte = (x.texte_fr || x.texte || "").split("\n").map((l) => l.trim() === "//" ? "<hr>" : l.trim() ? `<p>${texteMana(l)}</p>` : "").join("");
   const badges = badgesSugg(x, d);
   return `<article class="rch-carte" data-i="${i}">
-    <button type="button" class="rch-vignette" data-act="ouvrir" ${apercu} aria-label="Fiche de ${esc(x.nom)}">
-      ${x.petite ? `<img src="${esc(x.petite)}" alt="" loading="lazy">` : `<span class="sans-image">${esc(x.nom)}</span>`}</button>
-    <div class="rch-vo"><button type="button" class="rch-nom" data-act="ouvrir" ${apercu}>${esc(x.nom)}</button></div>
-    <div class="rch-vf">${x.fr && x.fr !== x.nom ? `<button type="button" class="rch-nom" data-act="ouvrir" ${apercu}>${esc(x.fr)}</button>` : ""}</div>
+    <a class="rch-vignette lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu} aria-label="Fiche de ${esc(x.nom)}">
+      ${x.petite ? `<img src="${esc(x.petite)}" alt="" loading="lazy">` : `<span class="sans-image">${esc(x.nom)}</span>`}</a>
+    <div class="rch-vo"><a class="rch-nom lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu}>${esc(x.nom)}</a></div>
+    <div class="rch-vf">${x.fr && x.fr !== x.nom ? `<a class="rch-nom lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu}>${esc(x.fr)}</a>` : ""}</div>
     <div class="rch-typecourt">${esc(TYPE_COURT[typeCarte(x.type)] || "")}</div>
     <div class="rch-cm">${mana(x.cout)}</div>
     <div class="sg-note">${jaugeSugg(x.note)}</div>
@@ -1834,7 +1876,7 @@ function carteImageSugg(x, i) {
     x.dans === "deck" ? `<span class="marque marque-ok">✓ deck</span>` : x.dans === "maybe" ? `<span class="marque marque-maybe">maybe</span>` : "",
   ].join("");
   return `<div class="carte-v rch-carte-v" data-i="${i}">
-    <button type="button" class="pile" data-act="ouvrir" aria-label="${esc(x.nom)} : fiche">${imageCarte({ petite: x.petite, image: x.image, nom: x.nom }, "recto")}${marques ? `<span class="marques">${marques}</span>` : ""}</button>
+    <a class="pile lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" aria-label="${esc(x.nom)} : fiche">${imageCarte({ petite: x.petite, image: x.image, nom: x.nom }, "recto")}${marques ? `<span class="marques">${marques}</span>` : ""}</a>
     <div class="legende-v"><span class="nom-v" title="${esc(x.nom + (x.fr && x.fr !== x.nom ? " — " + x.fr : ""))}">${esc(x.fr || x.nom)}</span><span class="prix-v ${cher ? "cher" : ""}">${prixRch(x)}</span></div>
     ${x.dans === "deck" || PARTAGE ? "" : `<div class="rch-actions-v">${actionsSugg(x, true)}</div>`}
   </div>`;
@@ -1997,7 +2039,7 @@ async function ongletSuggestions(el, d, demande = null) {
       return;
     }
     const a = ev.target.closest("[data-act]");
-    if (!a || a.tagName === "A") return;
+    if (!a || (a.tagName === "A" && !a.classList.contains("lien-carte"))) return;
     const x = vus[+a.closest("[data-i]").dataset.i];
     if (!x) return;
     if (a.dataset.act === "ouvrir") return ficheRecherche(+a.closest("[data-i]").dataset.i, { liste: vus, deck: d, apres: apresAjout });
@@ -2213,7 +2255,7 @@ async function ongletAchats(el, d, poss = null) {
     const c = x.c, f = c.info || {}, cher = (f.prix || 0) > BUDGET;
     return `<div class="ligne ligne-carte ligne-achat ligne-prendre" data-carte="${c.index}">
       <span class="qte">${x.n > 1 ? x.n + "×" : ""}</span>
-      <span class="nom"><span class="en" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</span>${f.fr && f.fr !== c.nom ? `<span class="fr">${esc(f.fr)}</span>` : ""}</span>
+      <span class="nom"><a class="en lien-carte" href="${hrefCarte(c.nom)}" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</a>${f.fr && f.fr !== c.nom ? `<a class="fr lien-carte" href="${hrefCarte(c.nom)}">${esc(f.fr)}</a>` : ""}</span>
       ${mana(f.cout)}
       <span class="prix muet">${euros(f.prix)}</span>
       <span class="ach-actions"><button type="button" class="btn btn-petit" data-prendre="${esc(c.nom)}" data-v="${x.n}">Prendre</button>
@@ -2224,7 +2266,7 @@ async function ongletAchats(el, d, poss = null) {
     const c = x.c, f = c.info || {}, cher = (f.prix || 0) > BUDGET, lib = achat ? "Je l'ai" : "À acheter";
     return `<div class="ligne ligne-carte ligne-achat" data-carte="${c.index}">
       <span class="qte">${x.n > 1 ? x.n + "×" : ""}</span>
-      <span class="nom"><span class="en" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</span>${f.fr && f.fr !== c.nom ? `<span class="fr">${esc(f.fr)}</span>` : ""}${achat ? `<span class="ou-hint" data-ou="${esc(c.nom)}" hidden></span>` : ""}</span>
+      <span class="nom"><a class="en lien-carte" href="${hrefCarte(c.nom)}" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</a>${f.fr && f.fr !== c.nom ? `<a class="fr lien-carte" href="${hrefCarte(c.nom)}">${esc(f.fr)}</a>` : ""}${achat ? `<span class="ou-hint" data-ou="${esc(c.nom)}" hidden></span>` : ""}</span>
       ${mana(f.cout)}
       ${f.prix_lien ? `<a class="prix ${cher ? "cher" : ""}" href="${esc(f.prix_lien)}" target="_blank" rel="noopener">${euros(f.prix)}</a>` : `<span class="prix muet">${euros(f.prix)}</span>`}
       <button type="button" class="btn-menu" data-bascule="${esc(c.nom)}" data-v="${achat ? x.total : 0}" aria-label="${lib} : ${esc(c.nom)}" title="${lib}">${ico(achat ? "coche" : "panier")}</button>
@@ -2294,7 +2336,7 @@ async function ongletAchats(el, d, poss = null) {
     if (ev.target.closest("#ach-copier")) return copierCardmarket(d);
     if (ev.target.closest("#ach-tout")) return marquer(Object.fromEntries(acheter.map((x) => [x.c.nom, x.total])));
     if (ev.target.closest("#ach-tout-classeur")) return marquer(Object.fromEntries(prendre.map((x) => [x.c.nom, x.total])));
-    if (ev.target.closest("a")) return;
+    if (ev.target.closest("a:not(.lien-carte)")) return;
     const m = ev.target.closest("[data-carte]");
     if (m) ouvrirCarte(d.cartes[+m.dataset.carte]);
   };
@@ -2800,10 +2842,10 @@ function ligneCollection(x, i) {
   const apercu = `data-image="${esc(x.image)}" data-legende="${esc(`${x.fr || x.nom} — ${prixRch(x)}`)}" ${cher ? 'data-cher="1"' : ""}`;
   const texte = (x.texte_fr || x.texte || "").split("\n").map((l) => l.trim() === "//" ? "<hr>" : l.trim() ? `<p>${texteMana(l)}</p>` : "").join("");
   return `<article class="rch-carte" data-i="${i}" data-nom="${esc(x.nom)}">
-    <button type="button" class="rch-vignette" data-act="ouvrir" ${apercu} aria-label="Fiche de ${esc(x.nom)}">
-      ${x.petite ? `<img src="${esc(x.petite)}" alt="" loading="lazy">` : `<span class="sans-image">${esc(x.nom)}</span>`}</button>
-    <div class="rch-vo"><button type="button" class="rch-nom" data-act="ouvrir" ${apercu}>${esc(x.nom)}</button></div>
-    <div class="rch-vf">${x.fr && x.fr !== x.nom ? `<button type="button" class="rch-nom" data-act="ouvrir" ${apercu}>${esc(x.fr)}</button>` : ""}</div>
+    <a class="rch-vignette lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu} aria-label="Fiche de ${esc(x.nom)}">
+      ${x.petite ? `<img src="${esc(x.petite)}" alt="" loading="lazy">` : `<span class="sans-image">${esc(x.nom)}</span>`}</a>
+    <div class="rch-vo"><a class="rch-nom lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu}>${esc(x.nom)}</a></div>
+    <div class="rch-vf">${x.fr && x.fr !== x.nom ? `<a class="rch-nom lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu}>${esc(x.fr)}</a>` : ""}</div>
     <div class="rch-typecourt">${esc(TYPE_COURT[typeCarte(x.type)] || "")}</div>
     <div class="rch-cm">${mana(x.cout)}</div>
     <div class="col-ou">${esc(x.ou)}</div>
@@ -2820,7 +2862,7 @@ function ligneCollection(x, i) {
 function carteImageCollection(x, i) {
   const cher = (x.prix || 0) > BUDGET;
   return `<div class="carte-v rch-carte-v" data-i="${i}" data-nom="${esc(x.nom)}">
-    <button type="button" class="pile" data-act="ouvrir" aria-label="${esc(x.nom)} : fiche">${imageCarte({ petite: x.petite, image: x.image, nom: x.nom }, "recto")}</button>
+    <a class="pile lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" aria-label="${esc(x.nom)} : fiche">${imageCarte({ petite: x.petite, image: x.image, nom: x.nom }, "recto")}</a>
     <div class="legende-v"><span class="nom-v">${esc(x.fr || x.nom)}</span><span class="prix-v ${cher ? "cher" : ""}">${prixRch(x)}</span></div>
     <div class="col-ou-v">${esc(x.ou)}</div>
     <div class="rch-actions-v">${qteCollection(x)}</div>
@@ -3666,7 +3708,7 @@ function ongletListe(el, d) {
       rendre();
       return;
     }
-    if (ev.target.closest("a")) return;          // le prix ouvre Cardmarket
+    if (ev.target.closest("a:not(.lien-carte)")) return;          // le prix ouvre Cardmarket
     const m = ev.target.closest("[data-carte]");
     if (m) ouvrirCarte(d.cartes[+m.dataset.carte]);
   });
@@ -3737,7 +3779,7 @@ function ligneCarte(c, rangement) {
   const cher = (f.prix || 0) > BUDGET;
   return `<div class="ligne ligne-carte ${choix.has(c.index) ? "choisie" : ""}" data-carte="${c.index}">${caseChoix()}
     <span class="qte">${c.n > 1 ? c.n + "×" : ""}</span>
-    <span class="nom"><span class="en" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</span>${f.fr && f.fr !== c.nom ? `<span class="fr" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(f.fr)}</span>` : ""}
+    <span class="nom"><a class="en lien-carte" href="${hrefCarte(c.nom)}" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(c.nom)}</a>${f.fr && f.fr !== c.nom ? `<a class="fr lien-carte" href="${hrefCarte(c.nom)}" data-image="${esc(f.image)}" data-legende="${esc(legendeCarte(c))}" ${cher ? 'data-cher="1"' : ""}>${esc(f.fr)}</a>` : ""}
       ${tags.map((t) => `<button type="button" class="tag" data-tag="#${esc(t)}" title="Voir toutes les cartes « ${esc(t)} »">${esc(t)}</button>`).join("")}</span>
     ${mana(f.cout)}
     <span class="badges">
@@ -3771,7 +3813,7 @@ function carteVisuelle(c, tete = "", fin = false, taille = 170) {
     ...(c.alertes || []).map((a) => `<span class="marque marque-alerte" title="${esc(TITRE_ALERTE[a] || "")}">${esc(a)}</span>`),
   ].join("");
   return `<div class="carte-v ${tete ? "debut" : ""} ${fin ? "fin" : ""} ${nb > 1 ? "empile" : ""} ${choix.has(c.index) ? "choisie" : ""}">${tete}
-    <button type="button" class="pile" data-carte="${c.index}" data-survol="${c.index}" aria-label="${esc(c.nom)} : fiche et actions">${couches.join("")}${imageCarte(f, "recto", "", t)}${marques ? `<span class="marques">${marques}</span>` : ""}${caseChoix()}</button>
+    <a class="pile lien-carte" href="${hrefCarte(c.nom)}" data-carte="${c.index}" data-survol="${c.index}" aria-label="${esc(c.nom)} : fiche et actions">${couches.join("")}${imageCarte(f, "recto", "", t)}${marques ? `<span class="marques">${marques}</span>` : ""}${caseChoix()}</a>
     <div class="legende-v" title="${esc(c.nom + (f.fr && f.fr !== c.nom ? " — " + f.fr : ""))}">
       ${c.n > 1 ? `<span class="qte-v">${c.n}</span>` : ""}<span class="nom-v">${esc(nomAffiche(c))}</span>
       <span class="prix-v ${cher ? "cher" : ""}">${euros(f.prix)}</span>
@@ -3802,7 +3844,7 @@ function assembleHtml(a) {
 }
 
 document.addEventListener("click", (ev) => {
-  const b = ev.target.closest('#modale [data-act="retourner"]');
+  const b = ev.target.closest('#modale [data-act="retourner"], .page-carte [data-act="retourner"]');
   if (b) { ev.stopPropagation(); retournerCarte(b.closest(".fiche-carte")); }
 }, true);
 
@@ -3880,7 +3922,9 @@ function ouvrirCarte(c) {
   const second = !cmd && (d.commandants || []).length === 1;              // il y a déjà un commandant : celle-ci serait le second
   const cher = (f.prix || 0) > BUDGET;
   const tags = c.tags.filter((t) => t !== "Maybeboard" && t !== "Commander");
+  const page = lienCarte(c.nom);
   ouvrirModale(`
+    ${page ? `<a class="fc-page" href="${esc(page)}" target="_blank" rel="noopener">Page de la carte ↗</a>` : ""}
     <div class="fiche-carte">
       <div class="fc-image">${f.image ? `<img src="${esc(f.image)}" alt="${esc(c.nom)}" data-recto="${esc(f.image)}" data-verso="${esc((f.dos && f.dos.image) || "")}">` : `<div class="sans-image">${esc(c.nom)}</div>`}
         ${boutonVerso(f.dos)}${lienVersion(c.version || c.image_ed, c.versions)}${flechesFiche(pos, ordre.length)}</div>
@@ -5290,22 +5334,25 @@ async function ongletBracket(el, d, force = false) {
 const sepMilliers = (n) => (n == null ? "—" : Number(n).toLocaleString("fr-FR"));
 const SOURCES = { mtgpics: "MTGPics", spellbook: "Spellbook", claude: "Claude" };
 
-function nomCombo(f) {
+function nomCombo(f, page = false) {
   const leg = `${f.fr && f.fr !== f.nom ? f.nom + " · " : ""}${f.prix != null ? euros(f.prix) : "prix inconnu"}${f.dans ? " · dans le deck" : ""}`;
-  return `<button type="button" class="cc ${f.dans ? "cc-dans" : ""}" data-nom="${esc(f.nom)}" data-image="${esc(f.image)}" data-legende="${esc(leg)}"
+  const lien = lienCarte(f.nom);
+  return lien ? `<a class="cc lien-carte ${page ? "vers-page" : ""} ${f.dans ? "cc-dans" : ""}" href="${esc(lien)}" data-nom="${esc(f.nom)}" data-image="${esc(f.image)}" data-legende="${esc(leg)}"
+    ${(f.prix || 0) > BUDGET ? 'data-cher="1"' : ""}>${esc(f.fr || f.nom)}</a>`
+    : `<button type="button" class="cc ${f.dans ? "cc-dans" : ""}" data-nom="${esc(f.nom)}" data-image="${esc(f.image)}" data-legende="${esc(leg)}"
     ${(f.prix || 0) > BUDGET ? 'data-cher="1"' : ""}>${esc(f.fr || f.nom)}</button>`;
 }
 
-function ligneCombo(c, carte = null) {
+function ligneCombo(c, carte = null, avecDeck = true) {
   const fiches = carte ? c.fiches.filter((f) => f.nom !== carte) : c.fiches;      // vue carte : seulement les autres cartes
   const info = c.source === "claude" ? "★".repeat(c.force || 1)
     : c.popularite ? (c.source === "mtgpics" ? `Top 8 : ${c.popularite}` : `${sepMilliers(c.popularite)} decks`) : "";
-  const manque = carte ? fiches.filter((f) => !f.dans) : [];
+  const manque = carte && avecDeck ? fiches.filter((f) => !f.dans) : [];
   const etapes = c.description ? c.description.split("\n").filter((l) => l.trim()) : [];
   const details = c.explication || etapes.length || (c.resultats || []).length;
   const lien = c.lien ? `<a class="petit" href="${esc(c.lien)}" target="_blank" rel="noopener">Voir sur ${SOURCES[c.source]} ↗</a>` : "";
   let etatCarte = "";
-  if (carte) {
+  if (carte && avecDeck) {
     if (!manque.length) etatCarte = `<span class="ok">✓ tout est dans le deck</span>`;
     else {
       const maybe = manque.length === 1 ? ((c.maybe || []).includes(manque[0].nom) ? ` <span class="badge">au Maybeboard</span>`
@@ -5319,7 +5366,7 @@ function ligneCombo(c, carte = null) {
     <div class="combo-corps">
     <div class="combo-haut">${c.classe_lib ? `<span class="classe classe-${esc(c.classe)}">${esc(c.classe_lib)}</span>` : ""}
       <span class="combo-source">${SOURCES[c.source]}${info ? ` · ${info}` : ""}</span></div>
-    <div class="combo-cartes">${fiches.map(nomCombo).join(`<span class="plus">+</span>`)}${(c.autres || []).map((t) =>
+    <div class="combo-cartes">${fiches.map((f) => nomCombo(f, !avecDeck || (carte && routeHash().startsWith("#/carte/")) || (PARTAGE && PARTAGE.page === "carte"))).join(`<span class="plus">+</span>`)}${(c.autres || []).map((t) =>
       `<span class="plus">+</span><span class="cc-autre" title="N'importe quelle carte de ce genre">${esc(t)}</span>`).join("")}</div>
     ${etatCarte ? `<div class="combo-manque petit">${etatCarte}</div>` : ""}
     ${details ? `<details class="combo-details"><summary>${esc(c.titre || (c.resultats || []).join(" · ") || "Comment ça marche")}</summary>
@@ -6818,7 +6865,7 @@ function rendreResultats(z, r) {
   const liste = $(".rch-liste", z);
   if (liste) liste.addEventListener("click", (ev) => {
     const a = ev.target.closest("[data-act]");
-    if (!a || a.tagName === "A") return;
+    if (!a || (a.tagName === "A" && !a.classList.contains("lien-carte"))) return;
     const i = +a.closest("[data-i]").dataset.i;
     const x = rch.res.cartes[i];
     if (a.dataset.act === "ouvrir") return ficheRecherche(i);
@@ -6906,10 +6953,10 @@ function ligneRch(x, i) {
   const apercu = `data-image="${esc(x.image)}" data-legende="${esc(`${x.fr || x.nom} — ${prixRch(x)}`)}" ${cher ? 'data-cher="1"' : ""}`;
   const badges = badgesRch(x);
   return `<article class="rch-carte" data-i="${i}">
-    <button type="button" class="rch-vignette" data-act="ouvrir" ${apercu} aria-label="Fiche de ${esc(x.nom)}">
-      ${x.petite ? `<img src="${esc(x.petite)}" alt="" loading="lazy">` : `<span class="sans-image">${esc(x.nom)}</span>`}</button>
-    <div class="rch-vo"><button type="button" class="rch-nom" data-act="ouvrir" ${apercu}>${esc(x.nom)}</button></div>
-    <div class="rch-vf">${x.fr && x.fr !== x.nom ? `<button type="button" class="rch-nom" data-act="ouvrir" ${apercu}>${esc(x.fr)}</button>` : ""}</div>
+    <a class="rch-vignette lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu} aria-label="Fiche de ${esc(x.nom)}">
+      ${x.petite ? `<img src="${esc(x.petite)}" alt="" loading="lazy">` : `<span class="sans-image">${esc(x.nom)}</span>`}</a>
+    <div class="rch-vo"><a class="rch-nom lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu}>${esc(x.nom)}</a></div>
+    <div class="rch-vf">${x.fr && x.fr !== x.nom ? `<a class="rch-nom lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" ${apercu}>${esc(x.fr)}</a>` : ""}</div>
     <div class="rch-typecourt">${esc(TYPE_COURT[typeCarte(x.type)] || "")}</div>
     <div class="rch-cm">${mana(x.cout)}</div>
     <div class="rch-prix">
@@ -6934,7 +6981,7 @@ function carteImageRch(x, i) {
     x.dans === "deck" || x.dans === "commandant" ? `<span class="marque marque-ok">✓ deck</span>` : x.dans === "maybe" ? `<span class="marque marque-maybe">maybe</span>` : "",
   ].join("");
   return `<div class="carte-v rch-carte-v" data-i="${i}">
-    <button type="button" class="pile" data-act="ouvrir" data-survol-r="${i}" aria-label="${esc(x.nom)} : fiche">${imageCarte({ petite: x.petite, image: x.image, nom: x.nom }, "recto")}${marques ? `<span class="marques">${marques}</span>` : ""}</button>
+    <a class="pile lien-carte" href="${hrefCarte(x.nom)}" data-act="ouvrir" data-survol-r="${i}" aria-label="${esc(x.nom)} : fiche">${imageCarte({ petite: x.petite, image: x.image, nom: x.nom }, "recto")}${marques ? `<span class="marques">${marques}</span>` : ""}</a>
     <div class="legende-v"><span class="nom-v" title="${esc(x.nom + (x.fr && x.fr !== x.nom ? " — " + x.fr : ""))}">${esc(x.fr || x.nom)}</span><span class="prix-v ${cher ? "cher" : ""}">${prixRch(x)}</span></div>
     ${rch.deck && !(x.dans === "deck" || x.dans === "commandant") ? `<div class="rch-actions-v">${etatDeckRch(x)}</div>` : ""}
   </div>`;
@@ -7041,6 +7088,176 @@ function libelleAjout(x, dest) {
   return ico("plus") + (x.dans === "deck" && dest !== "maybe" ? "Ajouter un exemplaire" : "Ajouter");
 }
 
+// ------------------------------------------------------------------ la page d'une carte (#/carte/<adresse>, /fr/cartes/<adresse>/)
+// Comme sa fiche dans la recherche : l'image, les noms, le texte, le prix. Dans l'Atelier, l'ajout à un deck (le dernier
+// choisi) et où elle est ; puis ses combos : Commander Spellbook pour tous, MTGPics avec un compte, dans les couleurs du
+// deck choisi si on le demande.
+const COMBOS_PAGE = 5;                             // combos montrées d'abord ; « Voir les N combos » montre le reste
+async function vueCarte(s) {
+  const ici = routeHash(), deja = $(".page-carte", vue);
+  if (deja && deja.dataset.slug === s && !PARTAGE) {          // déjà là (l'appli redessine après une synchronisation) : sans
+    ouEst($(".ou-est", vue), deja.dataset.nom, ($("#pc-deck") || {}).value || null);      // tout refaire, sa collection seule
+    return;
+  }
+  let x = null;
+  vue.innerHTML = `<p class="chargement">Chargement…</p>`;
+  for (let k = 0; !x; k++) {                       // l'appli hors ligne : la base de cartes arrive (telephone.js › carteDe)
+    try { x = await api(`/api/cartes/${s}`); }
+    catch (e) {
+      if (e.statut !== 503 || k > 90) { vue.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
+      await attendre(2000);
+      if (routeHash() !== ici) return;
+    }
+  }
+  if (routeHash() !== ici) return;
+  if (!PARTAGE && x.slug && x.slug !== s) remplacerRoute(`#/carte/${x.slug}`);       // le nom de sa première face : son adresse
+  etat.titreCarte = x.fr || x.nom;
+  majTitre();
+  const decks = PARTAGE ? [] : [...await listeDecks().catch(() => [])].sort((a, b) => recence(b) - recence(a) || a.titre.localeCompare(b.titre));
+  const choisi = PREF.get("carte-deck", ""), deck0 = decks.find((d) => d.id === choisi) || decks[0] || null;
+  const cher = (x.prix || 0) > BUDGET;
+  const texte = (t) => (t || "").split("\n").map((l) => l.trim() === "//" ? "<hr>" : l.trim() ? `<p>${texteMana(l)}</p>` : "").join("");
+  vue.innerHTML = `<div class="page-carte" data-slug="${esc(x.slug || s)}" data-nom="${esc(x.nom)}">
+    <nav class="fil" aria-label="Fil d'Ariane"><a href="${esc(PARTAGE ? RECHERCHE_SITE : "#/recherche")}">Recherche avancée</a><span aria-hidden="true">›</span><span aria-current="page">${esc(x.fr || x.nom)}</span></nav>
+    <div class="fiche-carte">
+      <div class="fc-image">${x.image ? `<img src="${esc(x.image)}" alt="${esc(x.fr || x.nom)}" data-recto="${esc(x.image)}" data-verso="${esc(x.image_dos || "")}">` : `<div class="sans-image">${esc(x.nom)}</div>`}
+        ${boutonVerso(x.image_dos ? { image: x.image_dos, nom: "", type: "" } : null)}
+        ${x.edition ? `<div class="fc-version"><span class="petit muet">${esc(x.edition.nom)} · ${esc(x.edition.annee)}</span></div>` : ""}</div>
+      <div class="fc-infos">
+        <div class="fc-tete"><div><h1>${esc(x.fr || x.nom)} ${mana(x.cout)}</h1>${x.fr && x.fr !== x.nom ? `<div class="muet">${esc(x.nom)}</div>` : ""}</div></div>
+        <div class="petit muet">${esc(x.type_fr || x.type)}${x.pt ? " · " + esc(x.pt) : ""}</div>
+        <div class="chiffres">
+          <span class="badge ${cher ? "badge-cher" : ""}" title="Le moins cher, toutes éditions (prix Cardmarket du jour)">${prixRch(x)}</span>
+          ${x.legal ? `<span class="badge">Commander</span>` : ""}${badgesRch(x, null)}
+        </div>
+        <div class="ou-est petit" hidden></div>
+        ${x.texte_fr || x.texte ? `<div class="texte fs-texte">${texte(x.texte_fr || x.texte)}</div>` : ""}
+        ${x.texte_fr && x.texte ? `<details class="petit"><summary>Texte anglais</summary><div class="fs-texte" style="margin-top:.4rem">${texte(x.texte)}</div></details>` : ""}
+        ${deck0 ? `<div class="pc-ajout panneau">
+          <label class="pc-deck"><span class="petit muet">Ajouter à</span>
+            <select class="champ champ-petit" id="pc-deck">${decks.map((d) => `<option value="${esc(d.id)}" ${d === deck0 ? "selected" : ""}>${esc(d.titre)}</option>`).join("")}</select></label>
+          <div id="pc-ajout"></div></div>` : PARTAGE ? `<div class="pc-ajout">${DEUX_CHOIX()}</div>` : ""}
+        <div class="fc-liens">
+          <a href="${esc(lienCardmarket(x.nom))}" target="_blank" rel="noopener">${ico("panier")}Cardmarket ↗</a>
+          <a href="${esc(lienGatherer(x.nom))}" target="_blank" rel="noopener">${ico("livre")}Gatherer ↗</a>
+        </div>
+      </div>
+    </div>
+    <section class="pc-combos" id="combos">
+      <div class="pc-combos-tete"><h2>Combos <span class="sg-n" id="pc-nb" hidden></span></h2>
+        ${deck0 ? `<label class="petit"><input type="checkbox" id="pc-couleurs" ${PREF.get("carte-couleurs", "0") === "1" ? "checked" : ""}> Dans les couleurs de <span id="pc-titre">${esc(deck0.titre)}</span></label>` : ""}</div>
+      <div id="pc-src" class="petit"></div>
+      <div id="pc-liste"><p class="chargement">Combos de ${esc(x.fr || x.nom)}…</p></div>
+    </section>
+  </div>`;
+  let d = null;                                    // le deck choisi : son aperçu (titre, couleurs, tags) et où y est la carte
+  const ouEstIci = () => ouEst($(".ou-est", vue), x.nom, d && d.id);
+  const rendreAjout = () => {
+    const z = $("#pc-ajout");
+    if (!z || !d) return;
+    z.innerHTML = blocAjoutRch(x, d);
+    const b = $(".rf-ajout", z);
+    const dest = () => ($(".rf-dest .actif", z) || {}).dataset?.dest || "deck";
+    z.onclick = async (ev) => {
+      const sg = ev.target.closest("[data-dest]");
+      if (sg) {
+        PREF.set("rf-dest", sg.dataset.dest);
+        $$("[data-dest]", z).forEach((y) => { y.classList.toggle("actif", y === sg); y.setAttribute("aria-pressed", y === sg); });
+        $('[data-act="ajouter"]', z).innerHTML = libelleAjout(x, sg.dataset.dest);
+        return;
+      }
+      const a = ev.target.closest('[data-act="ajouter"]');
+      if (!a || a.disabled) return;
+      const champ = $("#rf-tags", z);
+      a.disabled = true;
+      const res = await ajouterRecherche(x, { maybe: dest() === "maybe" && x.dans !== "maybe", deck: d, n: Math.max(1, +($("#rf-n", z) || {}).value || 1),
+        tags: champ ? champ.value.split(",").map((t) => t.trim()).filter(Boolean) : [] });
+      if (!res) { a.disabled = false; return; }
+      Object.assign(d, { total: res.total, maybe: res.maybe, modifie: res.modifie });
+      rendreAjout();
+      ouEstIci();
+    };
+    $("#rf-tags", z)?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); $('[data-act="ajouter"]', z).click(); } });
+    if (b && !b.classList.contains("rf-deja")) b.classList.add("pc-rf");
+  };
+  const choisirDeck = async (id) => {
+    const [a, plein] = await Promise.all([api(`/api/decks/${enc(id)}/apercu`).catch(() => null), api(`/api/decks/${enc(id)}`).catch(() => null)]);
+    if (!a || !$("#pc-ajout")) return;
+    const c = plein && plein.cartes.find((y) => ic_cle(y.nom).toLowerCase() === ic_cle(x.nom).toLowerCase() && y.cat !== "Maybeboard")
+      || plein && plein.cartes.find((y) => ic_cle(y.nom).toLowerCase() === ic_cle(x.nom).toLowerCase());
+    x.dans = !c ? null : c.cat === "Commander" ? "commandant" : c.cat === "Maybeboard" ? "maybe" : "deck";
+    d = a;
+    if ($("#pc-titre")) $("#pc-titre").textContent = d.titre;
+    rendreAjout();
+    ouEstIci();
+    if ($("#pc-couleurs")?.checked) combosCarte(x, d);
+  };
+  if (deck0) {
+    $("#pc-deck").onchange = (ev) => { PREF.set("carte-deck", ev.target.value); choisirDeck(ev.target.value); };
+    $("#pc-couleurs").onchange = (ev) => { PREF.set("carte-couleurs", ev.target.checked ? "1" : "0"); combosCarte(x, ev.target.checked ? d : null); };
+    await choisirDeck(deck0.id);
+  } else ouEstIci();
+  const voulu = $("#pc-couleurs")?.checked ? d : null;
+  if (!voulu || !$("#pc-liste .combos")) combosCarte(x, voulu);
+}
+
+// les combos de la page d'une carte ; d : le deck dont on garde les couleurs (null : toutes)
+async function combosCarte(x, d, force = false, discret = false) {
+  const liste = $("#pc-liste"), src = $("#pc-src"), nb = $("#pc-nb");
+  if (!liste) return;
+  const cle = (d ? d.id : "") + "|" + x.nom;
+  liste.dataset.cle = cle;
+  if (!discret) liste.innerHTML = `<p class="chargement">Combos de ${esc(x.fr || x.nom)}…</p>`;
+  let r;
+  try {
+    r = await api(d ? `/api/decks/${enc(d.id)}/combos/carte?nom=${enc(x.nom)}&couleurs=1${force ? "&force=1" : ""}`
+      : `/api/combos/carte?nom=${enc(x.nom)}${force ? "&force=1" : ""}`);
+  } catch (e) { if (!discret && liste.dataset.cle === cle) liste.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; return; }
+  if (!liste.isConnected || liste.dataset.cle !== cle) return;
+  const m = r.mtgpics;
+  src.innerHTML = m && m.attente ? `<span class="muet"><span class="pulse">●</span> MTGPics : lecture en cours</span>` : "";
+  if (m && m.attente) setTimeout(() => { if (liste.isConnected && liste.dataset.cle === cle) combosCarte(x, d, true, true); }, 30000);
+  nb.hidden = !r.combos.length;
+  nb.textContent = r.combos.length;
+  const ligne = (c, i) => ligneCombo(c, x.nom, !!d).replace("<article ", `<article ${i >= COMBOS_PAGE ? "hidden " : ""}`);
+  liste.innerHTML = (r.erreur ? `<p class="erreur petit">${esc(r.erreur)}</p>` : "") + (r.combos.length
+    ? `<div class="combos">${r.combos.map(ligne).join("")}</div>${r.combos.length > COMBOS_PAGE ? `<button type="button" class="btn btn-petit" id="pc-tout">Voir les ${r.combos.length} combos</button>` : ""}`
+    : `<p class="muet">Aucune combo connue${d ? ` dans les couleurs de ${esc(d.titre)}` : ""}.</p>`);
+  const tout = $("#pc-tout");
+  if (tout) tout.onclick = () => { $$("#pc-liste .combo[hidden]").forEach((a) => { a.hidden = false; }); tout.remove(); };
+  liste.onclick = async (ev) => {
+    const b = ev.target.closest("[data-maybe]");
+    if (!b || !d) return;
+    b.disabled = true;
+    try {
+      await api(`/api/decks/${enc(d.id)}/modifier`, { method: "POST", body: { op: "ajouter", nom: b.dataset.maybe, tags: ["Maybeboard"], n: 1 } });
+      b.outerHTML = `<span class="badge badge-ok">✓ Maybeboard</span>`;
+    } catch (e) { erreur(e); b.disabled = false; }
+  };
+}
+
+// la page d'une carte, sans compte (PARTAGE.page « carte ») : sa fiche est dans la page ; ses combos viennent de
+// Commander Spellbook (par le relais, comme l'appli) et les fiches de leurs cartes du site (fr/cartes/fiches.php)
+const RELAIS_SB = "https://relais.atelier-mtg.workers.dev";
+async function combosVisiteur(nom) {
+  let res = [], erreur = null;
+  try {
+    const r = await fetch(RELAIS_SB + "/spellbook/variants", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: `card:"${ic_cle(nom)}" legal:commander` }) });
+    if (!r.ok) throw new Error(`erreur ${r.status}`);
+    res = (await r.json()).results || [];
+  } catch (e) { erreur = `Commander Spellbook ne répond pas : ${e instanceof TypeError ? "pas de réseau" : e.message}`; }
+  const noms = [...new Set(res.flatMap((c) => (c.uses || []).map((u) => u.card.name)))];
+  let I = {};
+  if (noms.length) {
+    try {
+      const r = await fetch(PAGE_CARTES + "fiches.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noms }) });
+      if (r.ok) I = await r.json();
+    } catch (_) { /* sans les noms français ni les images */ }
+  }
+  return window.PAGES.combosCarte(nom, res, I, new Set(), null, new Set(), erreur, [], null);
+}
+
 // ---- fiche d'une carte trouvée : grande image, textes, prix du jour, versions, ajout au deck
 function ficheRecherche(i, ctx = null) {
   const liste = ctx ? ctx.liste : rch.res.cartes;
@@ -7051,7 +7268,9 @@ function ficheRecherche(i, ctx = null) {
   const image = (v && v.image) || x.image;
   const cher = (x.prix || 0) > BUDGET;
   const texte = (t) => (t || "").split("\n").map((l) => l.trim() === "//" ? "<hr>" : l.trim() ? `<p>${texteMana(l)}</p>` : "").join("");
+  const page = lienCarte(x.nom);
   ouvrirModale(`
+    ${page ? `<a class="fc-page" href="${esc(page)}" target="_blank" rel="noopener">Page de la carte ↗</a>` : ""}
     <div class="fiche-carte">
       <div class="fc-image">${image ? `<img src="${esc(image)}" alt="${esc(x.nom)}" data-recto="${esc(image)}" data-verso="${esc(v ? "" : x.image_dos || "")}">` : `<div class="sans-image">${esc(x.nom)}</div>`}
         ${v ? "" : boutonVerso(x.image_dos ? { image: x.image_dos, nom: "", type: "" } : null)}
@@ -7073,7 +7292,8 @@ function ficheRecherche(i, ctx = null) {
         ${x.texte_fr || x.texte ? `<div class="texte fs-texte">${texte(x.texte_fr || x.texte)}</div>` : ""}
         ${x.texte_fr && x.texte ? `<details class="petit"><summary>Texte anglais</summary><div class="fs-texte" style="margin-top:.4rem">${texte(x.texte)}</div></details>` : ""}
         <div class="fc-liens">
-          ${d && !PARTAGE ? `<a href="#/deck/${enc(d.id)}/combos/${enc(x.nom)}">${ico("combos")}Combos avec cette carte</a>` : ""}
+          ${d && !PARTAGE ? `<a href="#/deck/${enc(d.id)}/combos/${enc(x.nom)}">${ico("combos")}Combos avec cette carte</a>`
+            : page ? `<a class="lien-carte vers-page" href="${esc(page)}" data-nom="${esc(x.nom)}">${ico("combos")}Combos avec cette carte</a>` : ""}
           <a href="${esc(lienCardmarket(x.nom))}" id="rf-cardmarket" target="_blank" rel="noopener">${ico("panier")}Cardmarket ↗</a>
           <a href="${esc(lienGatherer(x.nom))}" id="rf-gatherer" target="_blank" rel="noopener">${ico("livre")}Gatherer ↗</a>
         </div>
@@ -7110,6 +7330,7 @@ function ficheRecherche(i, ctx = null) {
     });
     $("#rf-tags", b)?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); $('[data-act="ajouter"]', b).click(); } });
   }, { focus: false, large: true });
+  adresseFiche(x.nom);
   // prix du jour (le plus bas, avec son édition) et lien Gatherer de la carte
   api("/api/carte?nom=" + enc(x.nom)).then((f) => {
     if (!$("#modale .fiche-carte") || liste[i] !== x) return;

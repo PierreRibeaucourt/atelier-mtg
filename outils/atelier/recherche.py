@@ -1242,3 +1242,43 @@ def apercu(nom):
     if image:
         r["image"] = image
     return r
+
+
+# ---------------------------------------------------------------- la page d'une carte (#/carte/<adresse>)
+def slug_carte(nom):
+    """L'adresse d'une carte, tirée de son nom anglais : comme app.js › slugCarte et serveur/cartes.py › slug (garder
+    les trois identiques). « Urza's Saga » → urzas-saga, « Fire // Ice » → fire-ice."""
+    s = re.sub(r"['’‘]", "", str(nom or "")).replace("Æ", "Ae").replace("æ", "ae").replace("Œ", "Oe").replace("œ", "oe")
+    s = "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+def _par_slug(b):
+    """{adresse: carte} (serveur/cartes.py › adresses) : la carte jouable, sur papier, puis la plus jouée ; une carte à
+    deux faces répond aussi au nom de sa première face."""
+    if "par_slug" not in b:
+        def pref(x):
+            return (x["spe"] in HORS_JEU, bool(x["dig"]), bool(x["fun"]), x.get("rk") is None, x.get("rk") or 0)
+        par = {}
+        for x in b["cartes"]:
+            if x["spe"] == "ME":
+                continue
+            s = slug_carte(x["n"])
+            if s and (s not in par or pref(x) < pref(par[s])):
+                par[s] = x
+        renvois = {}
+        for s, x in sorted(par.items()):
+            f = slug_carte(x["n"].split(" // ")[0]) if " // " in x["n"] else ""
+            if f and f not in par and f not in renvois:
+                renvois[f] = x
+        b["par_slug"] = {**par, **renvois}
+    return b["par_slug"]
+
+
+def carte(s):
+    """La fiche de la carte d'une adresse, comme un résultat de la recherche (avec son adresse), ou None."""
+    b = base()
+    if b is None:
+        raise RuntimeError("La base de cartes n'est pas encore prête : elle se construit (quelques minutes la première fois).")
+    x = _par_slug(b).get(s)
+    return dict(_sortie(x, b, {}, None, ic.aujourdhui()), slug=slug_carte(x["n"])) if x else None

@@ -73,7 +73,83 @@ RECHERCHE_CONNECTE = ('<script>try { const c = JSON.parse(localStorage.getItem("
                       '? location.hash : "#/recherche")); } catch (e) {}</script>')
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE, serveur/pages.py) : la page introuvable d'un deck privé, ouverte
 # dans un nouvel onglet depuis l'appli (Ctrl+clic), renvoie son propriétaire vers l'appli avec sa route
-ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil"
+ECRANS_APPLI = "deck|recherche|options|collection|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil|carte"
+# la page d'une carte (/fr/cartes/<adresse>/, fr/cartes/index.php) : connecté, celle de l'appli (le choix d'un deck pour
+# l'ajouter, sa collection, ses combos MTGPics), avant tout affichage ; l'appli y remet l'adresse de la page
+CARTES = "/fr/cartes/"
+CARTE_CONNECTE = ('<script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"); '
+                  f'if (c && c.jeton) location.replace("{APPLI_CHEMIN}#/carte/@@SLUG@@"); }} catch (e) {{}}</script>')
+# fr/cartes/index.php : la page d'une carte, le modèle fr/modeles/carte.html rempli avec sa ligne de cartes.sqlite
+# (outils/serveur/cartes.py, à côté de l'API : ~/atelier-mtg-api/), comme cartes.remplir. Une adresse de première face
+# renvoie vers celle de la carte ; une adresse inconnue, vers la page introuvable.
+PHP_CARTE = r"""<?php
+// La page d'une carte (/fr/cartes/<adresse>/), publiée par outils/atelier/site_atelier.py : ne pas modifier ici.
+// Le modèle fr/modeles/carte.html rempli avec la fiche de la carte, lue dans cartes.sqlite (outils/serveur/cartes.py).
+$c = isset($_GET['c']) ? (string)$_GET['c'] : '';
+$base = dirname(__DIR__, 3) . '/atelier-mtg-api/cartes.sqlite';
+function introuvable() {
+  http_response_code(404);
+  header('Content-Type: text/html; charset=utf-8');
+  readfile(dirname(__DIR__) . '/introuvable.html');
+  exit;
+}
+if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{0,198}[a-z0-9])?$/', $c) || !is_file($base)) introuvable();
+try {
+  $db = new PDO('sqlite:' . $base, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+  $q = $db->prepare('SELECT canon, titre, description, image, alt, donnees FROM cartes WHERE slug = ?');
+  $q->execute([$c]);
+  $r = $q->fetch(PDO::FETCH_ASSOC);
+} catch (Exception $e) {
+  http_response_code(503);
+  exit('Les cartes sont indisponibles un instant.');
+}
+if (!$r) introuvable();
+if ($r['canon'] !== $c) {
+  header('Location: /fr/cartes/' . $r['canon'] . '/', true, 301);
+  exit;
+}
+$h = function ($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); };
+header('Content-Type: text/html; charset=utf-8');
+header('X-Robots-Tag: noindex');
+echo strtr(file_get_contents(dirname(__DIR__) . '/modeles/carte.html'), [
+  '@@TITRE@@' => $h($r['titre']), '@@DESCRIPTION@@' => $h($r['description']),
+  '@@URL@@' => $h('https://atelier-mtg.com/fr/cartes/' . $c . '/'), '@@IMAGE@@' => $h($r['image']), '@@ALT@@' => $h($r['alt']),
+  '@@SLUG@@' => $c, '"@@CARTE@@"' => $r['donnees'],
+]);
+"""
+# fr/cartes/fiches.php : les fiches de quelques cartes (app.js › combosVisiteur, telephone.js › carteDe)
+PHP_FICHES = r"""<?php
+// Les fiches des cartes, comme un résultat de la recherche, publiée par outils/atelier/site_atelier.py : ne pas modifier
+// ici. GET ?c=<adresse> : la fiche de cette carte (null, 404 : inconnue) ; POST {"noms": [...]} : {nom: fiche}.
+header('Content-Type: application/json; charset=utf-8');
+header('X-Robots-Tag: noindex');
+$base = dirname(__DIR__, 3) . '/atelier-mtg-api/cartes.sqlite';
+if (!is_file($base)) { http_response_code(503); exit('{"erreur":"cartes indisponibles"}'); }
+try {
+  $db = new PDO('sqlite:' . $base, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+  if (isset($_GET['c'])) {
+    $q = $db->prepare('SELECT d.donnees FROM cartes c JOIN cartes d ON d.slug = c.canon WHERE c.slug = ?');
+    $q->execute([(string)$_GET['c']]);
+    $d = $q->fetchColumn();
+    if ($d === false) { http_response_code(404); exit('null'); }
+    exit($d);
+  }
+  $corps = json_decode(file_get_contents('php://input'), true);
+  $noms = is_array($corps) && isset($corps['noms']) && is_array($corps['noms']) ? array_slice($corps['noms'], 0, 60) : [];
+  $q = $db->prepare('SELECT c.donnees FROM noms n JOIN cartes c ON c.slug = n.slug WHERE n.cle = ?');
+  $res = [];
+  foreach ($noms as $n) {
+    if (!is_string($n) || strlen($n) > 200) continue;
+    $q->execute([mb_strtolower($n, 'UTF-8')]);
+    $d = $q->fetchColumn();
+    if ($d !== false) $res[] = json_encode($n, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ':' . $d;
+  }
+  echo '{' . implode(',', $res) . '}';
+} catch (Exception $e) {
+  http_response_code(503);
+  echo '{"erreur":"cartes indisponibles"}';
+}
+"""
 ARTICLES = "/fr/articles/"                              # actus et guides : écrits par le serveur des comptes
 AUTEUR = {"@id": RACINE + "#auteur", "name": "PierreRibeaucourt", "url": "https://github.com/PierreRibeaucourt"}
 BASE_CARTES = "https://app.atelier-mtg.com/base/"      # la base de cartes, toujours publiée avec l'ancienne adresse de l'appli
@@ -412,6 +488,45 @@ def modele_article(fr):
                     json.dumps(dict(partage=donnees_article(), site=site), ensure_ascii=False, indent=1))
 
 
+def modele_carte(fr):
+    """fr/modeles/carte.html, fr/cartes/index.php, fiches.php et pages.js : la page d'une carte (outils/serveur/cartes.py).
+    La page d'accueil sans son contenu, en noindex, avec la fiche de la carte dans window.PARTAGE (page « carte »), que
+    app.js dessine (vueCarte) ; @@TITRE@@, @@DESCRIPTION@@, @@URL@@, @@IMAGE@@, @@ALT@@, @@SLUG@@ et "@@CARTE@@" (la fiche,
+    en JSON) y sont remplacés par index.php. Ses combos : Commander Spellbook (par le relais), leurs cartes par fiches.php,
+    mises en forme par pages.js (celui de l'appli)."""
+    og = ['<meta property="og:image" content="@@IMAGE@@">', '<meta property="og:image:type" content="image/jpeg">',
+          '<meta property="og:image:width" content="488">', '<meta property="og:image:height" content="680">',
+          '<meta property="og:image:alt" content="@@ALT@@">']
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        partage._page(d, dict(donnees_article(), page="carte", carte="@@CARTE@@"),
+                      dict(titre="@@TITRE@@", description="@@DESCRIPTION@@", url="@@URL@@", image=None, indexer=False,
+                           tete=[CARTE_CONNECTE] + og))
+        inserer(d, "", ecran="recherche")
+        with open(os.path.join(d, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        with open(os.path.join(d, "donnees.js"), encoding="utf-8") as f:
+            js = f.read().strip()
+    dossier = os.path.join(fr, "cartes")
+    os.makedirs(dossier, exist_ok=True)
+    shutil.copyfile(os.path.join(partage.STATIQUE, "telephone", "pages.js"), os.path.join(dossier, "pages.js"))
+    v = {x: partage._version(os.path.join(partage.STATIQUE, x)) for x in ("app.js", "style.css")}
+    for a, b in ((f'href="style.css?v={v["style.css"]}"', f'href="/fr/style.css?v={v["style.css"]}"'),
+                 (f'src="app.js?v={v["app.js"]}"', f'src="/fr/cartes/pages.js?v={partage._version(os.path.join(dossier, "pages.js"))}"></script>\n'
+                                                   f'  <script src="/fr/app.js?v={v["app.js"]}"')):
+        if html.count(a) != 1:
+            raise SystemExit(f"Modèle des cartes : {a} introuvable.")
+        html = html.replace(a, b)
+    if js.count('"carte":"@@CARTE@@"') != 1:
+        raise SystemExit("Modèle des cartes : la fiche (@@CARTE@@) introuvable.")
+    html, n = re.subn(r'<script src="donnees\.js\?v=[0-9a-f]+"></script>', lambda m: f"<script>{js}</script>", html)
+    if n != 1:
+        raise SystemExit("Modèle des cartes : donnees.js introuvable.")
+    os.makedirs(os.path.join(fr, "modeles"), exist_ok=True)
+    partage._ecrire(os.path.join(fr, "modeles", "carte.html"), html)
+    partage._ecrire(os.path.join(dossier, "index.php"), PHP_CARTE)
+    partage._ecrire(os.path.join(dossier, "fiches.php"), PHP_FICHES)
+
+
 def captures(dossier, rendu, chemin="../a-propos/"):
     """Les images de la page (captures, image de partage) copiées dans dossier/a-propos/ (la racine du domaine) ; rendu,
     pré-rendu avec les images de la source, les reprend de là (chemin : depuis la page)."""
@@ -692,6 +807,11 @@ RewriteRule ^ https://{DOMAINE}%{{REQUEST_URI}} [L,R=301]
 RewriteRule ^$ /fr/ [R=302,L]
 # les adresses françaises d'avant /fr/
 RewriteRule ^(recherche|mentions-legales|confidentialite)(?:/(.*))?$ /fr/$1/$2 [R=301,L]
+# la page d'une carte (/fr/cartes/<adresse>/) : fr/cartes/index.php la remplit ; sans « / » final, on l'ajoute ; le
+# dossier seul mène à la recherche
+RewriteRule ^fr/cartes/?$ /fr/recherche/ [R=302,L]
+RewriteRule ^fr/cartes/([a-z0-9-]+)$ /fr/cartes/$1/ [R=301,L]
+RewriteRule ^fr/cartes/([a-z0-9-]+)/$ /fr/cartes/index.php?c=$1 [L,QSA]
 # une adresse inconnue ; celle d'un deck privé, ouverte par son propriétaire, l'emmène dans l'appli (introuvable())
 ErrorDocument 404 /fr/introuvable.html
 # l'appli (mes-decks/, telephone_site.py) : son manifeste, et son service worker toujours relu
@@ -890,6 +1010,7 @@ def construire(dossier):
     for f in ("jouer.js", "jouer.css"):
         shutil.copyfile(os.path.join(partage.STATIQUE, f), os.path.join(fr, f))
     modele_article(fr)
+    modele_carte(fr)
     outils(fr)
     page_recherche(fr)
     mentions_legales(fr)

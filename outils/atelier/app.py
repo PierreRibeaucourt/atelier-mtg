@@ -1231,6 +1231,24 @@ def api_combos_carte(deck):
                                        force=request.args.get("force") == "1"))
 
 
+@app.get("/api/combos/carte")
+def api_combos_carte_seule():
+    """La page d'une carte : les cartes qui combotent avec elle, sans deck (toutes les couleurs)."""
+    import combos
+    return jsonify(combos.combos_carte(None, request.args["nom"], False, force=request.args.get("force") == "1"))
+
+
+@app.get("/api/cartes/<s>")
+def api_carte_page(s):
+    """La page d'une carte (#/carte/<adresse>) : sa fiche, comme un résultat de la recherche."""
+    import recherche
+    try:
+        f = recherche.carte(s)
+    except RuntimeError as e:
+        return jsonify(erreur=str(e)), 503
+    return jsonify(f) if f else (jsonify(erreur="Carte introuvable."), 404)
+
+
 @app.get("/api/decks/<path:deck>/mtgpics")
 def api_mtgpics(deck):
     """Combos MTGPics de toutes les cartes du deck : où en est la recherche."""

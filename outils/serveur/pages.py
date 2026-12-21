@@ -47,7 +47,7 @@ class Reglages:
 
 # les écrans de l'appli (app.js › ECRANS_APPLI_ROUTE) : un lien de l'appli ouvert dans un nouvel onglet (Ctrl+clic) arrive
 # sur l'adresse publique avec sa route après « # » (/decks/<pseudo>/#/deck/…) ; elle suit jusqu'à l'appli
-ECRANS_APPLI = "deck|recherche|options|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil"
+ECRANS_APPLI = "deck|recherche|options|classeur|proxies|compte|deconnexion|slug|a-propos|module|articles|accueil|carte"
 
 
 def proprietaire(cfg, pseudo, deck=None):

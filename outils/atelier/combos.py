@@ -141,6 +141,8 @@ def _fiches(liste, dans):
 
 
 def _contexte(deck):
+    if deck is None:                                   # la page d'une carte, sans deck
+        return set(), None, set()
     entrees = decks.lire(decks.chemin(deck))
     jeu = [e for e in entrees if decks.categorie(e) != "Maybeboard"]
     dans = {e["nom"] for e in jeu} | {e["nom"].split(" // ")[0] for e in jeu}

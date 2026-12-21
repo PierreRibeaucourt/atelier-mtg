@@ -497,6 +497,36 @@ function impressionImage(nom, set) {
   return { edition: ed.fr || ed.n || "", annee: ((p ? p[3] : ed.d) || "").slice(0, 4), versions: x.pr.length };
 }
 
+// ------------------------------------------------------------------ la page d'une carte (/fr/cartes/<adresse>/)
+// son adresse, tirée du nom anglais : comme app.js › slugCarte et serveur/cartes.py › slug (garder les trois identiques)
+const slugCarte = (nom) => String(nom || "").replace(/['’‘]/g, "").replace(/Æ/g, "Ae").replace(/æ/g, "ae").replace(/Œ/g, "Oe")
+  .replace(/œ/g, "oe").normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+// deux cartes de même adresse (un jeton et la carte) : la carte jouable, sur papier, puis la plus jouée (cartes._preference) ;
+// une carte à deux faces répond aussi au nom de sa première face
+const preference = (x) => [HORS_JEU.has(x.spe), x.dig, x.fun, x.rk === null, x.rk || 0];
+function parSlug() {
+  if (B.parSlug) return B.parSlug;
+  const par = new Map();
+  for (const x of B.cartes) {
+    if (x.spe === "ME") continue;
+    const s = slugCarte(x.n), y = par.get(s);
+    if (s && (!y || compare(preference(x), preference(y)) < 0)) par.set(s, x);
+  }
+  const renvois = new Map();
+  for (const s of [...par.keys()].sort()) {
+    const x = par.get(s), f = x.n.includes(" // ") ? slugCarte(x.n.split(" // ")[0]) : "";
+    if (f && !par.has(f) && !renvois.has(f)) renvois.set(f, x);
+  }
+  for (const [f, x] of renvois) par.set(f, x);
+  return (B.parSlug = par);
+}
+// la fiche de la carte d'une adresse, comme un résultat de la recherche ; null si l'adresse n'est pas une carte
+function carte(s) {
+  prete();
+  const x = parSlug().get(String(s || ""));
+  return x ? { ...sortie(x, {}), slug: slugCarte(x.n) } : null;
+}
+
 function apercu(nom) {
   const x = trouver(nom);
   if (!x) return null;
@@ -685,7 +715,7 @@ function suggerer(entrees, refus, classeur, budget, sansUb, combos = {}) {
 }
 
 // ------------------------------------------------------------------ les messages de telephone.js
-const F = { charger, reglages, chercher, editions, fonctions, suggestions, eligibilite, noms, fonctionsCartes, impressionImage, apercu, fiches, impression, gameChangers, pertinences, suggerer };
+const F = { charger, reglages, chercher, editions, fonctions, suggestions, eligibilite, noms, fonctionsCartes, impressionImage, apercu, carte, fiches, impression, gameChangers, pertinences, suggerer };
 self.onmessage = async (ev) => {
   const { id, f, a } = ev.data;
   try { self.postMessage({ id, r: await F[f](...(a || [])) }); }

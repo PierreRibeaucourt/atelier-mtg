@@ -366,6 +366,10 @@
       }
       return rapportsSimulation(f, pre);
     }
+    // la page d'une carte (#/carte/<adresse>) : sa fiche, et ses combos sans deck
+    const cm = p.match(/^\/api\/cartes\/([a-z0-9-]+)$/);
+    if (cm) return carteDe(cm[1]);
+    if (p === "/api/combos/carte") return combosCarte(null, u);
     // Commander Spellbook, par le relais : les combos d'une carte ; sans PC, le bracket et les combos du deck à jour
     const sbm = p.match(/^\/api\/decks\/([^/]+)\/(bracket|combos|combos\/carte)$/);
     if (sbm && sbm[2] === "combos/carte") return combosCarte(decodeURIComponent(sbm[1]), u);
@@ -533,6 +537,22 @@
     throw Object.assign(new Error("La base de cartes n'est pas encore prête."), { statut: 503 });
   };
   const demander = (f, ...a) => { pret(); return message(f, a); };
+  // la fiche de la carte d'une adresse (page d'une carte) : dans la base de cartes, sinon celle du site, sans attendre
+  // la base (fr/cartes/fiches.php, la même base) ; hors ligne, on attend la base
+  async function carteDe(s) {
+    let f;
+    if (etatBase.prete) f = await message("carte", [s]);
+    else {
+      try {
+        const r = await fetch(`/fr/cartes/fiches.php?c=${encodeURIComponent(s)}`);
+        if (r.status === 404) f = null;
+        else if (r.ok) f = await r.json();
+        else throw new Error(String(r.status));
+      } catch (_) { pret(); f = await message("carte", [s]); }
+    }
+    if (!f) throw Object.assign(new Error("Carte introuvable."), { statut: 404 });
+    return f;
+  }
   // les cartes d'un deck, pour les marquer dans les résultats : {clé du nom: "commandant" | "deck" | "maybe"}
   async function dansDeck(id) {
     if (!id) return {};
@@ -2309,9 +2329,24 @@
     return PAGES.combosAvecMtgpics(res, Object.values(m.combos), Object.fromEntries(page.cartes.map((c) => [c.nom, c.info || {}])),
       PAGES.dansDe(jeu.map((c) => c.nom)), { cartes: noms.length, connues, actif: connues < noms.length, erreur: "" });
   }
-  // l'onglet Combos, vue « une carte » (combos.combos_carte) : les combos de Spellbook et de MTGPics avec cette carte
+  // l'onglet Combos, vue « une carte » (combos.combos_carte) : les combos de Spellbook et de MTGPics avec cette carte ;
+  // id null : la page de la carte, sans deck
+  // les noms, images et prix des cartes d'une combo : la base de cartes, sinon celle du site (les noms français, comme
+  // pour un visiteur), sinon Scryfall
+  async function fichesCombos(noms) {
+    if (!etatBase.prete) {
+      try {
+        const r = await fetch("/fr/cartes/fiches.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noms: noms.slice(0, 60) }) });
+        if (r.ok) {
+          const I = await r.json(), reste = noms.filter((n) => !I[n]);
+          return reste.length ? { ...(await fiches(reste).catch(() => ({}))), ...I } : I;
+        }
+      } catch (e) { /* hors du site : la suite */ }
+    }
+    return fiches(noms).catch(() => ({}));
+  }
   async function combosCarte(id, u) {
-    const nom = u.searchParams.get("nom") || "", page = await api(`/api/decks/${encodeURIComponent(id)}`);
+    const nom = u.searchParams.get("nom") || "", page = id === null ? { cartes: [] } : await api(`/api/decks/${encodeURIComponent(id)}`);
     const jeu = page.cartes.filter((c) => c.cat !== "Maybeboard"), cmds = jeu.filter((c) => c.cat === "Commander");
     const ident = cmds.length ? new Set(cmds.flatMap((c) => (c.info && c.info.couleurs) || [])) : null;
     const filtre = u.searchParams.get("couleurs") !== "0" ? ident : null;
@@ -2329,7 +2364,7 @@
       } catch (e) { erreur = [erreur, `MTGPics : ${e.message}`].filter(Boolean).join(" · "); }
     }
     const noms = [...new Set([...res.flatMap((c) => (c.uses || []).map((x) => x.card.name)), ...mp.flatMap((c) => c.cartes)])];
-    const I = noms.length ? await fiches(noms).catch(() => ({})) : {};
+    const I = noms.length ? await fichesCombos(noms) : {};
     return PAGES.combosCarte(nom, res, I, PAGES.dansDe(jeu.map((c) => c.nom)),
       filtre, new Set(page.cartes.filter((c) => c.cat === "Maybeboard").map((c) => c.nom)), erreur, mp, infoMp);
   }
