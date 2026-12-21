@@ -325,8 +325,12 @@ def _garder(dossier, chemin, contenu, modifie=None):
 
 
 HTACCESS_IMAGES = """# Les images des cartes (outils/serveur/cartes.py) : gardées une semaine par les navigateurs (une image provisoire
-# peut être remplacée), permises aux autres pages (l'image d'un deck se dessine dans un canvas : partage.js)
+# peut être remplacée), permises aux autres pages (l'image d'un deck se dessine dans un canvas : partage.js) ; les
+# fichiers de travail (editions.json, controles.json, .verrou, *.tmp) ne sont pas servis
 Options -Indexes
+<FilesMatch "^(?!.*\\.jpg$)">
+  Require all denied
+</FilesMatch>
 <IfModule mod_expires.c>
   ExpiresActive Off
 </IfModule>

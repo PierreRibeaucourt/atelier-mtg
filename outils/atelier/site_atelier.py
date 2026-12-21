@@ -875,6 +875,9 @@ AddType application/manifest+json .webmanifest
   ExpiresByType text/javascript "access plus 1 year"
   ExpiresByType image/webp "access plus 1 month"
   ExpiresByType image/jpeg "access plus 1 month"
+  <Files "img.php">
+    ExpiresActive Off
+  </Files>
 </IfModule>
 """)
 
