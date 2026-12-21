@@ -95,10 +95,7 @@ Scryfall), ou à la somme des deux cartes pour une paire. Il n'indique pas le bu
 Changer » signale les commandants inscrits sur la liste officielle de Wizards of the Coast, qui placent le deck au
 minimum en bracket 3. Les cartes <em>Universes Beyond</em> (Marvel, Final Fantasy, Le Seigneur des Anneaux…) sont
 masquées par défaut, sauf si vous cochez leur case ; un commandant également imprimé dans une édition Magic classique
-n'est pas considéré comme <em>Universes Beyond</em>.</p>
-<p>Enfin, le bouton « Voir ses cartes » ouvre la {lien("recherche avancée", "/fr/recherche/")} filtrée sur le style et
-les couleurs du commandant, limitée à 2 € par carte et triée par popularité. Vous pouvez ainsi vérifier d'un coup d'œil
-s'il existe assez de cartes abordables pour construire autour de ce thème.</p>""",
+n'est pas considéré comme <em>Universes Beyond</em>.</p>""",
         faq=[
             ("Pourquoi les commandants mono-bleus disparaissent-ils quand je coche le bleu et le noir ?",
              "<p>Le filtre cherche l'identité couleur exacte du commandant. Un commandant mono-bleu n'autorise que des "

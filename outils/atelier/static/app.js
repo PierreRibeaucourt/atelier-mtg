@@ -9003,6 +9003,7 @@ function lienCartesCmd(x, st, D) {
 }
 function blocCommandants(el) {
   let D = null, montres = PAGE_CMD(), graine = 1, plus = false;
+  const voir = !el.closest(".outil-page");     // « Voir ses cartes » : dans les articles, pas sur la page de l'outil
   el.innerHTML = `<div class="cmd-filtres">
       <div class="gab-couleurs cmd-couleurs">${choixCouleurs()}</div>
       <div class="cmd-styles-l"><span class="bloc-titre">Style de jeu</span><div class="cmd-puces" role="group" aria-label="Style de jeu"></div></div>
@@ -9056,7 +9057,7 @@ function blocCommandants(el) {
         ${styles.length ? `<p class="cmd-st">${styles.join(" · ")}</p>` : ""}
         ${raisons.map((r) => `<p class="cmd-raison">${r}</p>`).join("")}
       </div>
-      <a class="cmd-voir" href="${esc(lienCartesCmd(x, st, D))}">Voir ses cartes →</a></li>`;
+      ${voir ? `<a class="cmd-voir" href="${esc(lienCartesCmd(x, st, D))}">Voir ses cartes →</a>` : ""}</li>`;
   };
   const dessinerFiltres = () => {
     const p = prefCmd(), c = couleursArticle();
