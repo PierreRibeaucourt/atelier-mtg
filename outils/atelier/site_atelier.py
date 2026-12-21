@@ -150,6 +150,47 @@ try {
   echo '{"erreur":"cartes indisponibles"}';
 }
 """
+# img.php : une image de carte qui manque à notre copie (img/ : outils/serveur/cartes.py --images), demandée par .htaccess
+PHP_IMAGE = r"""<?php
+// Une image de carte qui manque à notre copie (img/, outils/serveur/cartes.py), publiée par
+// outils/atelier/site_atelier.py : ne pas modifier ici. Prise chez Scryfall au premier affichage, gardée, puis servie
+// (une nouvelle carte, une autre édition, une autre taille) ; Scryfall injoignable : le dos des cartes, pour 5 minutes.
+$c = isset($_GET['c']) ? (string)$_GET['c'] : '';
+$dossier = dirname(__DIR__) . '/atelier-mtg-images';
+function servir($contenu, $duree) {
+  header('Content-Type: image/jpeg');
+  header('Cache-Control: public, max-age=' . $duree);
+  header('Access-Control-Allow-Origin: *');
+  header('Content-Length: ' . strlen($contenu));
+  echo $contenu;
+  exit;
+}
+if (!preg_match('#^(?:small|normal|large|art_crop|border_crop)/(?:front|back)/[0-9a-f]/[0-9a-f]/[0-9a-f-]{36}\.jpg$#', $c)) {
+  http_response_code(404);
+  exit;
+}
+$f = $dossier . '/' . $c;
+if (is_file($f)) servir(file_get_contents($f), 604800);
+$h = curl_init('https://cards.scryfall.io/' . $c);
+curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 12,
+  CURLOPT_USERAGENT => 'atelier-mtg (images des cartes)']);
+$o = curl_exec($h);
+$code = curl_getinfo($h, CURLINFO_RESPONSE_CODE);
+curl_close($h);
+if ($code === 200 && is_string($o) && strlen($o) < 5000000 && substr($o, 0, 2) === "\xFF\xD8") {
+  if (is_dir($dossier)) {
+    @mkdir(dirname($f), 0755, true);
+    $tmp = $f . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, $o) !== false) @rename($tmp, $f);
+  }
+  servir($o, 604800);
+}
+if ($code === 404 || !is_file($dossier . '/dos.jpg')) {
+  http_response_code(404);
+  exit;
+}
+servir(file_get_contents($dossier . '/dos.jpg'), 300);
+"""
 ARTICLES = "/fr/articles/"                              # actus et guides : écrits par le serveur des comptes
 AUTEUR = {"@id": RACINE + "#auteur", "name": "PierreRibeaucourt", "url": "https://github.com/PierreRibeaucourt"}
 BASE_CARTES = "https://app.atelier-mtg.com/base/"      # la base de cartes, toujours publiée avec l'ancienne adresse de l'appli
@@ -787,7 +828,7 @@ def sitemap(dossier):
 
 
 def robots(dossier):
-    partage._ecrire(os.path.join(dossier, "robots.txt"), f"User-agent: *\nAllow: /\nDisallow: /fr/modeles/\n\n"
+    partage._ecrire(os.path.join(dossier, "robots.txt"), f"User-agent: *\nAllow: /\nDisallow: /fr/modeles/\nDisallow: /img/\nDisallow: /img.php\n\n"
                     f"Sitemap: {RACINE}sitemap.xml\nSitemap: {RACINE}decks/sitemap.xml\n")
 
 
@@ -812,6 +853,10 @@ RewriteRule ^(recherche|mentions-legales|confidentialite)(?:/(.*))?$ /fr/$1/$2 [
 RewriteRule ^fr/cartes/?$ /fr/recherche/ [R=302,L]
 RewriteRule ^fr/cartes/([a-z0-9-]+)$ /fr/cartes/$1/ [R=301,L]
 RewriteRule ^fr/cartes/([a-z0-9-]+)/$ /fr/cartes/index.php?c=$1 [L,QSA]
+# les images des cartes : notre copie, dans img/ (un lien vers ~/atelier-mtg-images : outils/serveur/cartes.py) ; celle
+# qui manque, img.php la prend chez Scryfall et la garde
+RewriteCond %{{REQUEST_FILENAME}} !-f
+RewriteRule ^img/((?:small|normal|large|art_crop|border_crop)/(?:front|back)/[0-9a-f]/[0-9a-f]/[0-9a-f-]{{36}}\\.jpg)$ /img.php?c=$1 [L]
 # une adresse inconnue ; celle d'un deck privé, ouverte par son propriétaire, l'emmène dans l'appli (introuvable())
 ErrorDocument 404 /fr/introuvable.html
 # l'appli (mes-decks/, telephone_site.py) : son manifeste, et son service worker toujours relu
@@ -1016,6 +1061,7 @@ def construire(dossier):
     mentions_legales(fr)
     confidentialite(fr)
     introuvable(fr)
+    partage._ecrire(os.path.join(dossier, "img.php"), PHP_IMAGE)          # les images des cartes qui manquent à img/
     partage._ecrire(os.path.join(dossier, "index.html"), partage.redirection(SITE))     # sans .htaccess : le navigateur
     favicons(dossier)
     sitemap(dossier)

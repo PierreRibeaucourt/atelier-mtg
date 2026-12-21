@@ -44,6 +44,7 @@ MEDIAS = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg", b"GIF87a": "gif",
 SECTION = re.compile(r'<section id="articles" class="ap-articles">.*?</section>', re.S)
 APPLI = re.compile(r'<script id="articles-appli">.*?</script>', re.S)
 ARTICLES_APPLI = 4                   # l'accueil de l'appli en montre 4, sa recherche 3
+IMAGES_CARTES = ("https://cards.scryfall.io/", "https://atelier-mtg.com/img/")    # Scryfall → notre copie (cartes.py)
 APERCUS = "apercu"                   # <dossier>/apercu/<n>-<jeton>/ : les aperçus du BO (une adresse réservée)
 APERCU_DUREE = 7 * 86400
 
@@ -514,7 +515,8 @@ def apercus_valides(apercus, noms):
         image = str(a.get("image") or "")
         prix = a.get("prix")
         res[nom] = {"nom": str(a.get("nom") or nom)[:200], "fr": str(a.get("fr") or "")[:200],
-                    "image": image if re.fullmatch(r"https://[\w.-]+\.scryfall\.io/[\w./?=&%-]+", image) else "",
+                    "image": image if re.fullmatch(r"https://(?:[\w.-]+\.scryfall\.io|atelier-mtg\.com/img)/[\w./?=&%-]+", image)
+                    else "",
                     "prix": prix if isinstance(prix, (int, float)) and not isinstance(prix, bool) and 0 <= prix < 1e6 else None,
                     "foil": a.get("foil") is True}
     return res
@@ -637,7 +639,8 @@ def _renvoi(cfg, a, brouillon=False):
 def _page(cfg, dossier, donnees, tete, corps, titre, titre_og, description, url, image, actif=True, type_og="article"):
     """index.html et donnees.js, d'après le modèle de site_atelier.py. titre : celui de l'onglet et de Google ; titre_og :
     celui du partage (sans « | Atelier MTG », le nom du site est à part) ; image : _image_og ; type_og : « website »
-    pour la liste des articles."""
+    pour la liste des articles. Les images des cartes viennent de notre copie (cartes.py › IMAGES), pas de Scryfall."""
+    corps = corps.replace(*IMAGES_CARTES)
     modele, base = _modele(cfg, "article.html"), json.loads(_modele(cfg, "article.json"))
     d = dict(base["partage"])
     d.update(donnees)
