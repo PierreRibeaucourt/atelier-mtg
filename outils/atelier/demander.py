@@ -33,7 +33,9 @@ AIDE = """Ce que montre l'Atelier, en texte. <deck> : nom du dossier (« Deck Ke
                                           mana (sources de chaque couleur, à la Karsten), main de départ, cartes les plus chères
   suggestions <deck> [theme|combos|classeur|tout] [--n 20] [--type Créatures] [--fonction Ramp] [--prixmax 2] [--texte]
                                           onglet Suggestions : cartes à ajouter, déjà filtrées (couleurs, légalité, budget,
-                                          hors deck et Maybeboard), triées par intérêt ; sans groupe : les trois groupes
+                                          hors deck et Maybeboard), triées par intérêt ; sans groupe : les trois groupes ;
+                                          « tout » ajoute les classiques de chaque fonction (10 par fonction, même loin du
+                                          thème) ; --fonction sans groupe : « tout »
   ecarter <deck> <carte>                  « Écarter » une suggestion (ne plus la proposer) ; reproposer <deck> <carte> l'annule
   combos <deck> [--texte]                 onglet Combos : combos présentes (Spellbook, MTGPics, synergies de Claude)
   combos-carte <deck> <carte> [--toutes-couleurs] [--n 20]   les cartes qui combotent avec une carte
@@ -630,7 +632,7 @@ def c_suggestions(args):
     n = int(o.get("n") or (30 if groupe else 15))
     print(f"Suggestions pour {deck} (dans ses couleurs, légales, budget {euros(b) if b else 'libre'}, hors deck et Maybeboard),"
           " triées par intérêt (thème du deck, popularité en Commander, combo). Le calcul ne passe pas par l'IA.")
-    for g in ([groupe] if groupe else ["theme", "combos", "classeur"]):
+    for g in ([groupe] if groupe else ["tout"] if o.get("fonction") else ["theme", "combos", "classeur"]):
         l = cartes if g == "tout" else [x for x in cartes if g in x["groupes"]]
         print(f"\n{GROUPES[g]} : {len(l)} cartes{f', les {n} premières' if len(l) > n else ''}")
         for x in l[:n]:

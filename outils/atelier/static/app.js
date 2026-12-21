@@ -1930,6 +1930,7 @@ async function ongletSuggestions(el, d, demande = null) {
     const c = ev.target.closest("[data-f]");
     if (!c) return;
     filtres[c.dataset.f] = c.value;
+    if (c.dataset.f === "fn" && c.value) groupe = "tout";   // une fonction : ses classiques aussi (suggestions.py › PAR_FONCTION)
     page = 1;
     rendre();
   });

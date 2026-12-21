@@ -586,7 +586,7 @@ const NEUTRES = new Set(["triggered-ability", "activated-ability", "drawback", "
   "removal-enchantment", "removal-planeswalker", "removal-land", "removal-exile", "removal-destroy", "multi-removal",
   "sweeper", "counterspell", "evasion", "tutor", "tutor-to-hand"]);
 const NEUTRES_DEBUT = ["cycle-", "namesake-", "flavor-", "art-", "tutor-land"];
-const POIDS_COMMANDANT = 3, TYPES_COURANTS = 3, PAR_THEME = 60;
+const POIDS_COMMANDANT = 3, TYPES_COURANTS = 3, PAR_THEME = 60, PAR_FONCTION = 10;
 const neutre = (t) => { const s = B.tags[t].s; return NEUTRES.has(s) || NEUTRES_DEBUT.some((d) => s.startsWith(d)); };
 const sousTypes = (x) => x.t.split(" // ").filter((f) => f.includes("—") && f.split("—")[0].includes("Creature"))
   .flatMap((f) => f.split("—")[1].split(/\s+/).filter(Boolean));
@@ -660,6 +660,13 @@ function suggerer(entrees, refus, classeur, budget, sansUb, combos = {}) {
   const groupes = new Map();
   const tries = trier([...theme.keys()], (k) => -theme.get(k) * (0.6 + 0.4 * popularite(B.cartes[k])), false).slice(0, PAR_THEME);
   for (const k of tries) if (theme.get(k) >= 0.2) groupes.set(k, new Set(["theme"]));
+  // les classiques de chaque fonction (suggestions.py : pareil) : les 10 meilleures sur la note, même loin du thème
+  const noteBase = new Map(candidats.map((k) => [k, 0.65 * (theme.get(k) || 0) + 0.35 * popularite(B.cartes[k])]));
+  for (const [, tags] of B.familles) {
+    const meilleures = candidats.filter((k) => aTag(B.cartes[k], tags)).sort((p, q) => noteBase.get(q) - noteBase.get(p)
+      || (B.cartes[p].n < B.cartes[q].n ? -1 : B.cartes[p].n > B.cartes[q].n ? 1 : 0));
+    for (const k of meilleures.slice(0, PAR_FONCTION)) (groupes.get(k) || groupes.set(k, new Set()).get(k)).add("fonctions");
+  }
   const parNom = new Map(candidats.map((k) => [B.cartes[k].n, k]));
   for (const nom of Object.keys(combos)) {            // combos à une carte près (Commander Spellbook)
     const k = parNom.get(nom);

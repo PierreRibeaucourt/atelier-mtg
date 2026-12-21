@@ -5,6 +5,9 @@
   Scryfall : EDHREC lui-même n'est jamais interrogé).
 - Combos : celles de Commander Spellbook à qui il ne manque qu'une carte, déjà demandées pour le bracket, avec leur
   explication.
+- Classiques : pour chaque fonction (familles du gabarit : ramp, pioche, protection…), les 10 meilleures sur la même note
+  (thème, puis popularité), même loin du thème : les Bottes de piedagile n'ont pas de thème mais protègent tout. Dans
+  « Tout » seulement (groupe « fonctions », sans bouton), et avec le filtre « Fonction ».
 - Classeur : les cartes qu'on a déjà, hors des decks.
 Écartées : les cartes du deck et du Maybeboard, les terrains, celles hors des couleurs du commandant, non légales,
 au-dessus du budget par carte, et celles qu'on a refusées (« Ne plus proposer » : suggestions.json dans le dossier du deck).
@@ -38,6 +41,7 @@ NEUTRES = {"triggered-ability", "activated-ability", "drawback", "intervening-if
 NEUTRES_DEBUT = ("cycle-", "namesake-", "flavor-", "art-", "tutor-land")
 TYPES_COURANTS = 3        # un type de créature n'est un thème que s'il est 3 fois plus présent dans le deck qu'ailleurs
 PAR_THEME = 60            # au-delà, des cartes de plus en plus loin du deck
+PAR_FONCTION = 10         # les classiques de chaque fonction
 
 _verrou = threading.Lock()
 _cache = {}
@@ -228,6 +232,12 @@ def calculer(deck):
         if theme[k] >= .2:
             groupes.setdefault(k, set()).add("theme")
     par_nom = {b["cartes"][k]["n"]: k for k in candidats}
+    def note_base(k):                                      # thème et popularité (la note affichée, sans les combos)
+        return .65 * theme.get(k, 0) + .35 * _popularite(b["cartes"][k])
+    for _, tags in b["familles"]:                          # les classiques de chaque fonction (cartes.js › suggerer : pareil)
+        for k in sorted((k for k in candidats if b["cartes"][k]["_tg"] & tags),
+                        key=lambda k: (-note_base(k), b["cartes"][k]["n"]))[:PAR_FONCTION]:
+            groupes.setdefault(k, set()).add("fonctions")
     for nom in combos:                                     # combos à une carte près
         k = par_nom.get(nom)
         if k is not None:
