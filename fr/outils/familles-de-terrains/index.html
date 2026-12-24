@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr" class="partage site-atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terrains Commander : toutes les familles, par couleurs et par prix | Atelier MTG</title>
+  <meta name="description" content="Les familles de terrains dans vos couleurs, de la meilleure à la moins bonne, avec des exemples et leur prix Cardmarket. Gratuit, sans compte.">
+  <link rel="canonical" href="https://atelier-mtg.com/fr/outils/familles-de-terrains/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atelier MTG">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://atelier-mtg.com/fr/outils/familles-de-terrains/">
+  <meta property="og:title" content="Terrains Commander : toutes les familles, par couleurs et par prix | Atelier MTG">
+  <meta property="og:description" content="Les familles de terrains dans vos couleurs, de la meilleure à la moins bonne, avec des exemples et leur prix Cardmarket. Gratuit, sans compte.">
+  <meta property="og:image" content="https://atelier-mtg.com/a-propos/outil-familles-de-terrains.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Familles de terrains : outil Commander gratuit de l'Atelier MTG">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://atelier-mtg.com/fr/outils/familles-de-terrains/#outil",
+      "name": "Familles de terrains",
+      "url": "https://atelier-mtg.com/fr/outils/familles-de-terrains/",
+      "description": "Les familles de terrains dans vos couleurs, de la meilleure à la moins bonne, avec des exemples et leur prix Cardmarket. Gratuit, sans compte.",
+      "inLanguage": "fr",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Tous (navigateur)",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "image": "https://atelier-mtg.com/a-propos/outil-familles-de-terrains.jpg",
+      "isPartOf": {
+        "@id": "https://atelier-mtg.com/#site"
+      },
+      "author": {
+        "@id": "https://atelier-mtg.com/#auteur"
+      },
+      "about": {
+        "@type": "Thing",
+        "name": "Magic: The Gathering",
+        "sameAs": [
+          "https://fr.wikipedia.org/wiki/Magic_:_L%27Assembl%C3%A9e",
+          "https://en.wikipedia.org/wiki/Magic:_The_Gathering"
+        ]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://atelier-mtg.com/fr/outils/familles-de-terrains/#faq",
+      "url": "https://atelier-mtg.com/fr/outils/familles-de-terrains/",
+      "inLanguage": "fr",
+      "about": {
+        "@id": "https://atelier-mtg.com/fr/outils/familles-de-terrains/#outil"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Que veut dire la note sur 10 ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Elle évalue le meilleur terrain de la famille accessible dans votre budget : la moitié de la note juge sa capacité à arriver dégagé, et l'autre moitié la part des couleurs de votre deck qu'il couvre. Un 10/10 désigne un terrain dégagé sans condition qui produit toutes vos couleurs, comme la Tour de commandement."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi les triomes sont-ils notés si bas alors qu'ils donnent trois couleurs ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce qu'ils arrivent toujours engagés, ce qui décale vos sorties d'un tour. Leur note remonte nettement dans l'outil Terrains d'un deck lorsque votre liste contient des cartes capables d'aller chercher leurs sous-types de terrain (comme Cherchauloin, les fetchlands ou les cartes avec recyclage de terrain)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi une famille est-elle grisée ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Aucun terrain de cette famille ne respecte le prix maximum sélectionné. Sa fourchette de prix reste tout de même indiquée à titre de repère."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi la Cerisaie interdite n'apparaît-elle jamais ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Elle crée une créature pour un adversaire chaque fois que vous l'engagez pour du mana. Selon les decks en face, ce défaut peut s'avérer très dangereux : l'outil l'exclut donc de ses recommandations générales."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Les prix sont-ils à jour ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Il s'agit des prix Cardmarket actualisés chaque jour par Scryfall pour l'édition la moins chère de chaque carte. Un écart de quelques centimes reste possible au moment de l'achat."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Quelle différence avec l'outil Terrains d'un deck ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ici, l'outil ne connaît que vos couleurs et note chaque famille pour un deck générique. Terrains d'un deck analyse l'intégralité de votre liste (symboles colorés de vos sorts, ramp, cartes cherchant des terrains) pour composer votre base de mana carte par carte dans une enveloppe budgétaire globale."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Atelier MTG",
+          "item": "https://atelier-mtg.com/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://atelier-mtg.com/fr/outils/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Familles de terrains",
+          "item": "https://atelier-mtg.com/fr/outils/familles-de-terrains/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fr/style.css?v=072324126d">
+</head>
+<body>
+  <header class="barre">
+    <a href="#/" class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">Outils</span>
+    <div class="aller">
+      <input id="aller" class="champ" type="search" placeholder="Rechercher une carte…" autocomplete="off"
+        aria-label="Rechercher une carte" aria-controls="aller-liste" aria-autocomplete="list">
+      <div id="aller-liste" class="aller-liste" role="listbox" hidden></div>
+    </div>
+    <a href="#/recherche" id="lien-recherche" class="btn btn-discret lien-recherche" data-ico="chercher" aria-label="Recherche avancée"><span>Recherche<span class="long">&nbsp;avancée</span></span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/collection" id="lien-classeur" class="btn btn-discret lien-recherche" data-ico="livre"><span>Collection</span></a>
+    <a href="/fr/outils/" id="lien-outils" class="btn btn-discret lien-recherche actif" data-ico="outils"><span>Outils</span></a>
+    <a href="/fr/articles/" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal"><span>Articles</span></a>
+    <div class="espace"></div>
+    <div class="barre-droite">
+      <span id="etat-maj" class="etat-maj"></span>
+      <button id="btn-rafraichir" class="btn btn-discret" data-ico="rafraichir" title="Rafraîchir les prix du jour et la liste officielle des Game Changers">Rafraîchir</button>
+      <a href="#/options" id="lien-options" class="btn btn-discret" data-ico="options" title="Options" aria-label="Options"></a>
+      <button id="btn-theme" class="btn btn-discret" data-ico="theme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre"></button>
+      <button id="btn-chat" class="btn btn-accent en-compte" data-ico="discussion" data-pc="claude"><span class="txt">Demander à Claude</span></button>
+      <a href="https://atelier-mtg.com/mes-decks/#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" aria-label="Connexion"><span class="txt">Connexion</span></a>
+      <a href="https://atelier-mtg.com/mes-decks/#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>
+      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>
+    </div>
+  </header>
+  <div class="cadre">
+    <main id="vue" class="vue vue-pleine"><article class="a-propos art outil-page"><nav class="fil" aria-label="Fil d'Ariane"><a href="/fr/">Atelier MTG</a><span aria-hidden="true">›</span><a href="/fr/outils/">Outils</a></nav><h1>Familles de terrains</h1><p class="outil-chapo">Les familles de terrains dans vos couleurs, de la meilleure à la moins bonne, avec des exemples et leur prix Cardmarket. Gratuit, sans compte.</p><div class="art-corps"><div class="bloc" data-bloc="terrains"></div></div><section class="art-corps outil-methode"><h2 id="comment-fonctionne-cet-outil">Comment fonctionne cet outil</h2><p>Cet outil classe tous les terrains produisant au moins deux couleurs par grandes familles (<em>shocklands</em>, <em>checklands</em>, <em>fetchlands</em>, <em>triomes</em>…) à partir de leur texte officiel (texte Oracle). Il inclut également les meilleurs terrains capables de produire n'importe quelle couleur (comme la <span class="nc" data-apercu="Command Tower">Tour de commandement</span> ou le <span class="nc" data-apercu="Exotic Orchard">Verger exotique</span>), ainsi que ceux qui vont chercher un terrain de base (comme la <span class="nc" data-apercu="Prismatic Vista">Vue prismatique</span>). Les terrains utilitaires monocolores, qui ne servent pas à fixer vos couleurs, ne figurent pas ici.</p> <p>Chaque famille reçoit une note sur 10 correspondant à celle de son meilleur terrain entrant dans votre budget. Cette note repose à parts égales sur deux critères :</p> <ol> <li><strong>L'arrivée en jeu (5 points) :</strong> un terrain qui arrive dégagé sans contrepartie obtient tous les points. Un <em>shockland</em> en perd une fraction à cause des 2 points de vie demandés, tandis qu'un terrain arrivant systématiquement engagé sans avantage supplémentaire perd plus de la moitié des points, car il retarde vos sorts d'un tour.</li> <li><strong>La couverture des couleurs (5 points) :</strong> ce score mesure la part des couleurs de votre deck produite par le terrain. Dans un deck tricolore, un terrain bicolore ne couvre que deux couleurs sur trois, alors que la <span class="nc" data-apercu="Command Tower">Tour de commandement</span> les fournit toutes.</li> </ol> <p>L'intérêt de certaines familles varie selon la liste : un <em>checkland</em> n'arrive dégagé que si vous contrôlez déjà un terrain du bon sous-type, et un <em>battleland</em> exige deux terrains de base en jeu. Sans liste à analyser, cet outil évalue les familles pour un deck standard comptant une douzaine de terrains de base et une dizaine de terrains typés. L'outil <a href="/fr/outils/terrains-de-deck/">Terrains d'un deck</a> reprend ce calcul sur mesure à partir de votre liste complète.</p> <p>Les prix proviennent de Cardmarket (édition la moins chère de chaque terrain, mise à jour quotidiennement via <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a>). Le plafond choisi s'applique par carte : si aucun terrain d'une famille n'entre dans votre budget, la famille reste affichée en grisé avec sa fourchette de prix. Chaque famille présente trois exemples respectant votre budget, choisis parmi les plus joués sur EDHREC à raison d'un terrain par combinaison de couleurs (ce qui permet de couvrir des paires variées en quatre ou cinq couleurs). La catégorie « Toutes couleurs » affiche quant à elle tous les terrains entrant dans votre budget.</p> <p>Enfin, certains terrains aux contraintes trop lourdes sont écartés : la <span class="nc" data-apercu="Forbidden Orchard">Cerisaie interdite</span> (qui donne des jetons de créature à vos adversaires), le <span class="nc" data-apercu="Opal Palace">Palais d'opale</span> (qui demande un mana supplémentaire chaque fois qu'il produit une couleur), ainsi que les terrains réservés à un seul type de carte (créatures ou artefacts uniquement). Les éditions <em>Universes Beyond</em> n'apparaissent que si vous cochez la case dédiée.</p><h2 id="questions-frequentes">Questions fréquentes</h2><details class="ap-faq"><summary>Que veut dire la note sur 10 ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Elle évalue le meilleur terrain de la famille accessible dans votre budget : la moitié de la note juge sa capacité à arriver dégagé, et l'autre moitié la part des couleurs de votre deck qu'il couvre. Un 10/10 désigne un terrain dégagé sans condition qui produit toutes vos couleurs, comme la <span class="nc" data-apercu="Command Tower">Tour de commandement</span>.</p></div></details><details class="ap-faq"><summary>Pourquoi les triomes sont-ils notés si bas alors qu'ils donnent trois couleurs ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce qu'ils arrivent toujours engagés, ce qui décale vos sorties d'un tour. Leur note remonte nettement dans l'outil <a href="/fr/outils/terrains-de-deck/">Terrains d'un deck</a> lorsque votre liste contient des cartes capables d'aller chercher leurs sous-types de terrain (comme <span class="nc" data-apercu="Farseek">Cherchauloin</span>, les <em>fetchlands</em> ou les cartes avec recyclage de terrain).</p></div></details><details class="ap-faq"><summary>Pourquoi une famille est-elle grisée ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Aucun terrain de cette famille ne respecte le prix maximum sélectionné. Sa fourchette de prix reste tout de même indiquée à titre de repère.</p></div></details><details class="ap-faq"><summary>Pourquoi la Cerisaie interdite n'apparaît-elle jamais ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Elle crée une créature pour un adversaire chaque fois que vous l'engagez pour du mana. Selon les decks en face, ce défaut peut s'avérer très dangereux : l'outil l'exclut donc de ses recommandations générales.</p></div></details><details class="ap-faq"><summary>Les prix sont-ils à jour ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Il s'agit des prix Cardmarket actualisés chaque jour par Scryfall pour l'édition la moins chère de chaque carte. Un écart de quelques centimes reste possible au moment de l'achat.</p></div></details><details class="ap-faq"><summary>Quelle différence avec l'outil Terrains d'un deck ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Ici, l'outil ne connaît que vos couleurs et note chaque famille pour un deck générique. <a href="/fr/outils/terrains-de-deck/">Terrains d'un deck</a> analyse l'intégralité de votre liste (symboles colorés de vos sorts, ramp, cartes cherchant des terrains) pour composer votre base de mana carte par carte dans une enveloppe budgétaire globale.</p></div></details></section><section id="outil-articles" class="art-corps outil-articles" data-bloc="terrains"></section></article></main>
+    <aside id="chat" class="chat" hidden></aside>
+  </div>
+  <nav class="app-onglets onglets-site" aria-label="Écrans">
+    <a href="/fr/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg><span>Accueil</span></a>
+    <a href="/mes-decks/#/" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/></svg><span>Decks</span></a>
+    <a href="/mes-decks/#/collection" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg><span>Collection</span></a>
+    <a href="/fr/outils/" class="actif"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Outils</span></a>
+    <a href="/fr/articles/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Articles</span></a>
+    <a href="/fr/recherche/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+  </nav>
+  <div id="modale" class="modale" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="apercu" class="apercu" hidden><img alt=""><div class="legende" hidden></div></div>
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  <div id="fiche-survol" class="fiche-survol" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="donnees.js?v=c9de545f64"></script>
+  <script src="/fr/app.js?v=3b36683719"></script>
+</body>
+</html>

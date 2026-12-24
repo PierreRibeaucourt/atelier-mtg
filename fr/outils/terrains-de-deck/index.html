@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr" class="partage site-atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quels terrains mettre dans son deck Commander | Atelier MTG</title>
+  <meta name="description" content="Collez votre deck Commander : l'outil propose ses terrains dans votre budget, ou les échanges qui améliorent sa base de mana. Gratuit, sans compte.">
+  <link rel="canonical" href="https://atelier-mtg.com/fr/outils/terrains-de-deck/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atelier MTG">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://atelier-mtg.com/fr/outils/terrains-de-deck/">
+  <meta property="og:title" content="Quels terrains mettre dans son deck Commander | Atelier MTG">
+  <meta property="og:description" content="Collez votre deck Commander : l'outil propose ses terrains dans votre budget, ou les échanges qui améliorent sa base de mana. Gratuit, sans compte.">
+  <meta property="og:image" content="https://atelier-mtg.com/a-propos/outil-terrains-de-deck.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Terrains d'un deck : outil Commander gratuit de l'Atelier MTG">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://atelier-mtg.com/fr/outils/terrains-de-deck/#outil",
+      "name": "Terrains d'un deck",
+      "url": "https://atelier-mtg.com/fr/outils/terrains-de-deck/",
+      "description": "Collez votre deck Commander : l'outil propose ses terrains dans votre budget, ou les échanges qui améliorent sa base de mana. Gratuit, sans compte.",
+      "inLanguage": "fr",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Tous (navigateur)",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "image": "https://atelier-mtg.com/a-propos/outil-terrains-de-deck.jpg",
+      "isPartOf": {
+        "@id": "https://atelier-mtg.com/#site"
+      },
+      "author": {
+        "@id": "https://atelier-mtg.com/#auteur"
+      },
+      "about": {
+        "@type": "Thing",
+        "name": "Magic: The Gathering",
+        "sameAs": [
+          "https://fr.wikipedia.org/wiki/Magic_:_L%27Assembl%C3%A9e",
+          "https://en.wikipedia.org/wiki/Magic:_The_Gathering"
+        ]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://atelier-mtg.com/fr/outils/terrains-de-deck/#faq",
+      "url": "https://atelier-mtg.com/fr/outils/terrains-de-deck/",
+      "inLanguage": "fr",
+      "about": {
+        "@id": "https://atelier-mtg.com/fr/outils/terrains-de-deck/#outil"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Combien de terrains l'outil met-il dans mon deck ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sur une liste complète, il remplit tous les emplacements laissés libres par vos sorts jusqu'à 100 cartes. Sur une liste incomplète, il applique la formule de Karsten en restant dans la fourchette du gabarit associé à votre style (36 à 38 terrains en équilibré, 34 à 36 en agressif, 37 à 39 en contrôle). Dans l'onglet « Mon deck a déjà des terrains », il ne descend jamais sous votre nombre actuel de terrains."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi l'outil vise-t-il autant de terrains d'une même couleur ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce que l'objectif de chaque couleur dépend de votre carte la plus exigeante dans cette couleur. Un sort qui demande deux symboles identiques dès le tour 3 nécessite beaucoup plus de sources qu'une carte à un seul symbole coloré. L'outil indique la carte responsable de chaque objectif : si elle n'est pas essentielle à votre plan de jeu, la remplacer allégera nettement les contraintes de votre base de mana."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi l'outil garde-t-il autant de terrains de base alors qu'il reste du budget ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Trois raisons peuvent l'expliquer : Vos sorts qui cherchent des terrains de base (Culture, Étendues sauvages en évolution…) imposent d'en garder une quantité suffisante dans le deck. Un terrain non-base n'est proposé que s'il surpasse nettement un terrain de base. Le budget étant global, l'outil peut privilégier plusieurs bons terrains abordables plutôt qu'une seule carte très coûteuse."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Les cailloux et les créatures de mana comptent-ils ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Oui. Un artefact à mana (« caillou ») compte pour trois quarts de source dans chaque couleur produite, et une créature à mana pour une demi-source (pour les sorts plus coûteux lancés après eux). Ils réduisent d'autant le nombre de terrains à viser dans ces couleurs."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Mon deck joue la Cerisaie interdite : l'outil va-t-il la retirer ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Non. Les terrains que l'outil ne recommande pas (tout comme vos terrains utilitaires) sont conservés tels quels dans votre liste, et leurs couleurs sont bien comptabilisées dans vos sources."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Et les cartes que l'outil ne reconnaît pas ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Elles sont comptées comme des sorts : leur place est réservée dans le deck et elles sont conservées dans la liste finale. Elles s'affichent sous le résultat afin que vous puissiez vérifier leur orthographe."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi un deck d'une seule couleur n'a-t-il aucune proposition ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce qu'un deck monocolore se contente de terrains de base et de terrains utilitaires, tandis que cet outil sert uniquement à optimiser les terrains produisant plusieurs couleurs."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Atelier MTG",
+          "item": "https://atelier-mtg.com/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://atelier-mtg.com/fr/outils/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Terrains d'un deck",
+          "item": "https://atelier-mtg.com/fr/outils/terrains-de-deck/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fr/style.css?v=072324126d">
+</head>
+<body>
+  <header class="barre">
+    <a href="#/" class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">Outils</span>
+    <div class="aller">
+      <input id="aller" class="champ" type="search" placeholder="Rechercher une carte…" autocomplete="off"
+        aria-label="Rechercher une carte" aria-controls="aller-liste" aria-autocomplete="list">
+      <div id="aller-liste" class="aller-liste" role="listbox" hidden></div>
+    </div>
+    <a href="#/recherche" id="lien-recherche" class="btn btn-discret lien-recherche" data-ico="chercher" aria-label="Recherche avancée"><span>Recherche<span class="long">&nbsp;avancée</span></span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/collection" id="lien-classeur" class="btn btn-discret lien-recherche" data-ico="livre"><span>Collection</span></a>
+    <a href="/fr/outils/" id="lien-outils" class="btn btn-discret lien-recherche actif" data-ico="outils"><span>Outils</span></a>
+    <a href="/fr/articles/" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal"><span>Articles</span></a>
+    <div class="espace"></div>
+    <div class="barre-droite">
+      <span id="etat-maj" class="etat-maj"></span>
+      <button id="btn-rafraichir" class="btn btn-discret" data-ico="rafraichir" title="Rafraîchir les prix du jour et la liste officielle des Game Changers">Rafraîchir</button>
+      <a href="#/options" id="lien-options" class="btn btn-discret" data-ico="options" title="Options" aria-label="Options"></a>
+      <button id="btn-theme" class="btn btn-discret" data-ico="theme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre"></button>
+      <button id="btn-chat" class="btn btn-accent en-compte" data-ico="discussion" data-pc="claude"><span class="txt">Demander à Claude</span></button>
+      <a href="https://atelier-mtg.com/mes-decks/#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" aria-label="Connexion"><span class="txt">Connexion</span></a>
+      <a href="https://atelier-mtg.com/mes-decks/#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>
+      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>
+    </div>
+  </header>
+  <div class="cadre">
+    <main id="vue" class="vue vue-pleine"><article class="a-propos art outil-page"><nav class="fil" aria-label="Fil d'Ariane"><a href="/fr/">Atelier MTG</a><span aria-hidden="true">›</span><a href="/fr/outils/">Outils</a></nav><h1>Terrains d'un deck</h1><p class="outil-chapo">Collez votre deck Commander : l'outil propose ses terrains dans votre budget, ou les échanges qui améliorent sa base de mana. Gratuit, sans compte.</p><div class="art-corps"><div class="bloc" data-bloc="deck-terrains"></div></div><section class="art-corps outil-methode"><h2 id="comment-fonctionne-cet-outil">Comment fonctionne cet outil</h2><p>Contrairement à un guide basé uniquement sur vos couleurs, cet outil analyse votre liste complète. Il calcule les besoins précis de votre deck, évalue chaque terrain pour cette liste spécifique, puis sélectionne la meilleure combinaison possible dans votre budget. Chaque recommandation est justifiée, et l'encadré « Ce que demande votre deck » résume les données relevées dans votre liste.</p> <h3>Ce que l'outil analyse dans votre deck</h3> <p>Pour chaque carte, l'outil estime d'abord le tour auquel vous souhaiterez la lancer à partir de sa valeur de mana, avec deux ajustements propres au Commander :</p> <ul> <li>Les deux premiers tours servant à poser ses terrains et sa ramp, toute carte qui n'est ni de la ramp ni votre commandant est comptée comme lancée au tour 3 au plus tôt.</li> <li>Les sorts comportant un coût X sont évalués avec X égal à 2.</li> </ul> <p>L'outil en déduit le nombre de terrains de chaque couleur requis pour lancer vos cartes à temps environ 9 fois sur 10. Ces seuils suivent la méthode de <a href="https://www.tcgplayer.com/content/article/How-Many-Sources-Do-You-Need-to-Consistently-Cast-Your-Spells-A-2022-Update/dc23a7d2-0a16-4c0b-ad36-586fcca03ad8/" target="_blank" rel="noopener">Frank Karsten</a>, recalculée pour le Commander à l'aide de simulations (400 000 parties par configuration, sur 99 cartes, avec le mulligan gratuit du multijoueur et une pioche au premier tour, pour des decks de 30 à 44 terrains ; à 41 terrains, la simulation retrouve exactement le tableau publié par Karsten). Une carte multicolore réclame une source supplémentaire dans chacune de ses couleurs, et la carte la plus gourmande fixe l'objectif affiché sous « Terrains à viser par couleur » (avec le nom de la carte concernée). L'article <a href="/fr/articles/base-de-mana-commander/">Créer sa base de mana en Commander</a> détaille l'ensemble de ces calculs.</p> <p>Vos autres sources de mana viennent réduire ces objectifs (uniquement pour les cartes plus coûteuses lancées après elles) :</p> <ul> <li><strong>Artefact à mana (« caillou ») ou sort cherchant un terrain pour 2 manas ou moins</strong> (comme la <span class="nc" data-apercu="Rampant Growth">Croissance luxuriante</span>) : compte pour trois quarts de source.</li> <li><strong>Créature à mana ou sort cherchant un terrain pour 3 manas ou plus</strong> (comme la <span class="nc" data-apercu="Kodama's Reach">Portée du kodama</span>) : compte pour une demi-source.</li> </ul> <p>Le nombre total de terrains suit la <a href="https://www.tcgplayer.com/content/article/What-s-an-Optimal-Mana-Curve-and-Land-Ramp-Count-for-Commander/e22caad1-b04b-4f8a-951b-a41e9f08da14/" target="_blank" rel="noopener">formule de Karsten</a> : 31,42 + (3,13 × coût moyen de vos sorts) − (0,28 × nombre de sorts de pioche ou de ramp à 2 manas ou moins). Une carte recto-verso « sort // terrain » compte pour un peu plus d'un tiers de terrain, ou trois quarts lorsqu'elle est mythique. Si votre liste de sorts est incomplète, l'outil ne remplit pas tout l'espace libre avec des terrains : il vise ce résultat sans sortir de la fourchette du <a href="/fr/outils/gabarit-100-cartes/">Gabarit des 100 cartes</a> (36 à 38 terrains pour un deck équilibré) et vous indique le nombre d'emplacements restants pour vos prochains sorts.</p> <p>Enfin, l'outil repère vos cartes capables d'aller chercher un terrain :</p> <ul> <li>Celles qui cherchent un sous-type précis (<span class="nc" data-apercu="Farseek">Cherchauloin</span>, <span class="nc" data-apercu="Nature's Lore">Sapience naturaliste</span>, recycleurs de terrain…) augmentent la valeur des terrains multicolores possédant ces types, comme le <span class="nc" data-apercu="Godless Shrine">Reliquaire impie</span> (à la fois Plaine et Marais).</li> <li>Celles qui ne cherchent que des terrains de base imposent d'en conserver suffisamment dans la liste : au moins 6 terrains de base, plus 2 par carte de ce genre (jusqu'à un maximum de 16).</li> </ul> <h3>Comment chaque terrain est noté</h3> <p>La note d'un terrain repose sur trois éléments :</p> <ul> <li><strong>L'arrivée en jeu (50% de la note de base) :</strong> un terrain dégagé sans contrepartie obtient tous les points, tandis qu'un terrain arrivant toujours engagé sans avantage particulier en perd plus de la moitié.</li> <li><strong>Les couleurs produites (50% de la note de base) :</strong> ce score est pondéré selon les exigences de votre deck. Produire votre couleur principale rapporte ainsi plus de points que couvrir une couleur secondaire.</li> <li><strong>Un bonus de synergie :</strong> ajouté lorsque des cartes de votre liste peuvent aller chercher ce terrain.</li> </ul> <p>Plusieurs familles sont notées dynamiquement selon votre deck : un <em>checkland</em> gagne en valeur selon votre nombre de terrains du bon type, un <em>battleland</em> selon votre nombre de terrains de base, et un <em>fetchland</em> tient compte des couleurs de tous les terrains typés qu'il peut aller chercher dans votre liste.</p> <p>Un terrain non-base n'est retenu que s'il apporte un gain net par rapport à un terrain de base. Ce dernier garde en effet de vrais atouts (arrivée dégagée, synergie avec les sorts cherchant des bases ou avec les <em>battlelands</em>), et un remplacement doit donc être clairement rentable.</p> <h3>Le budget</h3> <p>Le budget indiqué est une enveloppe globale pour tous vos terrains, et non un prix maximum par carte. L'outil cherche la combinaison qui améliore le plus votre deck sans dépasser ce total, par paliers de 10 centimes (selon l'algorithme classique d'optimisation dit du « sac à dos »). Plutôt que de sélectionner les meilleurs terrains un par un, il compare l'efficacité des combinaisons : trois bons terrains à 4 € passeront ainsi devant un <em>fetchland</em> à 20 € s'ils rapportent davantage ensemble. Les emplacements restants sont ensuite complétés un à un par des terrains de base, attribués à chaque étape à la couleur la plus éloignée de son objectif.</p> <p>Les prix proviennent de Cardmarket (édition la moins chère, actualisée chaque jour via <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a>). Un terrain déjà présent dans votre deck est compté à 0 €. Si vous êtes connecté, cocher « Mes cartes comptent 0 € » applique le même principe aux terrains rangés dans vos classeurs ; en revanche, un terrain déjà joué dans un autre deck conserve son prix pour vous éviter de déshabiller une autre liste sans le vouloir. Les cartes <em>Universes Beyond</em> ne sont proposées que si vous cochez leur case.</p> <h3>Deux onglets, deux usages</h3> <ul> <li><strong>« Mon deck n'a pas encore de terrains »</strong> génère la base de mana complète : les terrains à acquérir classés par famille, la répartition des terrains de base et le total de sources obtenu par couleur (affiché en rouge s'il reste loin de l'objectif). Le bouton « Copier la liste » fournit le résultat prêt à coller.</li> <li><strong>« Mon deck a déjà des terrains »</strong> suggère des remplacements en écartant d'abord vos terrains les moins performants, sans toucher à vos terrains utilitaires monocolores ou incolores (choisis pour leurs effets). Surtout, l'outil veille à ne jamais dégrader votre équilibre de couleurs actuel : si un échange creuse un déficit sur une couleur, il conserve votre terrain existant qui couvre le mieux ce besoin et recalcule sa sélection. Si aucun changement ne vaut la peine, il vous l'indique simplement. Pour un deck enregistré, « Appliquer au deck dans l'Atelier » effectue directement les modifications ; sinon, « Copier la nouvelle liste » permet d'exporter la liste complète vers Archidekt ou Moxfield.</li> </ul> <h3>Ce que l'outil ne propose pas</h3> <p>L'outil étant dédié à la répartition des couleurs, il ne fait aucune proposition pour les decks monocolores (qui n'utilisent que des terrains de base et des terrains utilitaires). Par ailleurs, la <span class="nc" data-apercu="Forbidden Orchard">Cerisaie interdite</span> (qui donne des créatures aux adversaires) et le <span class="nc" data-apercu="Opal Palace">Palais d'opale</span> (qui taxe chaque couleur d'un mana supplémentaire) sont systématiquement exclus des suggestions.</p><h2 id="questions-frequentes">Questions fréquentes</h2><details class="ap-faq"><summary>Combien de terrains l'outil met-il dans mon deck ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Sur une liste complète, il remplit tous les emplacements laissés libres par vos sorts jusqu'à 100 cartes. Sur une liste incomplète, il applique la formule de Karsten en restant dans la fourchette du gabarit associé à votre style (36 à 38 terrains en équilibré, 34 à 36 en agressif, 37 à 39 en contrôle). Dans l'onglet « Mon deck a déjà des terrains », il ne descend jamais sous votre nombre actuel de terrains.</p></div></details><details class="ap-faq"><summary>Pourquoi l'outil vise-t-il autant de terrains d'une même couleur ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce que l'objectif de chaque couleur dépend de votre carte la plus exigeante dans cette couleur. Un sort qui demande deux symboles identiques dès le tour 3 nécessite beaucoup plus de sources qu'une carte à un seul symbole coloré. L'outil indique la carte responsable de chaque objectif : si elle n'est pas essentielle à votre plan de jeu, la remplacer allégera nettement les contraintes de votre base de mana.</p></div></details><details class="ap-faq"><summary>Pourquoi l'outil garde-t-il autant de terrains de base alors qu'il reste du budget ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Trois raisons peuvent l'expliquer :</p><ol><li>Vos sorts qui cherchent des terrains de base (<span class="nc" data-apercu="Cultivate">Culture</span>, <span class="nc" data-apercu="Evolving Wilds">Étendues sauvages en évolution</span>…) imposent d'en garder une quantité suffisante dans le deck.</li><li>Un terrain non-base n'est proposé que s'il surpasse nettement un terrain de base.</li><li>Le budget étant global, l'outil peut privilégier plusieurs bons terrains abordables plutôt qu'une seule carte très coûteuse.</li></ol></div></details><details class="ap-faq"><summary>Les cailloux et les créatures de mana comptent-ils ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Oui. Un artefact à mana (« caillou ») compte pour trois quarts de source dans chaque couleur produite, et une créature à mana pour une demi-source (pour les sorts plus coûteux lancés après eux). Ils réduisent d'autant le nombre de terrains à viser dans ces couleurs.</p></div></details><details class="ap-faq"><summary>Mon deck joue la Cerisaie interdite : l'outil va-t-il la retirer ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Non. Les terrains que l'outil ne recommande pas (tout comme vos terrains utilitaires) sont conservés tels quels dans votre liste, et leurs couleurs sont bien comptabilisées dans vos sources.</p></div></details><details class="ap-faq"><summary>Et les cartes que l'outil ne reconnaît pas ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Elles sont comptées comme des sorts : leur place est réservée dans le deck et elles sont conservées dans la liste finale. Elles s'affichent sous le résultat afin que vous puissiez vérifier leur orthographe.</p></div></details><details class="ap-faq"><summary>Pourquoi un deck d'une seule couleur n'a-t-il aucune proposition ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce qu'un deck monocolore se contente de terrains de base et de terrains utilitaires, tandis que cet outil sert uniquement à optimiser les terrains produisant plusieurs couleurs.</p></div></details></section><section id="outil-articles" class="art-corps outil-articles" data-bloc="deck-terrains"></section></article></main>
+    <aside id="chat" class="chat" hidden></aside>
+  </div>
+  <nav class="app-onglets onglets-site" aria-label="Écrans">
+    <a href="/fr/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg><span>Accueil</span></a>
+    <a href="/mes-decks/#/" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/></svg><span>Decks</span></a>
+    <a href="/mes-decks/#/collection" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg><span>Collection</span></a>
+    <a href="/fr/outils/" class="actif"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Outils</span></a>
+    <a href="/fr/articles/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Articles</span></a>
+    <a href="/fr/recherche/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+  </nav>
+  <div id="modale" class="modale" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="apercu" class="apercu" hidden><img alt=""><div class="legende" hidden></div></div>
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  <div id="fiche-survol" class="fiche-survol" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="donnees.js?v=c9de545f64"></script>
+  <script src="/fr/app.js?v=3b36683719"></script>
+</body>
+</html>

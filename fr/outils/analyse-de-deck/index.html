@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr" class="partage site-atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analyser son deck Commander : rôles, Game Changers, bracket et prix | Atelier MTG</title>
+  <meta name="description" content="Collez la liste de votre deck Commander : l'outil compte ses terrains, sa ramp, sa pioche et ses réponses, ses Game Changers, son bracket minimum et son prix.">
+  <link rel="canonical" href="https://atelier-mtg.com/fr/outils/analyse-de-deck/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atelier MTG">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://atelier-mtg.com/fr/outils/analyse-de-deck/">
+  <meta property="og:title" content="Analyser son deck Commander : rôles, Game Changers, bracket et prix | Atelier MTG">
+  <meta property="og:description" content="Collez la liste de votre deck Commander : l'outil compte ses terrains, sa ramp, sa pioche et ses réponses, ses Game Changers, son bracket minimum et son prix.">
+  <meta property="og:image" content="https://atelier-mtg.com/a-propos/outil-analyse-de-deck.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Analyse d'une liste : outil Commander gratuit de l'Atelier MTG">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://atelier-mtg.com/fr/outils/analyse-de-deck/#outil",
+      "name": "Analyse d'une liste",
+      "url": "https://atelier-mtg.com/fr/outils/analyse-de-deck/",
+      "description": "Collez la liste de votre deck Commander : l'outil compte ses terrains, sa ramp, sa pioche et ses réponses, ses Game Changers, son bracket minimum et son prix.",
+      "inLanguage": "fr",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Tous (navigateur)",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "image": "https://atelier-mtg.com/a-propos/outil-analyse-de-deck.jpg",
+      "isPartOf": {
+        "@id": "https://atelier-mtg.com/#site"
+      },
+      "author": {
+        "@id": "https://atelier-mtg.com/#auteur"
+      },
+      "about": {
+        "@type": "Thing",
+        "name": "Magic: The Gathering",
+        "sameAs": [
+          "https://fr.wikipedia.org/wiki/Magic_:_L%27Assembl%C3%A9e",
+          "https://en.wikipedia.org/wiki/Magic:_The_Gathering"
+        ]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://atelier-mtg.com/fr/outils/analyse-de-deck/#faq",
+      "url": "https://atelier-mtg.com/fr/outils/analyse-de-deck/",
+      "inLanguage": "fr",
+      "about": {
+        "@id": "https://atelier-mtg.com/fr/outils/analyse-de-deck/#outil"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Pourquoi une de mes cartes n'est-elle pas comptée dans la ramp ou la pioche ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "L'outil se base sur les étiquettes de Scryfall Tagger : si la carte ne possède pas l'étiquette correspondante, elle bascule dans « Autres cartes ». Les cartes recto-verso « sort // terrain » sont évaluées selon leur face avant (le sort)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi le total des rôles dépasse-t-il le nombre de cartes du deck ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce qu'une carte polyvalente est comptabilisée dans chacune de ses fonctions : une créature qui produit du mana et fait piocher compte à la fois en ramp et en pioche. Ce choix est volontaire, car de nombreuses cartes assurent plusieurs rôles en partie."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi ce bracket diffère-t-il parfois de celui indiqué par l'outil Bracket d'un deck ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ici, seuls les Game Changers sont pris en compte. L'outil Bracket d'un deck recherche en plus les combos à deux cartes, les sorts de tour supplémentaire et la destruction massive de terrains : il peut donc indiquer un bracket plus élevé, mais jamais plus bas."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi le prix diffère-t-il de celui affiché sur Moxfield ou Archidekt ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "L'outil retient systématiquement l'édition la moins chère de chaque carte en euros sur Cardmarket, tandis que Moxfield et Archidekt comptent souvent le prix d'une édition spécifique ou affichent les tarifs du marché américain en dollars."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Ma liste est-elle enregistrée quelque part ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Non. L'analyse se fait localement dans votre navigateur, et la page « Voir le deck en détail » conserve la liste directement dans son adresse URL. Seule cette page détaillée transmet le nom de vos cartes le temps d'interroger la base de combos."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Quelles listes l'outil accepte-t-il ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Les exports d'Archidekt, Moxfield, MTG Arena, MTGO, TappedOut et Magic-Ville, ainsi qu'une simple liste d'une carte par ligne (avec ou sans le nombre d'exemplaires). L'icône « ? » à côté du champ de saisie indique comment signaler votre commandant."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Atelier MTG",
+          "item": "https://atelier-mtg.com/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://atelier-mtg.com/fr/outils/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Analyse d'une liste",
+          "item": "https://atelier-mtg.com/fr/outils/analyse-de-deck/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fr/style.css?v=072324126d">
+</head>
+<body>
+  <header class="barre">
+    <a href="#/" class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">Outils</span>
+    <div class="aller">
+      <input id="aller" class="champ" type="search" placeholder="Rechercher une carte…" autocomplete="off"
+        aria-label="Rechercher une carte" aria-controls="aller-liste" aria-autocomplete="list">
+      <div id="aller-liste" class="aller-liste" role="listbox" hidden></div>
+    </div>
+    <a href="#/recherche" id="lien-recherche" class="btn btn-discret lien-recherche" data-ico="chercher" aria-label="Recherche avancée"><span>Recherche<span class="long">&nbsp;avancée</span></span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/collection" id="lien-classeur" class="btn btn-discret lien-recherche" data-ico="livre"><span>Collection</span></a>
+    <a href="/fr/outils/" id="lien-outils" class="btn btn-discret lien-recherche actif" data-ico="outils"><span>Outils</span></a>
+    <a href="/fr/articles/" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal"><span>Articles</span></a>
+    <div class="espace"></div>
+    <div class="barre-droite">
+      <span id="etat-maj" class="etat-maj"></span>
+      <button id="btn-rafraichir" class="btn btn-discret" data-ico="rafraichir" title="Rafraîchir les prix du jour et la liste officielle des Game Changers">Rafraîchir</button>
+      <a href="#/options" id="lien-options" class="btn btn-discret" data-ico="options" title="Options" aria-label="Options"></a>
+      <button id="btn-theme" class="btn btn-discret" data-ico="theme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre"></button>
+      <button id="btn-chat" class="btn btn-accent en-compte" data-ico="discussion" data-pc="claude"><span class="txt">Demander à Claude</span></button>
+      <a href="https://atelier-mtg.com/mes-decks/#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" aria-label="Connexion"><span class="txt">Connexion</span></a>
+      <a href="https://atelier-mtg.com/mes-decks/#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>
+      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>
+    </div>
+  </header>
+  <div class="cadre">
+    <main id="vue" class="vue vue-pleine"><article class="a-propos art outil-page"><nav class="fil" aria-label="Fil d'Ariane"><a href="/fr/">Atelier MTG</a><span aria-hidden="true">›</span><a href="/fr/outils/">Outils</a></nav><h1>Analyse d'une liste</h1><p class="outil-chapo">Collez la liste de votre deck Commander : l'outil compte ses terrains, sa ramp, sa pioche et ses réponses, ses Game Changers, son bracket minimum et son prix.</p><div class="art-corps"><div class="bloc" data-bloc="analyse"></div></div><section class="art-corps outil-methode"><h2 id="comment-fonctionne-cet-outil">Comment fonctionne cet outil</h2><p>Collez directement votre liste exportée depuis Archidekt, Moxfield, MTG Arena, MTGO, TappedOut ou Magic-Ville, ou saisissez simplement une carte par ligne. L'outil ignore la réserve et les cartes de côté (<em>Sideboard</em>, <em>Maybeboard</em>) et identifie automatiquement votre commandant grâce à la section ou au marqueur propre à chaque site. Les cartes sont reconnues en français comme en anglais via la base <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a> ; celles qui n'ont pas pu être identifiées sont signalées sous le résultat.</p> <p>L'outil classe ensuite chaque carte par fonction à partir des étiquettes collaboratives de <a href="https://tagger.scryfall.com/" target="_blank" rel="noopener">Scryfall Tagger</a> : terrains, ramp, pioche, réponses ciblées (<em>removal</em> et contresorts) et rase-board. Une carte polyvalente est comptée dans chacun de ses rôles : une créature qui produit du mana et fait piocher apparaît donc dans les deux catégories. En revanche, un terrain ne compte que comme terrain, et un rase-board n'est jamais classé parmi les réponses ciblées. Les cartes qui n'entrent dans aucune de ces catégories rejoignent les « Autres cartes », qui représentent votre plan de jeu.</p> <p>Chaque total est comparé aux fourchettes du <a href="/fr/outils/gabarit-100-cartes/">Gabarit des 100 cartes</a> selon le style choisi (agressif, équilibré ou contrôle). Un écart n'est pas forcément un défaut, mais plutôt un point à vérifier : ne jouer que 6 cartes de pioche peut par exemple suffire si votre commandant fait déjà piocher à chaque tour.</p> <p>L'outil détecte également les cartes bannies en Commander ainsi que les <em>Game Changers</em> (selon la liste officielle de Wizards of the Coast sur Scryfall, en distinguant le mana rapide) pour estimer un bracket minimum :</p> <ul> <li><strong>Aucun Game Changer :</strong> brackets 1 et 2 possibles.</li> <li><strong>1 à 3 Game Changers (sans mana rapide) :</strong> bracket 3 minimum.</li> <li><strong>Jusqu'à 6 Game Changers (dont 3 cartes de mana rapide au maximum) :</strong> bracket 4 minimum.</li> <li><strong>Au-delà :</strong> bracket 5.</li> </ul> <p>Ce calcul ne tient compte que des <em>Game Changers</em> : les combos à deux cartes et les tours supplémentaires, susceptibles de faire grimper ce palier, sont évalués par l'outil <a href="/fr/outils/bracket-de-deck/">Bracket d'un deck</a>.</p> <p>Le prix total additionne le tarif Cardmarket de chaque carte (quantités comprises) dans son édition la moins chère, actualisé chaque jour par Scryfall.</p> <p>L'ensemble du calcul s'effectue localement dans votre navigateur : votre liste n'est envoyée sur aucun serveur. Le bouton « Voir le deck en détail » ouvre ensuite la fiche complète du deck dans l'Atelier sans créer de compte (statistiques, base de mana, combos et bracket), en transmettant simplement la liste dans l'adresse URL de la page. Si vous êtes connecté à votre compte, vous pouvez aussi sélectionner directement l'un de vos decks enregistrés.</p><h2 id="questions-frequentes">Questions fréquentes</h2><details class="ap-faq"><summary>Pourquoi une de mes cartes n'est-elle pas comptée dans la ramp ou la pioche ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>L'outil se base sur les étiquettes de Scryfall Tagger : si la carte ne possède pas l'étiquette correspondante, elle bascule dans « Autres cartes ». Les cartes recto-verso « sort // terrain » sont évaluées selon leur face avant (le sort).</p></div></details><details class="ap-faq"><summary>Pourquoi le total des rôles dépasse-t-il le nombre de cartes du deck ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce qu'une carte polyvalente est comptabilisée dans chacune de ses fonctions : une créature qui produit du mana et fait piocher compte à la fois en ramp et en pioche. Ce choix est volontaire, car de nombreuses cartes assurent plusieurs rôles en partie.</p></div></details><details class="ap-faq"><summary>Pourquoi ce bracket diffère-t-il parfois de celui indiqué par l'outil Bracket d'un deck ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Ici, seuls les <em>Game Changers</em> sont pris en compte. L'outil <a href="/fr/outils/bracket-de-deck/">Bracket d'un deck</a> recherche en plus les combos à deux cartes, les sorts de tour supplémentaire et la destruction massive de terrains : il peut donc indiquer un bracket plus élevé, mais jamais plus bas.</p></div></details><details class="ap-faq"><summary>Pourquoi le prix diffère-t-il de celui affiché sur Moxfield ou Archidekt ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>L'outil retient systématiquement l'édition la moins chère de chaque carte en euros sur Cardmarket, tandis que Moxfield et Archidekt comptent souvent le prix d'une édition spécifique ou affichent les tarifs du marché américain en dollars.</p></div></details><details class="ap-faq"><summary>Ma liste est-elle enregistrée quelque part ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Non. L'analyse se fait localement dans votre navigateur, et la page « Voir le deck en détail » conserve la liste directement dans son adresse URL. Seule cette page détaillée transmet le nom de vos cartes le temps d'interroger la base de combos.</p></div></details><details class="ap-faq"><summary>Quelles listes l'outil accepte-t-il ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Les exports d'Archidekt, Moxfield, MTG Arena, MTGO, TappedOut et Magic-Ville, ainsi qu'une simple liste d'une carte par ligne (avec ou sans le nombre d'exemplaires). L'icône « ? » à côté du champ de saisie indique comment signaler votre commandant.</p></div></details></section><section id="outil-articles" class="art-corps outil-articles" data-bloc="analyse"></section></article></main>
+    <aside id="chat" class="chat" hidden></aside>
+  </div>
+  <nav class="app-onglets onglets-site" aria-label="Écrans">
+    <a href="/fr/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg><span>Accueil</span></a>
+    <a href="/mes-decks/#/" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/></svg><span>Decks</span></a>
+    <a href="/mes-decks/#/collection" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg><span>Collection</span></a>
+    <a href="/fr/outils/" class="actif"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Outils</span></a>
+    <a href="/fr/articles/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Articles</span></a>
+    <a href="/fr/recherche/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+  </nav>
+  <div id="modale" class="modale" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="apercu" class="apercu" hidden><img alt=""><div class="legende" hidden></div></div>
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  <div id="fiche-survol" class="fiche-survol" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="donnees.js?v=c9de545f64"></script>
+  <script src="/fr/app.js?v=3b36683719"></script>
+</body>
+</html>

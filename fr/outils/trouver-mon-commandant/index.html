@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr" class="partage site-atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trouver son commandant Commander par couleurs et style de jeu | Atelier MTG</title>
+  <meta name="description" content="Choisissez vos couleurs et votre style de jeu : l'outil montre les commandants qui vous correspondent, avec leur prix et leur popularité. Gratuit, sans compte.">
+  <link rel="canonical" href="https://atelier-mtg.com/fr/outils/trouver-mon-commandant/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atelier MTG">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://atelier-mtg.com/fr/outils/trouver-mon-commandant/">
+  <meta property="og:title" content="Trouver son commandant Commander par couleurs et style de jeu | Atelier MTG">
+  <meta property="og:description" content="Choisissez vos couleurs et votre style de jeu : l'outil montre les commandants qui vous correspondent, avec leur prix et leur popularité. Gratuit, sans compte.">
+  <meta property="og:image" content="https://atelier-mtg.com/a-propos/outil-trouver-mon-commandant.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Trouver mon commandant : outil Commander gratuit de l'Atelier MTG">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://atelier-mtg.com/fr/outils/trouver-mon-commandant/#outil",
+      "name": "Trouver mon commandant",
+      "url": "https://atelier-mtg.com/fr/outils/trouver-mon-commandant/",
+      "description": "Choisissez vos couleurs et votre style de jeu : l'outil montre les commandants qui vous correspondent, avec leur prix et leur popularité. Gratuit, sans compte.",
+      "inLanguage": "fr",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Tous (navigateur)",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "image": "https://atelier-mtg.com/a-propos/outil-trouver-mon-commandant.jpg",
+      "isPartOf": {
+        "@id": "https://atelier-mtg.com/#site"
+      },
+      "author": {
+        "@id": "https://atelier-mtg.com/#auteur"
+      },
+      "about": {
+        "@type": "Thing",
+        "name": "Magic: The Gathering",
+        "sameAs": [
+          "https://fr.wikipedia.org/wiki/Magic_:_L%27Assembl%C3%A9e",
+          "https://en.wikipedia.org/wiki/Magic:_The_Gathering"
+        ]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://atelier-mtg.com/fr/outils/trouver-mon-commandant/#faq",
+      "url": "https://atelier-mtg.com/fr/outils/trouver-mon-commandant/",
+      "inLanguage": "fr",
+      "about": {
+        "@id": "https://atelier-mtg.com/fr/outils/trouver-mon-commandant/#outil"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Pourquoi les commandants mono-bleus disparaissent-ils quand je coche le bleu et le noir ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Le filtre cherche l'identité couleur exacte du commandant. Un commandant mono-bleu n'autorise que des cartes bleues (et incolores) dans son deck : il ne permet donc pas de jouer un deck bleu-noir. Pour voir les commandants mono-bleus, cochez uniquement le bleu."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Comment l'outil sait-il qu'un commandant joue les jetons ou le cimetière ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Il s'appuie sur les étiquettes collaboratives de Scryfall Tagger attribuées à chaque carte, chaque style regroupant plusieurs étiquettes proches. Si une carte très récente n'a pas encore reçu d'étiquette, le commandant reste visible lorsqu'aucun filtre de style n'est sélectionné."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "D'où vient la popularité ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Elle provient du classement EDHREC des commandants les plus joués sur les deux dernières années, dont l'outil reprend l'ordre. Chaque paire y est classée séparément, et les commandants absents de ce classement apparaissent à la suite."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Le prix affiché, c'est celui du deck ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Non, il s'agit uniquement du prix de la carte du commandant (ou des deux cartes pour une paire), dans sa version la moins chère sur Cardmarket. Le coût du deck dépendra des 99 cartes choisies pour l'accompagner : l'outil Analyse d'une liste vous permettra de le calculer une fois votre liste prête."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi n'y a-t-il pas de filtre « pour débuter » ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Aucun critère objectif ne permet de déduire d'une carte qu'elle est simple à prendre en main : un texte de trois lignes peut piloter un deck complexe et redoutable, comme Kinnan, prodige brideur. Plutôt que d'attribuer une note arbitraire, l'outil affiche des données mesurables : couleurs, style, valeur de mana, prix et popularité. Viser un commandant populaire reste toutefois un bon repère pour débuter, car vous trouverez facilement des listes et des guides pour vous accompagner."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Les paires de commandants sont-elles toutes là ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Oui : celles présentes sur EDHREC, les duos conçus pour être joués ensemble, ainsi que toutes les combinaisons autorisées par les règles. La case « Deux commandants » permet de n'afficher que les paires, dont l'identité couleur additionne celles des deux cartes."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Atelier MTG",
+          "item": "https://atelier-mtg.com/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://atelier-mtg.com/fr/outils/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Trouver mon commandant",
+          "item": "https://atelier-mtg.com/fr/outils/trouver-mon-commandant/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fr/style.css?v=072324126d">
+</head>
+<body>
+  <header class="barre">
+    <a href="#/" class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">Outils</span>
+    <div class="aller">
+      <input id="aller" class="champ" type="search" placeholder="Rechercher une carte…" autocomplete="off"
+        aria-label="Rechercher une carte" aria-controls="aller-liste" aria-autocomplete="list">
+      <div id="aller-liste" class="aller-liste" role="listbox" hidden></div>
+    </div>
+    <a href="#/recherche" id="lien-recherche" class="btn btn-discret lien-recherche" data-ico="chercher" aria-label="Recherche avancée"><span>Recherche<span class="long">&nbsp;avancée</span></span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/collection" id="lien-classeur" class="btn btn-discret lien-recherche" data-ico="livre"><span>Collection</span></a>
+    <a href="/fr/outils/" id="lien-outils" class="btn btn-discret lien-recherche actif" data-ico="outils"><span>Outils</span></a>
+    <a href="/fr/articles/" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal"><span>Articles</span></a>
+    <div class="espace"></div>
+    <div class="barre-droite">
+      <span id="etat-maj" class="etat-maj"></span>
+      <button id="btn-rafraichir" class="btn btn-discret" data-ico="rafraichir" title="Rafraîchir les prix du jour et la liste officielle des Game Changers">Rafraîchir</button>
+      <a href="#/options" id="lien-options" class="btn btn-discret" data-ico="options" title="Options" aria-label="Options"></a>
+      <button id="btn-theme" class="btn btn-discret" data-ico="theme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre"></button>
+      <button id="btn-chat" class="btn btn-accent en-compte" data-ico="discussion" data-pc="claude"><span class="txt">Demander à Claude</span></button>
+      <a href="https://atelier-mtg.com/mes-decks/#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" aria-label="Connexion"><span class="txt">Connexion</span></a>
+      <a href="https://atelier-mtg.com/mes-decks/#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>
+      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>
+    </div>
+  </header>
+  <div class="cadre">
+    <main id="vue" class="vue vue-pleine"><article class="a-propos art outil-page"><nav class="fil" aria-label="Fil d'Ariane"><a href="/fr/">Atelier MTG</a><span aria-hidden="true">›</span><a href="/fr/outils/">Outils</a></nav><h1>Trouver mon commandant</h1><p class="outil-chapo">Choisissez vos couleurs et votre style de jeu : l'outil montre les commandants qui vous correspondent, avec leur prix et leur popularité. Gratuit, sans compte.</p><div class="art-corps"><div class="bloc" data-bloc="commandants"></div></div><section class="art-corps outil-methode"><h2 id="comment-fonctionne-cet-outil">Comment fonctionne cet outil</h2><p>L'outil regroupe toutes les cartes autorisées comme commandant : les créatures, véhicules et vaisseaux légendaires, ainsi que les planeswalkers dont le texte le permet. Cela représente plus de 3 700 commandants solos, auxquels s'ajoutent toutes les paires légales : deux partenaires, deux « amis pour toujours », un commandant associé à un Passé (<em>Background</em>), le Docteur et son compagnon, ou deux cartes conçues pour être jouées en duo. Les cartes, leurs textes et leurs prix proviennent de <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a>, la base de données de référence pour Magic.</p> <p>Les couleurs sélectionnées correspondent à l'identité couleur exacte du commandant, et non à un plafond. Si vous cochez le bleu et le noir, l'outil affiche uniquement les commandants bicolores bleu-noir (sans les mono-bleus ni les mono-noirs) : en Commander, votre commandant doit réunir toutes les couleurs que vous souhaitez intégrer à votre deck. Le symbole incolore affiche uniquement les commandants sans aucune couleur.</p> <p>Les styles de jeu reposent sur <a href="https://tagger.scryfall.com/" target="_blank" rel="noopener">Scryfall Tagger</a>, un projet collaboratif qui décrit la fonction de chaque carte à l'aide d'étiquettes. Chaque style regroupe plusieurs étiquettes proches : par exemple, « Cimetière » réunit la réanimation, l'auto-meule et les synergies liées au cimetière, tandis que « Sacrifice » rassemble les moteurs de sacrifice et les effets déclenchés à la mort d'une créature. Un même commandant peut donc appartenir à plusieurs styles. Pour le style « Tribu », l'outil identifie le type de créature soutenu par le commandant ; s'il en soutient plusieurs, il retient celui qui offre le plus de cartes à 2 € maximum dans ses couleurs.</p> <p>La popularité s'appuie sur le classement <a href="https://edhrec.com/commanders" target="_blank" rel="noopener">EDHREC</a> des commandants les plus joués au cours des deux dernières années. L'outil conserve uniquement l'ordre de ce classement, où chaque paire possède son propre rang (<span class="nc" data-apercu="Tymna the Weaver">Tymna</span> et <span class="nc" data-apercu="Kraum, Ludevic's Opus">Kraum</span> joués en duo ne comptent pas pour <span class="nc" data-apercu="Tymna the Weaver">Tymna</span> jouée seule). Les cinq barres découpent ce classement en tranches de 20% : cinq barres désignent les 20% des commandants les plus joués. Les commandants absents de ce classement apparaissent ensuite, triés selon la popularité générale de la carte tous decks confondus. Enfin, les paires théoriquement légales mais quasiment jamais jouées reçoivent la même note que le commandant classé juste devant elles, afin de ne pas fausser l'échelle pour les autres cartes.</p> <p>Le prix affiché correspond à l'édition la moins chère du commandant sur Cardmarket (actualisée chaque jour via Scryfall), ou à la somme des deux cartes pour une paire. Il n'indique pas le budget du deck complet. Le badge « Game Changer » signale les commandants inscrits sur la liste officielle de Wizards of the Coast, qui placent le deck au minimum en bracket 3. Les cartes <em>Universes Beyond</em> (Marvel, Final Fantasy, Le Seigneur des Anneaux…) sont masquées par défaut, sauf si vous cochez leur case ; un commandant également imprimé dans une édition Magic classique n'est pas considéré comme <em>Universes Beyond</em>.</p><h2 id="questions-frequentes">Questions fréquentes</h2><details class="ap-faq"><summary>Pourquoi les commandants mono-bleus disparaissent-ils quand je coche le bleu et le noir ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Le filtre cherche l'identité couleur exacte du commandant. Un commandant mono-bleu n'autorise que des cartes bleues (et incolores) dans son deck : il ne permet donc pas de jouer un deck bleu-noir. Pour voir les commandants mono-bleus, cochez uniquement le bleu.</p></div></details><details class="ap-faq"><summary>Comment l'outil sait-il qu'un commandant joue les jetons ou le cimetière ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Il s'appuie sur les étiquettes collaboratives de Scryfall Tagger attribuées à chaque carte, chaque style regroupant plusieurs étiquettes proches. Si une carte très récente n'a pas encore reçu d'étiquette, le commandant reste visible lorsqu'aucun filtre de style n'est sélectionné.</p></div></details><details class="ap-faq"><summary>D'où vient la popularité ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Elle provient du classement EDHREC des commandants les plus joués sur les deux dernières années, dont l'outil reprend l'ordre. Chaque paire y est classée séparément, et les commandants absents de ce classement apparaissent à la suite.</p></div></details><details class="ap-faq"><summary>Le prix affiché, c'est celui du deck ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Non, il s'agit uniquement du prix de la carte du commandant (ou des deux cartes pour une paire), dans sa version la moins chère sur Cardmarket. Le coût du deck dépendra des 99 cartes choisies pour l'accompagner : l'outil <a href="/fr/outils/analyse-de-deck/">Analyse d'une liste</a> vous permettra de le calculer une fois votre liste prête.</p></div></details><details class="ap-faq"><summary>Pourquoi n'y a-t-il pas de filtre « pour débuter » ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Aucun critère objectif ne permet de déduire d'une carte qu'elle est simple à prendre en main : un texte de trois lignes peut piloter un deck complexe et redoutable, comme <span class="nc" data-apercu="Kinnan, Bonder Prodigy">Kinnan, prodige brideur</span>. Plutôt que d'attribuer une note arbitraire, l'outil affiche des données mesurables : couleurs, style, valeur de mana, prix et popularité. Viser un commandant populaire reste toutefois un bon repère pour débuter, car vous trouverez facilement des listes et des guides pour vous accompagner.</p></div></details><details class="ap-faq"><summary>Les paires de commandants sont-elles toutes là ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Oui : celles présentes sur EDHREC, les duos conçus pour être joués ensemble, ainsi que toutes les combinaisons autorisées par les règles. La case « Deux commandants » permet de n'afficher que les paires, dont l'identité couleur additionne celles des deux cartes.</p></div></details></section><section id="outil-articles" class="art-corps outil-articles" data-bloc="commandants"></section></article></main>
+    <aside id="chat" class="chat" hidden></aside>
+  </div>
+  <nav class="app-onglets onglets-site" aria-label="Écrans">
+    <a href="/fr/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg><span>Accueil</span></a>
+    <a href="/mes-decks/#/" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/></svg><span>Decks</span></a>
+    <a href="/mes-decks/#/collection" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg><span>Collection</span></a>
+    <a href="/fr/outils/" class="actif"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Outils</span></a>
+    <a href="/fr/articles/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Articles</span></a>
+    <a href="/fr/recherche/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+  </nav>
+  <div id="modale" class="modale" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="apercu" class="apercu" hidden><img alt=""><div class="legende" hidden></div></div>
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  <div id="fiche-survol" class="fiche-survol" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="donnees.js?v=c9de545f64"></script>
+  <script src="/fr/app.js?v=3b36683719"></script>
+</body>
+</html>
