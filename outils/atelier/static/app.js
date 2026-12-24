@@ -4940,17 +4940,16 @@ function tableauBaseMana(S, d) {
 // permet, plusieurs par tour. Le ramp et le commandant partent dès qu'on peut les payer, les autres sorts à partir du
 // tour 3 (TOUR_MIN) ; X vaut 2 ; un caillou ou un ramp donne 1 mana de plus dès le tour suivant (2 pour {C}{C}) ; un
 // mulligan gratuit si la main a moins de 2 ou plus de 5 terrains. Les couleurs ne bloquent rien : c'est la demande.
-// Par tour, la part de chaque couleur dans les symboles des cartes lancées ; un hybride compte pour moitié dans chacune
-// de ses couleurs, un phyrexian ({G/P}) et {2/W} pour la leur. demander.py › stats : le même calcul, le même hasard
-const COULEURS_TOUR = [...COULEURS, ["C", "Incolore"]];
+// Par tour, la part de chaque couleur dans les symboles des cartes lancées, comptés comme la colonne Symboles de la
+// base de mana (pipsDe : un hybride compte pour chacune de ses couleurs) : les mêmes pourcentages. Les cartes sans
+// couleur (cailloux, artefacts) ne changent pas ces parts : une barre grise quand un tour n'a qu'elles, sinon la
+// bulle. demander.py › stats : le même calcul, le même hasard
 const PARTIES_SEUL = 1000, TOURS_SEUL = 10;
 const coutJoue = (c) => (c.info.mv || 0) + (aX(c) ? X_VAUT : 0);
+// les symboles de couleur d'une carte ; {} : une carte sans couleur
 function partsCouleurs(c) {
   const p = {};
-  for (const s of (c.info.cout || "").split(" // ")[0].match(/\{[^}]+\}/g) || []) {
-    const xs = COULEURS_TOUR.map(([x]) => x).filter((x) => s.slice(1, -1).split("/").includes(x));
-    for (const x of xs) p[x] = (p[x] || 0) + 1 / xs.length;
-  }
+  for (const [x] of COULEURS) { const k = pipsDe(c, x); if (k) p[x] = k; }
   return p;
 }
 // hasard reproductible (mulberry32) : les mêmes parties ici et dans demander.py
@@ -4970,7 +4969,7 @@ function partiesSeul(S, rampe) {
   const cout = coutJoue;
   const gain = (c) => (/\{C\}\{C\}/.test(sansRappels(c.info.texte)) ? 2 : 1);
   const parts = new Map([...bib, ...cmds].map((c) => [c, partsCouleurs(c)]));
-  const tours = Array.from({ length: TOURS_SEUL }, () => ({ n: 0, sym: {}, cartes: new Map() }));
+  const tours = Array.from({ length: TOURS_SEUL }, () => ({ n: 0, inc: 0, sym: {}, cartes: new Map() }));
   for (let g = 0; g < PARTIES_SEUL; g++) {
     const r = hasard(g + 1);
     let pile = [], main = [];
@@ -5005,7 +5004,9 @@ function partiesSeul(S, rampe) {
         if (rampe(c)) plus += gain(c);
         e.n++;
         e.cartes.set(c, (e.cartes.get(c) || 0) + 1);
-        for (const [x, v] of Object.entries(parts.get(c))) e.sym[x] = (e.sym[x] || 0) + v;
+        const pc = Object.entries(parts.get(c));
+        if (!pc.length) e.inc++;
+        for (const [x, v] of pc) e.sym[x] = (e.sym[x] || 0) + v;
       }
       bonus += plus;
     }
@@ -5019,17 +5020,20 @@ function couleursParTour(S, d) {
   // tours 1 à 6, puis 7 à 10 ensemble
   const tours = [...joues.slice(0, 6).map((t) => ({ ...t, k: 1 })), joues.slice(6).reduce((a, t) => {
     a.n += t.n;
+    a.inc += t.inc;
     for (const [x, v] of Object.entries(t.sym)) a.sym[x] = (a.sym[x] || 0) + v;
     for (const [c, v] of t.cartes) a.cartes.set(c, (a.cartes.get(c) || 0) + v);
     return a;
-  }, { n: 0, sym: {}, cartes: new Map(), k: TOURS_SEUL - 6 })];
-  const presentes = COULEURS_TOUR.filter(([x]) => tours.some((t) => t.sym[x]));
+  }, { n: 0, inc: 0, sym: {}, cartes: new Map(), k: TOURS_SEUL - 6 })];
+  const sansCouleur = (t) => t.inc && !Object.keys(t.sym).length;
+  const presentes = [...COULEURS.filter(([x]) => tours.some((t) => t.sym[x])), ...(tours.some(sansCouleur) ? [["C", "Incolore"]] : [])];
   if (!presentes.length) return "";
   // les bulles justifient les chiffres : les cartes lancées à ce tour et dans quelle part des parties ; aux tours 1
   // et 2, les sorts qui attendent le tour 3 ; la méthode
   const freq = (v, t) => { const f = v / PARTIES_SEUL / t.k; return f < 0.005 ? "moins de 1%" : pct(f, 0); };
   const plusLancees = (t, x) => {
-    const l = [...t.cartes].filter(([c]) => !x || partsCouleurs(c)[x]).sort((a, b) => b[1] - a[1]);
+    const l = [...t.cartes].filter(([c]) => !x || (x === "C" ? !Object.keys(partsCouleurs(c)).length : partsCouleurs(c)[x]))
+      .sort((a, b) => b[1] - a[1]);
     return l.slice(0, 12).map(([c, v]) => `${nomAffiche(c)} · ${freq(v, t)}`).join("\n") + (l.length > 12 ? `\n… et ${l.length - 12} autres` : "");
   };
   const part = (t) => (t.k > 1 ? "part des tours 7 à 10" : "part des parties");
@@ -5040,10 +5044,10 @@ function couleursParTour(S, d) {
   const lignes = tours.map((t, i) => {
     const lib = i === 6 ? "Tour 7+" : `Tour ${i + 1}`, n = t.n / PARTIES_SEUL / t.k;
     const tot = Object.values(t.sym).reduce((s, v) => s + v, 0);
-    const parts = COULEURS_TOUR.filter(([x]) => t.sym[x]).map(([x, nom]) => ({ x, nom, part: t.sym[x] / tot }));
-    const nb = n < 0.05 ? "0" : virgule(n, 1);
+    const parts = COULEURS.filter(([x]) => t.sym[x]).map(([x, nom]) => ({ x, nom, part: t.sym[x] / tot }));
+    const nb = n < 0.05 ? "0" : virgule(n, 1), inc = t.inc / PARTIES_SEUL / t.k;
     const titre = `${lib} : ${nb} carte${n >= 2 ? "s" : ""} lancée${n >= 2 ? "s" : ""} en moyenne`
-      + (t.n && !tot ? ", sans symbole de couleur" : "");
+      + (sansCouleur(t) ? ", sans couleur (cailloux, artefacts)" : inc >= 0.05 ? `, dont ${virgule(inc, 1)} sans couleur` : "");
     const att = i < TOUR_MIN - 1 ? attendent(i + 1) : [];
     const bulle = [titre, t.n ? `Lancées à ce tour (${part(t)}) :\n${plusLancees(t)}` : "",
       att.length ? `Attendent le tour ${TOUR_MIN} : ${att.slice(0, 12).join(", ")}${att.length > 12 ? ` et ${att.length - 12} autres` : ""}` : "",
@@ -5051,7 +5055,9 @@ function couleursParTour(S, d) {
     return `<div class="cpt-ligne" tabindex="0" data-bulle="${esc(bulle)}"
         aria-label="${esc([titre, ...parts.map((p) => `${p.nom.toLowerCase()} ${pct(p.part, 0)}`)].join(", "))}">
       <span class="cpt-tour">${lib}</span>
-      <span class="cpt-barre">${parts.map((p) => `<span class="cpt-part cpt-${p.x}" style="flex-grow:${p.part.toFixed(4)}"
+      <span class="cpt-barre">${sansCouleur(t) ? `<span class="cpt-part cpt-C" style="flex-grow:1"
+        data-bulle="${esc(`${lib} · sans couleur : ces cartes ne demandent aucune couleur\n\nCartes (${part(t)}) :\n${plusLancees(t, "C")}`)}"><span class="cpt-pc">Incolore</span></span>`
+        : parts.map((p) => `<span class="cpt-part cpt-${p.x}" style="flex-grow:${p.part.toFixed(4)}"
         data-bulle="${esc(`${lib} · ${p.nom} : ${pct(p.part, 0)} des symboles de couleur lancés à ce tour\n\nCartes (${part(t)}) :\n${plusLancees(t, p.x)}`)}"><span class="cpt-pc">${pct(p.part, 0)}</span></span>`).join("")}</span>
       <span class="cpt-n">${nb}</span>
     </div>`;

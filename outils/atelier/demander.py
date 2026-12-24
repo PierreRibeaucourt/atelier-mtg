@@ -324,18 +324,10 @@ def _pips_purs(c, x):
     return len(re.findall(r"\{" + x + r"\}", (c["info"].get("cout") or "").split(" // ")[0]))
 
 
-COULEURS_TOUR = COULEURS + [("C", "Incolore")]
-
-
 def _parts_couleurs(c):
-    """Les symboles de couleur du coût (recto) : un hybride compte pour moitié dans chacune de ses couleurs, un phyrexian
-    ({G/P}) et {2/W} pour la leur ; app.js › partsCouleurs."""
-    p = {}
-    for s in re.findall(r"\{[^}]+\}", (c["info"].get("cout") or "").split(" // ")[0]):
-        xs = [x for x, _ in COULEURS_TOUR if x in s[1:-1].split("/")]
-        for x in xs:
-            p[x] = p.get(x, 0) + 1 / len(xs)
-    return p
+    """Les symboles de couleur d'une carte, comptés comme la colonne Symboles de la base de mana (_pips : un hybride compte
+    pour chacune de ses couleurs) ; {} : une carte sans couleur ; app.js › partsCouleurs."""
+    return {x: _pips(c, x) for x, _ in COULEURS if _pips(c, x)}
 
 
 PARTIES_SEUL, TOURS_SEUL = 1000, 10
@@ -364,7 +356,7 @@ def _parties_seul(bib, cmds, rampe, terrain):
     def cout(c):
         return (c["info"].get("mv") or 0) + (X_VAUT if _a_x(c) else 0)
     parts = {id(c): _parts_couleurs(c) for c in pioche + cmds}
-    tours = [dict(n=0, sym={}) for _ in range(TOURS_SEUL)]
+    tours = [dict(n=0, inc=0, sym={}) for _ in range(TOURS_SEUL)]
     for g in range(PARTIES_SEUL):
         r = _hasard(g + 1)
         for _ in range(2):
@@ -401,6 +393,8 @@ def _parties_seul(bib, cmds, rampe, terrain):
                 if rampe(c):
                     plus += 2 if "{C}{C}" in _sans_rappels(c["info"].get("texte")) else 1
                 e["n"] += 1
+                if not parts[id(c)]:
+                    e["inc"] += 1
                 for x, v in parts[id(c)].items():
                     e["sym"][x] = e["sym"].get(x, 0) + v
             bonus += plus
@@ -666,20 +660,23 @@ def c_stats(args):
                 print(f"    piste : remplacer {' ou '.join(pistes)} par des terrains {k['nom'].lower()}s")
     # couleurs requises par tour : comme couleursParTour (app.js), les mêmes parties jouées seul
     tours = _parties_seul(bib, cmds, lambda c: id(c) in rampes or _pas_cher_parts(c)[1], terrain)
-    sept = dict(n=sum(t["n"] for t in tours[6:]), sym={}, k=TOURS_SEUL - 6)
+    sept = dict(n=sum(t["n"] for t in tours[6:]), inc=sum(t["inc"] for t in tours[6:]), sym={}, k=TOURS_SEUL - 6)
     for t in tours[6:]:
         for x, v in t["sym"].items():
             sept["sym"][x] = sept["sym"].get(x, 0) + v
     print(f"\nCouleurs requises par tour ({PARTIES_SEUL} parties jouées seul : une pioche par tour, un terrain, puis le commandant,"
           f" le ramp et les plus gros sorts que le mana permet, plusieurs par tour ; les autres sorts à partir du tour {TOUR_MIN} ;"
-          " part de chaque couleur dans les symboles des cartes lancées à ce tour) :")
+          " part de chaque couleur dans les symboles de couleur des cartes lancées à ce tour, comptés comme la colonne Symboles"
+          " de la base de mana ; les cartes sans couleur, comme les cailloux, à part) :")
     for i, t in enumerate([dict(t, k=1) for t in tours[:6]] + [sept]):
         tot = sum(t["sym"].values())
         n = t["n"] / PARTIES_SEUL / t["k"]
-        parts = ", ".join(f"{nom.lower()} {math.floor(t['sym'][x] / tot * 100 + 0.5)}%" for x, nom in COULEURS_TOUR if t["sym"].get(x))
+        parts = ", ".join(f"{nom.lower()} {math.floor(t['sym'][x] / tot * 100 + 0.5)}%" for x, nom in COULEURS if t["sym"].get(x))
+        inc = t["inc"] / PARTIES_SEUL / t["k"]
         nb = "0" if n < 0.05 else f"{n:.1f}".replace(".", ",")
         print(f"  Tour {'7+' if i == 6 else i + 1} ({nb} carte(s) lancée(s) en moyenne) : "
-              + (parts or ("sans symbole de couleur" if t["n"] else "rien")))
+              + (("sans couleur (cailloux, artefacts)" if t["inc"] else "rien") if not parts
+                 else parts + (f", dont {inc:.1f} carte(s) sans couleur".replace(".", ",") if inc >= 0.05 else "")))
     chers = sorted([c for c in jeu if c["info"].get("prix")], key=lambda c: -c["info"]["prix"])[:10]
     print("\nLes plus chères : " + " · ".join(f"{c['nom']} {euros(c['info']['prix'])}" for c in chers))
 
