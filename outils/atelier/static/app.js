@@ -4809,6 +4809,16 @@ const tourPrevu = (mv, { x = false, rampe = false, cmd = false } = {}) => {
   return rampe || cmd ? t : Math.max(TOUR_MIN, t);
 };
 const aX = (c) => /\{X\}/.test((c.info.cout || "").split(" // ")[0]);
+// le tour prévu de chaque carte : le ramp (les sources de mana hors cartes sort // terrain, et le ramp à 2 manas ou
+// moins) et les commandants à leur tour, le reste au tour 3 au plus tôt
+function rampeDe(sources) {
+  const rampes = new Set(Object.values(sources).flatMap((s) => s.autres.filter((e) => e.mvMin > 0).map((e) => e.c)));
+  return (c) => rampes.has(c) || pasCherParts(c).rampe;
+}
+function tourDeCartes(sources) {
+  const rampe = rampeDe(sources);
+  return (c) => tourPrevu(c.info.mv, { x: aX(c), rampe: rampe(c), cmd: c.cat === "Commander" });
+}
 // sources de x qui comptent pour un sort lancé au tour mv
 function sourcesPour(src, mv) {
   const terrains = src.terrains, autres = src.autres.filter((e) => mv >= e.mvMin);
@@ -4887,9 +4897,7 @@ function tableauBaseMana(S, d) {
   const monoDe = (x) => S.terrains.filter((t) => { const p = (t.info.produit || []).filter((y) => ids.includes(y)); return p.length === 1 && p[0] === x; });
   const lanceurs = [...S.sorts, ...S.jeu.filter((c) => c.cat === "Commander")];
   const sources = sourcesKarsten(S, ids);
-  // le ramp, lancé à son tour : les sources de mana (hors cartes sort // terrain) et le ramp à 2 manas ou moins
-  const rampes = new Set(Object.values(sources).flatMap((s) => s.autres.filter((e) => e.mvMin > 0).map((e) => e.c)));
-  const tourDe = (c) => tourPrevu(c.info.mv, { x: aX(c), rampe: rampes.has(c) || pasCherParts(c).rampe, cmd: c.cat === "Commander" });
+  const tourDe = tourDeCartes(sources);
   const baseMana = coul.map((c) => {
     const b = besoinCouleur(lanceurs, L, c.x, sources[c.x], tourDe), mono = monoDe(c.x);
     const marge = b.lignes.length ? (b.pire ? -b.pire.ecart : 0) : Infinity;
@@ -4925,6 +4933,117 @@ function tableauBaseMana(S, d) {
             <td data-bulle="${esc(detail)}">${eq}</td></tr>`;
         }).join("")}</tbody>
       </table></div>`;
+}
+
+// couleurs requises par tour : PARTIES_SEUL parties jouées seul (sans adversaire), comme à la table : une pioche par
+// tour (dès le tour 1, en multijoueur), un terrain posé, puis le commandant, le ramp et les plus gros sorts que le mana
+// permet, plusieurs par tour. Le ramp et le commandant partent dès qu'on peut les payer, les autres sorts à partir du
+// tour 3 (TOUR_MIN) ; X vaut 2 ; un caillou ou un ramp donne 1 mana de plus dès le tour suivant (2 pour {C}{C}) ; un
+// mulligan gratuit si la main a moins de 2 ou plus de 5 terrains. Les couleurs ne bloquent rien : c'est la demande.
+// Par tour, la part de chaque couleur dans les symboles des cartes lancées ; un hybride compte pour moitié dans chacune
+// de ses couleurs, un phyrexian ({G/P}) et {2/W} pour la leur. demander.py › stats : le même calcul, le même hasard
+const COULEURS_TOUR = [...COULEURS, ["C", "Incolore"]];
+const PARTIES_SEUL = 1000, TOURS_SEUL = 10;
+function partsCouleurs(c) {
+  const p = {};
+  for (const s of (c.info.cout || "").split(" // ")[0].match(/\{[^}]+\}/g) || []) {
+    const xs = COULEURS_TOUR.map(([x]) => x).filter((x) => s.slice(1, -1).split("/").includes(x));
+    for (const x of xs) p[x] = (p[x] || 0) + 1 / xs.length;
+  }
+  return p;
+}
+// hasard reproductible (mulberry32) : les mêmes parties ici et dans demander.py
+function hasard(graine) {
+  let a = graine >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function partiesSeul(S, rampe) {
+  const bib = [];
+  for (const c of S.bib) for (let k = 0; k < c.n; k++) bib.push(c);
+  const cmds = S.jeu.filter((c) => c.cat === "Commander");
+  const cout = (c) => (c.info.mv || 0) + (aX(c) ? X_VAUT : 0);
+  const gain = (c) => (/\{C\}\{C\}/.test(sansRappels(c.info.texte)) ? 2 : 1);
+  const parts = new Map([...bib, ...cmds].map((c) => [c, partsCouleurs(c)]));
+  const tours = Array.from({ length: TOURS_SEUL }, () => ({ n: 0, sym: {}, cartes: new Map() }));
+  for (let g = 0; g < PARTIES_SEUL; g++) {
+    const r = hasard(g + 1);
+    let pile = [], main = [];
+    for (let m = 0; m < 2; m++) {
+      pile = [...bib];
+      for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
+      main = pile.splice(0, 7);
+      const t = main.filter(estTerrain).length;
+      if (t >= 2 && t <= 5) break;
+    }
+    const zone = [...cmds];
+    let terrains = 0, bonus = 0;
+    for (let tour = 1; tour <= TOURS_SEUL; tour++) {
+      if (pile.length) main.push(pile.shift());
+      const i = main.findIndex(estTerrain);
+      if (i >= 0) { main.splice(i, 1); terrains++; }
+      let mana = terrains + bonus, plus = 0;
+      const e = tours[tour - 1];
+      for (;;) {
+        // le commandant d'abord, puis le ramp, puis le reste ; à rang égal, le plus cher que le mana permet
+        let choix = null, rang = 0;
+        const voir = (c, k, de) => {
+          if (cout(c) > mana || (k === 2 && tour < TOUR_MIN)) return;
+          if (!choix || k < rang || (k === rang && cout(c) > cout(choix.c))) { choix = { c, de }; rang = k; }
+        };
+        zone.forEach((c) => voir(c, 0, zone));
+        main.forEach((c) => { if (!estTerrain(c)) voir(c, rampe(c) ? 1 : 2, main); });
+        if (!choix) break;
+        const c = choix.c;
+        choix.de.splice(choix.de.indexOf(c), 1);
+        mana -= cout(c);
+        if (rampe(c)) plus += gain(c);
+        e.n++;
+        e.cartes.set(c, (e.cartes.get(c) || 0) + 1);
+        for (const [x, v] of Object.entries(parts.get(c))) e.sym[x] = (e.sym[x] || 0) + v;
+      }
+      bonus += plus;
+    }
+  }
+  return tours;
+}
+function couleursParTour(S, d) {
+  const ids = S.couleurs.filter((c) => (d.identite ? d.identite.includes(c.x) : c.cartes.length)).map((c) => c.x);
+  const joues = partiesSeul(S, rampeDe(sourcesKarsten(S, ids)));
+  // tours 1 à 6, puis 7 à 10 ensemble
+  const tours = [...joues.slice(0, 6).map((t) => ({ ...t, k: 1 })), joues.slice(6).reduce((a, t) => {
+    a.n += t.n;
+    for (const [x, v] of Object.entries(t.sym)) a.sym[x] = (a.sym[x] || 0) + v;
+    for (const [c, v] of t.cartes) a.cartes.set(c, (a.cartes.get(c) || 0) + v);
+    return a;
+  }, { n: 0, sym: {}, cartes: new Map(), k: TOURS_SEUL - 6 })];
+  const presentes = COULEURS_TOUR.filter(([x]) => tours.some((t) => t.sym[x]));
+  if (!presentes.length) return "";
+  const plusLancees = (t, x) => [...t.cartes].filter(([c]) => !x || partsCouleurs(c)[x])
+    .sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c]) => nomAffiche(c)).join("\n");
+  const lignes = tours.map((t, i) => {
+    const lib = i === 6 ? "Tour 7+" : `Tour ${i + 1}`, n = t.n / PARTIES_SEUL / t.k;
+    const tot = Object.values(t.sym).reduce((s, v) => s + v, 0);
+    const parts = COULEURS_TOUR.filter(([x]) => t.sym[x]).map(([x, nom]) => ({ x, nom, part: t.sym[x] / tot }));
+    const nb = n < 0.05 ? "0" : virgule(n, 1);
+    const titre = `${lib} : ${nb} carte${n >= 2 ? "s" : ""} lancée${n >= 2 ? "s" : ""} en moyenne`
+      + (t.n && !tot ? ", sans symbole de couleur" : "");
+    return `<div class="cpt-ligne" tabindex="0" data-bulle="${esc(titre + (t.n ? "\n" + plusLancees(t) : ""))}"
+        aria-label="${esc([titre, ...parts.map((p) => `${p.nom.toLowerCase()} ${pct(p.part, 0)}`)].join(", "))}">
+      <span class="cpt-tour">${lib}</span>
+      <span class="cpt-barre">${parts.map((p) => `<span class="cpt-part cpt-${p.x}" style="flex-grow:${p.part.toFixed(4)}"
+        data-bulle="${esc(`${lib} · ${p.nom} : ${pct(p.part, 0)} des symboles\n${plusLancees(t, p.x)}`)}"><span class="cpt-pc">${pct(p.part, 0)}</span></span>`).join("")}</span>
+      <span class="cpt-n">${nb}</span>
+    </div>`;
+  }).join("");
+  return `<div class="panneau"><h3>Couleurs requises par tour</h3>
+      <div class="cpt">${lignes}</div>
+      <div class="cpt-legende">${presentes.map(([x, nom]) => `<span><i class="cpt-${x}"></i>${nom}</span>`).join("")}</div>
+    </div>`;
 }
 
 function ongletStats(el, d) {
@@ -4966,6 +5085,7 @@ function ongletStats(el, d) {
       ${teteBaseMana(S, d)}
       ${tableauBaseMana(S, d)}
     </div>
+    ${couleursParTour(S, d)}
     <div class="panneau" id="st-jetons" hidden></div>
     <div class="panneau">
       <h3 style="margin-top:0">Main de départ</h3>

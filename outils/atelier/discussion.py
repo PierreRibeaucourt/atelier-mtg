@@ -43,7 +43,7 @@ Chaque message commence par [Page : …] : c'est ce que l'utilisateur regarde da
 
 TU VOIS CE QU'IL VOIT : python outils/atelier/demander.py <commande> donne en texte chaque écran de l'Atelier (sans commande : l'aide).
 Lance les commandes python avec l'outil Bash (PowerShell ne t'est pas permis), une commande par carte plutôt qu'une boucle.
-  decks · deck <deck> · stats <deck> [--style agressif|equilibre|controle] (courbe, rôles comparés au gabarit, base de mana)
+  decks · deck <deck> · stats <deck> [--style agressif|equilibre|controle] (courbe, rôles comparés au gabarit, base de mana, couleurs requises par tour)
   · suggestions <deck> [theme|combos|classeur]
   · combos <deck> · combos-carte <deck> <carte> · bracket <deck> · collection [mot] [--classeurs] · achats <deck> · versions <deck> · comparer
   · simulations <deck> · couverture <deck> · simuler <deck> · rapport <deck> · synergies <deck> · carte <nom> · chercher <texte> · recherche clé=valeur (la page Recherche) · fonctions [mot]
