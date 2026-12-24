@@ -11,6 +11,10 @@ on:
     branches: [main]
     paths:
       - "outils/atelier/**"
+      # le simulateur de l'appli (telephone_site.py › SIMU) : ses fichiers sont à côté de l'Atelier
+      - "outils/simu*.py"
+      - "outils/prix.py"
+      - "outils/reglages.py"
       - ".github/workflows/site.yml"
   workflow_dispatch:
 
