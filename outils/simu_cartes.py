@@ -121,7 +121,8 @@ MOTS_SANS_EFFET = ("morph", "bloodrush", "chroma", "champion", "squad", "exploit
                    "swampcycling", "mountaincycling", "islandcycling", "forestcycling", "plainscycling", "landcycling", "equip",
                    "ward", "protection from", "flashback", "foretell", "mutate", "prowess", "echo", "madness", "imprint", "meld",
                    "behold", "station", "start your engines", "raid", "boast", "heroic", "tribute", "devoid", "changeling",
-                   "landwalk", "affinity", "convoke", "delve", "emerge", "cascade", "storm", "split second", "suspend", "partner")
+                   "landwalk", "affinity", "convoke", "delve", "emerge", "cascade", "storm", "split second", "suspend", "partner",
+                   "enchant")
 # mot entier : « equip {1} » est un mot-clé, « equipped creature has haste » n'en est pas un
 MOTS_SANS_EFFET_RX = re.compile(r"(?:" + "|".join(map(re.escape, MOTS_SANS_EFFET)) + r")\b")
 NOMBRES = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "x": "X"}
@@ -245,6 +246,16 @@ def _cible(s):
     return "crea"
 
 
+# « each opponent who didn't draws a card » : un autre joueur pioche, pas toi. « that player » reste à toi : le moteur ne
+# joue « at the beginning of each player's upkeep, … that player draws » que pendant ton tour.
+AUTRE_JOUEUR = r"opponent|other player|its controller|their controller|its owner|their owner"
+
+
+def _autre_pioche(avant):
+    """Le sujet de « draw(s) », pris dans le morceau de phrase juste avant (après la dernière virgule ou « then »)."""
+    sujet = re.split(r",|\bthen\b|\band\b", avant)[-1]
+    return bool(re.search(AUTRE_JOUEUR, sujet))
+BASES = r"(?:plains|island|swamp|mountain|forest)"
 IGNOREES = (r"can't be regenerated|spend this mana only|meld them|deals 1 damage to you|^activate only|that player discards|lose indestructible until end of turn|"
             r"^then shuffle|^shuffle|^reveal it|it gains haste|that creature gains haste|^choose one|"
             r"sacrifice (it|that creature|the creature) at the beginning of the next end step|exile (it|that token|them) at the beginning of the next end step")
@@ -276,10 +287,13 @@ def actions(c):
             r = dict(a="edict", qui="tous", n=_nb(m.group(1)), nontoken=bool(m.group(2)))
         elif m := re.search(r"(each opponent|target opponent|target player|each other player) sacrifices (a|an|one|two|three) (nontoken )?creature", p):
             r = dict(a="edict", qui="adv", n=_nb(m.group(2)), nontoken=bool(m.group(3)))
-        elif m := re.search(r"(?:you |target player )?draws? (a|one|two|three|four|five|x|\d+) cards?", p):
-            r = dict(a="pioche", n=_nb(m.group(1)))
+        elif m := re.search(r"put (?:up to (one|two) )?(?:a )?land cards? from (?:your|their) hand onto the battlefield( tapped)?", p):
+            r = dict(a="terrain_main", n=_nb(m.group(1)), engage=bool(m.group(2)))     # Kynaios et Tiro, Growth Spiral
+        elif m := re.search(r"(you |target player )?draws? (a|one|two|three|four|five|x|\d+) cards?", p):
+            autre = not m.group(1) and _autre_pioche(p[:m.start()])
+            r = dict(a="rien") if autre else dict(a="pioche", n=_nb(m.group(2)))
         elif "draw a card" in p:
-            r = dict(a="pioche", n=1)
+            r = dict(a="rien") if _autre_pioche(p[:p.index("draw a card")]) else dict(a="pioche", n=1)
         elif m := re.search(r"create (a|an|one|two|three|four|five|\d+|x) (tapped )?(\d+)/(\d+) ([\w\s,-]+?) creature tokens?(?: with ([\w\s,]+?))?(?: named [\w\s']+)?$", p):
             kws = {MOTS[w.strip()] for w in re.split(r",| and ", m.group(6) or "") if w.strip() in MOTS}
             r = dict(a="jetons", n=_nb(m.group(1)), p=int(m.group(3)), t=int(m.group(4)), kws=sorted(kws),
@@ -291,8 +305,11 @@ def actions(c):
             r = dict(a="reanime", temp=bool(re.search(r"sacrifice (?:it|that creature)|exile it at the beginning", c.lower())), hate="haste" in c.lower())
         elif "return target creature card from your graveyard to your hand" in p:
             r = dict(a="recup")
-        elif re.search(r"search your library for (?:up to (?:one|two) |a |an )?basic land cards?", p) and "battlefield" in c.lower():
-            r = dict(a="terrain_base")
+        elif (m := re.search(rf"search your library for (?:up to (?:one|two) |a |an )?(basic land|(?:basic )?{BASES}(?:,? (?:or |and/or )?{BASES})*) cards?", p)) \
+                and "battlefield" in c.lower():
+            # Rampant Growth, Farseek (« a Plains, Island, Swamp, or Mountain card »), Nature's Lore (sans « tapped » : prêt)
+            types = sorted({t.capitalize() for t in re.findall(BASES, m.group(1))})
+            r = dict(a="terrain_base", types=types or None, pret="onto the battlefield tapped" not in c.lower())
         elif m := re.search(r"search your library for an? ([\w]+ )?card", p):
             r = dict(a="tuteur", type=(m.group(1) or "").strip().capitalize() or None, dessus="on top" in c.lower())
         elif m := re.search(r"each opponent loses (\d+|x) life", p):
@@ -369,7 +386,8 @@ def analyser(nom, f, permanent=True):
     for x in (court, court.split(",")[0]):
         texte = texte.replace(x, "~")
     texte = re.sub(r"\bthis (creature|artifact|enchantment|land|spell|token|equipment|card|aura)\b", "~", texte, flags=re.I)
-    d = dict(effets=[], statiques=[], activables=[], mana=None, regle=None, ephemere=None, non_lu=[], alt={}, behold=None)
+    d = dict(effets=[], statiques=[], activables=[], mana=None, regle=None, ephemere=None, non_lu=[], alt={}, behold=None,
+             mana_aura=None)
     for ligne in [l.strip() for l in texte.split("\n") if l.strip()]:
         l = ligne.lower().rstrip()
         mots = [w.strip() for w in re.split(r",|;", l) if w.strip()]
@@ -463,6 +481,20 @@ def analyser(nom, f, permanent=True):
             d["regle"] = ("revele", {x.capitalize() for x in m.groups() if x})
         elif re.match(r"^as an additional cost to cast ~, sacrifice a creature", l):
             d["statiques"].append(dict(s="cout_sac"))
+        # le mana : auras de terrain (Fertile Ground, Wild Growth), terrains de toutes les couleurs (Chromatic Lantern,
+        # Prismatic Omen), mana des terrains doublé (Zendikar Resurgent, Mirari's Wake), terrain en plus (Oracle of Mul Daya)
+        elif m := re.match(r"^whenever enchanted land is tapped for mana, its controller adds an additional (.+)", l):
+            n = len(re.findall(r"\{[wubrgc]\}", m.group(1))) or _nb(m.group(1).split()[0])
+            d["mana_aura"] = dict(n=n if isinstance(n, int) else 1, restriction=None, cout=(0, ()), tap=False, sac_soi=False)
+        elif re.match(r'^lands you control (?:have "\{t\}: add one mana of any color|are every basic land type)', l):
+            d["statiques"].append(dict(s="arc_en_ciel"))
+        elif re.match(r"^(?:whenever you tap a land for mana, add|whenever a player taps a land for mana, that player adds) "
+                      r"(?:one|an additional one) mana of any type that land produced", l):
+            d["statiques"].append(dict(s="terrains_doubles"))
+        elif m := re.match(r"^you may play (an|two|three) additional lands? on each of your turns", l):
+            d["statiques"].append(dict(s="terrain_sup", n=_nb(m.group(1))))
+        elif re.match(r"^enchanted (?:land|permanent) has (?:shroud|hexproof)", l):
+            pass
         elif re.match(r"^~ (has trample as long as|enters tapped\.? $)", l) or "meld them" in l or re.match(r"^as ~ enters, choose", l):
             pass
         elif not permanent and (lambda r: r[0] and r[1])(actions(l)):
@@ -477,11 +509,13 @@ def analyser(nom, f, permanent=True):
             pass
         else:
             d["non_lu"].append(ligne)
-    # mana des terrains et cailloux
+    # mana des terrains et cailloux ; une aura de terrain compte comme un caillou (le mana en plus, dès le tour où elle arrive)
     for ab in d["activables"]:
         if ab.get("mana_n"):
             d["mana"] = dict(n=ab["mana_n"], restriction=ab["restriction"], cout=ab["cout"], tap=ab["tap"], sac_soi=ab["sac_soi"])
             break
+    else:
+        d["mana"] = d["mana_aura"]
     return d
 
 
@@ -496,7 +530,8 @@ def role_auto(k):
         return "rock"
     if k["mana"] and k["creature"]:
         return "rock"
-    if any(e["a"] == "terrain_base" for e in sorts) or any(a["actions"] and a["actions"][0]["a"] == "terrain_base" for a in k["activables"]):
+    if any(e["a"] in ("terrain_base", "terrain_main") for e in sorts) or \
+            any(a["actions"] and a["actions"][0]["a"] == "terrain_base" for a in k["activables"]):
         return "a_ramp"
     if any(s["s"] in ("double_degats", "double_frappe", "anthem", "reduction", "hate") for s in k["statiques"]) and not k["creature"]:
         return "a_moteur"

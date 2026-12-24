@@ -75,7 +75,9 @@ rituel, l'effet se produit quand on lance le sort.
 - Rase-boards : `destroy all creatures` · `destroy all creatures you don't control` · `all creatures get -2/-2` ·
   `creatures your opponents control get -1/-1`
 - Pioche et recherche : `draw two cards` · `draw a card` · `search your library for a creature card, put it into your hand` ·
-  `search your library for a basic land card, put it onto the battlefield tapped`
+  `search your library for a basic land card, put it onto the battlefield tapped` · `search your library for a Forest
+  card, put it onto the battlefield` (aussi `a Plains, Island, Swamp, or Mountain card`) · `you may put a land card from
+  your hand onto the battlefield`. Un autre joueur qui pioche (`each opponent draws a card`) ne compte pas.
 - Mana : `add {G}{G}` · `add two mana` (en capacité activée avec `{T}`, la carte devient une source de mana)
 - Créatures : `create two 1/1 white Soldier creature tokens with flying` · `return target creature card from your graveyard
   to the battlefield` · `return target creature card from your graveyard to your hand`
@@ -89,9 +91,14 @@ rituel, l'effet se produit quand on lance le sort.
 - `Equipped creature gets +2/+0` · `Equipped creature has flying`
 - `Spells you cast cost {1} less to cast` · `Red spells you cast cost {1} less to cast`
 - `Attacking creatures you control have double strike` · `… it deals double that damage` · `~ can't block`
+- Mana : `Whenever enchanted land is tapped for mana, its controller adds an additional one mana of any color` (ou `{G}`) ·
+  `Lands you control have "{T}: Add one mana of any color."` · `Lands you control are every basic land type in addition
+  to their other types` · `Whenever you tap a land for mana, add one mana of any type that land produced` ·
+  `You may play an additional land on each of your turns`
 
 ## Ce que le simulateur ne sait pas jouer
 
 Copies, tours supplémentaires, victoires alternatives, marqueurs +1/+1 qui s'accumulent, défausse et wheels, recyclage
-du cimetière au-delà de la réanimation, doubleurs de mana, effets qui dépendent des choix des adversaires. Approche-les
+du cimetière au-delà de la réanimation, doubleurs de mana autres que ceux des terrains, effets qui dépendent des choix
+des adversaires. Approche-les
 quand une approximation a du sens ; sinon, dis au joueur que le test ne les compte pas.

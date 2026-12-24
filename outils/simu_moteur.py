@@ -341,13 +341,21 @@ class Partie(Engagement):
                     b[c] += 1
         return b
 
+    def arc_en_ciel(self):
+        """Chromatic Lantern, Prismatic Omen : tes terrains donnent toutes les couleurs."""
+        return any(s["s"] == "arc_en_ciel" for _, s in self.statiques())
+
     def a_couleur(self, c):
+        if self.terrains and c in self.identite() and self.arc_en_ciel():
+            return True
         return any(c in x[1] for x in self.terrains) or any(c in P["k"].get("mana", "") for P in self.perms if self.kindp(P) == "rock")
 
-    def joue_terrain(self):
+    def joue_terrain(self, engage=False):
+        """Pose le meilleur terrain de la main (le terrain du tour, ou un effet « put a land card from your hand onto the
+        battlefield »). Renvoie le terrain posé ([nom, couleurs, prêt]), ou None."""
         main = [c for c in self.hand if self.C[c]["terrain"]]
         if not main:
-            return
+            return None
         b = self.besoin()
         manque = [c for c in "WUBRG" if b[c] and not self.a_couleur(c)]
         types_en_jeu = set().union(*[self.C[x[0]]["types_terrain"] for x in self.terrains]) if self.terrains else set()
@@ -379,7 +387,7 @@ class Partie(Engagement):
         r = self.C[n].get("regle") or (None, None)
         if r[0] == "fetch":
             self.cherche_base(pret=False)
-            return
+            return None
         coul = self.C[n]["mana"]
         if r[0] == "pathway":
             coul = next((c for c in coul if c in manque), coul[-1])
@@ -387,33 +395,51 @@ class Partie(Engagement):
             coul = "tainted"
         elif r[0] == "realms":
             coul = "realms"
-        self.terrains.append([n, coul, prete(n)])
+        self.terrains.append([n, coul, prete(n) and not engage])
+        return self.terrains[-1]
 
-    def cherche_base(self, pret=False):
+    def terrain_en_cours(self, x):
+        """Un terrain arrivé prêt pendant ton tour, après le calcul de la réserve : son mana s'y ajoute."""
+        if x and x[2] and x[1] and x[1] not in ("tainted", "realms") and self.en_mon_tour:
+            coul = self.identite() if self.arc_en_ciel() else x[1]
+            self.pool += [[coul, False, None] for _ in range(2 if self.terrains_doubles() else 1)]
+
+    def terrains_doubles(self):
+        """Zendikar Resurgent, Mirari's Wake : chaque terrain donne un mana de plus."""
+        return any(s["s"] == "terrains_doubles" for _, s in self.statiques())
+
+    def cherche_base(self, pret=False, types=None):
+        """Un terrain de base de la bibliothèque sur le champ de bataille ; types : ceux qu'on peut prendre (Farseek)."""
         b = self.besoin()
-        bases = [c for c in set(self.lib) if self.C[c]["terrain"] and self.C[c]["base"]]
+        bases = [c for c in set(self.lib) if self.C[c]["terrain"] and self.C[c]["base"]
+                 and (not types or self.C[c]["types_terrain"] & set(types))]
         if not bases:
-            return
+            return None
         base = max(bases, key=lambda c: (sum(b[x] for x in self.C[c]["mana"]) - sum(1 for t in self.terrains if self.C[c]["mana"] in t[1]), c))
         self.lib.remove(base)
         self.rng.shuffle(self.lib)
         self.terrains.append([base, self.C[base]["mana"], pret])
+        return self.terrains[-1]
 
     def identite(self):
         return "".join(c for c in "WUBRG" if c in self.couleurs_cmd) or "C"
 
     def construit_pool(self):
         marais = any("Swamp" in self.C[x[0]]["types_terrain"] for x in self.terrains)
+        arc, fois = self.arc_en_ciel(), 2 if self.terrains_doubles() else 1
         self.pool = []
         for n, coul, pret in self.terrains:
             if not pret or not coul:           # terrain qui ne produit pas de mana (Labyrinthe d'Ith)
                 continue
-            if coul == "tainted":
-                self.pool.append([("UB" if marais else "C"), False, None])
-            elif coul == "realms":
-                self.pool.append(["C", False, ("realms", "Elemental")])
-            else:
-                self.pool.append([coul, False, None])
+            for _ in range(fois):
+                if arc:
+                    self.pool.append([self.identite(), False, None])
+                elif coul == "tainted":
+                    self.pool.append([("UB" if marais else "C"), False, None])
+                elif coul == "realms":
+                    self.pool.append(["C", False, ("realms", "Elemental")])
+                else:
+                    self.pool.append([coul, False, None])
         for P in self.perms:
             k = P.get("k")
             if k and (k["kind"] == "rock" or k.get("rock")) and (k.get("immediat") or P["entree"] < self.t):
@@ -863,7 +889,10 @@ class Partie(Engagement):
                 self.quitte_cim(n)
                 self.hand.append(n)
         elif a == "terrain_base":
-            self.cherche_base(pret=False)
+            self.terrain_en_cours(self.cherche_base(pret=e.get("pret", False), types=e.get("types")))
+        elif a == "terrain_main":
+            for _ in range(e.get("n", 1)):
+                self.terrain_en_cours(self.joue_terrain(engage=e.get("engage", False)))
         elif a == "tuteur":
             self.tuteur(e.get("type"), e.get("dessus", False))
         elif a == "draine":
@@ -1838,6 +1867,8 @@ class Partie(Engagement):
         self.pioche(1)
         self.saga_suite()
         self.joue_terrain()
+        for _ in range(sum(s.get("n", 1) for _, s in self.statiques() if s["s"] == "terrain_sup")):   # Oracle of Mul Daya
+            self.joue_terrain()
         self.construit_pool()
         if self.engag:
             self.sagas_engag()

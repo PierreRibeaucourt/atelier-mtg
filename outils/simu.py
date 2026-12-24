@@ -76,6 +76,8 @@ def ecart(ra, rb):
 # Ce que le deck fait de ses cartes, sans juger qui gagne. Le mana, les cartes jouées et l'arrivée du commandant ne
 # dépendent que des coûts et des terrains : ils valent même pour un deck dont le simulateur lit mal les cartes. Le board
 # (le tien, celui des adversaires) dépend aussi de ce que font les cartes : il gagne à être affiné avec Claude.
+# Le board adverse (créatures adverses détruites) n'entre pas dans le verdict : il dépend du plan du deck, une prison
+# (Propaganda, gels) en tue peu sans être irrégulière. Sa jauge reste affichée, pour information (son choix, 2026-12-24).
 # Seuils : niveau « bon » au-delà du premier, « juste » au-delà du second, sinon « alerte ».
 SEUILS = dict(terrains4=(0.75, 0.62), couleur=(0.10, 0.20), vides=(0.6, 1.2), usage=(0.80, 0.70), defausse=(0.30, 0.50),
               permanents8=(5.0, 3.5), tues=(5.0, 2.5), commandant=(0.80, 0.60))
@@ -161,10 +163,12 @@ def regularite(res, mv_cmd):
                    indicateur("board", "Ton board", "permanents8"),
                    indicateur("adverse", "Board adverse", "tues"),
                    indicateur("commandant", "Commandant", "commandant")]
-    alertes = sum(1 for i in indicateurs if i["niveau"] == "alerte")
-    justes = sum(1 for i in indicateurs if i["niveau"] == "juste")
+    jugees = [i for i in indicateurs if i["cle"] != "adverse"]
+    alertes = sum(1 for i in jugees if i["niveau"] == "alerte")
+    justes = sum(1 for i in jugees if i["niveau"] == "juste")
     verdict = "irregulier" if alertes >= 2 else "a_peaufiner" if alertes or justes >= 3 else "regulier"
-    # ce qui cloche : les mesures en alerte d'abord, puis les justes, puis les signes à part ; trois au plus
+    # ce qui cloche : les mesures de régularité en alerte d'abord, puis les justes, puis le board adverse et les signes à
+    # part ; trois au plus
     textes = dict(
         terrains4=lambda v: f"4 terrains au tour 4 dans {_pct(v)} des parties",
         couleur=lambda v: f"Une couleur manque pour jouer ta main dans {_pct(v)} des tours",
@@ -175,7 +179,9 @@ def regularite(res, mv_cmd):
         tues=lambda v: f"{_nb(v)} créature{_s(v)} adverse{_s(v)} détruite{_s(v)} par partie",
         commandant=lambda v: f"Commandant en jeu au tour {a_lheure} dans {_pct(v)} des parties",
     )
-    constats = [textes[k](m[k]) for niv in ("alerte", "juste") for k in SEUILS if N[k][0] == niv]
+    constats = [textes[k](m[k]) for niv in ("alerte", "juste") for k in SEUILS if k != "tues" and N[k][0] == niv]
+    if N["tues"][0] in ("alerte", "juste"):
+        constats.append(textes["tues"](m["tues"]))
     if m["cmd_mort"] is not None and m["cmd_mort"] >= 1:
         constats.append(f"Commandant tué {_nb(m['cmd_mort'])} fois par partie")
     if m["mulligans"] is not None and m["mulligans"] >= 0.12:
