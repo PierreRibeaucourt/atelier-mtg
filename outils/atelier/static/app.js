@@ -4944,6 +4944,7 @@ function tableauBaseMana(S, d) {
 // de ses couleurs, un phyrexian ({G/P}) et {2/W} pour la leur. demander.py › stats : le même calcul, le même hasard
 const COULEURS_TOUR = [...COULEURS, ["C", "Incolore"]];
 const PARTIES_SEUL = 1000, TOURS_SEUL = 10;
+const coutJoue = (c) => (c.info.mv || 0) + (aX(c) ? X_VAUT : 0);
 function partsCouleurs(c) {
   const p = {};
   for (const s of (c.info.cout || "").split(" // ")[0].match(/\{[^}]+\}/g) || []) {
@@ -4966,7 +4967,7 @@ function partiesSeul(S, rampe) {
   const bib = [];
   for (const c of S.bib) for (let k = 0; k < c.n; k++) bib.push(c);
   const cmds = S.jeu.filter((c) => c.cat === "Commander");
-  const cout = (c) => (c.info.mv || 0) + (aX(c) ? X_VAUT : 0);
+  const cout = coutJoue;
   const gain = (c) => (/\{C\}\{C\}/.test(sansRappels(c.info.texte)) ? 2 : 1);
   const parts = new Map([...bib, ...cmds].map((c) => [c, partsCouleurs(c)]));
   const tours = Array.from({ length: TOURS_SEUL }, () => ({ n: 0, sym: {}, cartes: new Map() }));
@@ -5013,7 +5014,8 @@ function partiesSeul(S, rampe) {
 }
 function couleursParTour(S, d) {
   const ids = S.couleurs.filter((c) => (d.identite ? d.identite.includes(c.x) : c.cartes.length)).map((c) => c.x);
-  const joues = partiesSeul(S, rampeDe(sourcesKarsten(S, ids)));
+  const rampe = rampeDe(sourcesKarsten(S, ids));
+  const joues = partiesSeul(S, rampe);
   // tours 1 à 6, puis 7 à 10 ensemble
   const tours = [...joues.slice(0, 6).map((t) => ({ ...t, k: 1 })), joues.slice(6).reduce((a, t) => {
     a.n += t.n;
@@ -5023,8 +5025,18 @@ function couleursParTour(S, d) {
   }, { n: 0, sym: {}, cartes: new Map(), k: TOURS_SEUL - 6 })];
   const presentes = COULEURS_TOUR.filter(([x]) => tours.some((t) => t.sym[x]));
   if (!presentes.length) return "";
-  const plusLancees = (t, x) => [...t.cartes].filter(([c]) => !x || partsCouleurs(c)[x])
-    .sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c]) => nomAffiche(c)).join("\n");
+  // les bulles justifient les chiffres : les cartes lancées à ce tour et dans quelle part des parties ; aux tours 1
+  // et 2, les sorts qui attendent le tour 3 ; la méthode
+  const freq = (v, t) => { const f = v / PARTIES_SEUL / t.k; return f < 0.005 ? "moins de 1%" : pct(f, 0); };
+  const plusLancees = (t, x) => {
+    const l = [...t.cartes].filter(([c]) => !x || partsCouleurs(c)[x]).sort((a, b) => b[1] - a[1]);
+    return l.slice(0, 12).map(([c, v]) => `${nomAffiche(c)} · ${freq(v, t)}`).join("\n") + (l.length > 12 ? `\n… et ${l.length - 12} autres` : "");
+  };
+  const part = (t) => (t.k > 1 ? "part des tours 7 à 10" : "part des parties");
+  const methode = `${PARTIES_SEUL.toLocaleString("fr-FR")} parties jouées seul : à chaque tour, une pioche, un terrain, puis le commandant, `
+    + "le ramp et les plus gros sorts que le mana permet. Les autres sorts attendent le tour 3, comme pour la base de mana : "
+    + "les deux premiers tours servent aux terrains et au ramp.";
+  const attendent = (tour) => [...new Set(S.sorts.filter((c) => !rampe(c) && coutJoue(c) <= tour).map(nomAffiche))];
   const lignes = tours.map((t, i) => {
     const lib = i === 6 ? "Tour 7+" : `Tour ${i + 1}`, n = t.n / PARTIES_SEUL / t.k;
     const tot = Object.values(t.sym).reduce((s, v) => s + v, 0);
@@ -5032,11 +5044,15 @@ function couleursParTour(S, d) {
     const nb = n < 0.05 ? "0" : virgule(n, 1);
     const titre = `${lib} : ${nb} carte${n >= 2 ? "s" : ""} lancée${n >= 2 ? "s" : ""} en moyenne`
       + (t.n && !tot ? ", sans symbole de couleur" : "");
-    return `<div class="cpt-ligne" tabindex="0" data-bulle="${esc(titre + (t.n ? "\n" + plusLancees(t) : ""))}"
+    const att = i < TOUR_MIN - 1 ? attendent(i + 1) : [];
+    const bulle = [titre, t.n ? `Lancées à ce tour (${part(t)}) :\n${plusLancees(t)}` : "",
+      att.length ? `Attendent le tour ${TOUR_MIN} : ${att.slice(0, 12).join(", ")}${att.length > 12 ? ` et ${att.length - 12} autres` : ""}` : "",
+      methode].filter(Boolean).join("\n\n");
+    return `<div class="cpt-ligne" tabindex="0" data-bulle="${esc(bulle)}"
         aria-label="${esc([titre, ...parts.map((p) => `${p.nom.toLowerCase()} ${pct(p.part, 0)}`)].join(", "))}">
       <span class="cpt-tour">${lib}</span>
       <span class="cpt-barre">${parts.map((p) => `<span class="cpt-part cpt-${p.x}" style="flex-grow:${p.part.toFixed(4)}"
-        data-bulle="${esc(`${lib} · ${p.nom} : ${pct(p.part, 0)} des symboles\n${plusLancees(t, p.x)}`)}"><span class="cpt-pc">${pct(p.part, 0)}</span></span>`).join("")}</span>
+        data-bulle="${esc(`${lib} · ${p.nom} : ${pct(p.part, 0)} des symboles de couleur lancés à ce tour\n\nCartes (${part(t)}) :\n${plusLancees(t, p.x)}`)}"><span class="cpt-pc">${pct(p.part, 0)}</span></span>`).join("")}</span>
       <span class="cpt-n">${nb}</span>
     </div>`;
   }).join("");
