@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(ICI), "atelier"))
 
 import articles  # noqa: E402
 import courriel  # noqa: E402
+import pages  # noqa: E402
 import serveur  # noqa: E402
 
 APPLI = "https://app.atelier-mtg.com"
@@ -556,6 +557,50 @@ class EssaisPages(unittest.TestCase):
         self.assertEqual(serveur.refaire_pages(self.reglages), 1)
         self.assertIn("<title>Kels : deck Commander Dimir, par joueur</title>", self.lire("joueur", "kels", "index.html"))
         self.assertIn("partage.jpg?v=", self.lire("joueur", "kels", "index.html"))
+
+    def test_bracket_du_jour(self):
+        """Une page partagée avant les règles du 14 décembre 2026 (combos à 2 cartes permises en bracket 3) : refaite, elle
+        montre le bracket d'aujourd'hui, partout (onglet, en-tête, description, page du pseudo)."""
+        h, _ = self.connecter()
+        d = donnees("Deck Kels")
+        combo = {"cartes": ["Saffi Eriksdotter", "Karmic Guide"], "produit": ["Infinite death triggers"]}
+        d["api"]["/api/decks/Deck Kels/bracket"] = {
+            "estime": 3, "raisons": ["3 combos infinies à 2 cartes : à ne pas sortir en début de partie"],
+            "gc": ["Aura Shards"], "tours": [], "mld": [],
+            "spellbook": {"banned": [], "combos": [combo, {"cartes": ["A", "B", "C"]}], "massLandDenial": [], "extraTurn": []}}
+        d["api"]["/api/decks/Deck Kels"].update(bracket=3, bracket_raisons=["ancienne raison"])
+        self.partager(h, pseudo="joueur", d=d)
+        page = self.lire("joueur", "kels", "donnees.js")
+        p = json.loads(page[len("window.PARTAGE = "):].rstrip().rstrip(";"))
+        self.assertEqual(p["api"]["/api/decks/Deck Kels/bracket"]["estime"], 4)
+        self.assertEqual(p["api"]["/api/decks/Deck Kels/bracket"]["raisons"], ["1 combo infinie à 2 cartes (aucune en bracket 3)"])
+        self.assertEqual(p["api"]["/api/decks/Deck Kels"]["bracket"], 4)
+        self.assertIn(", bracket 4 :", self.lire("joueur", "kels", "index.html"))
+        self.assertIn('"bracket":4', self.lire("joueur", "donnees.js"))
+        # la page d'avant (écrite avec l'ancien chiffre) : refaite au déploiement, avec la page du pseudo et la base
+        with open(os.path.join(self.pages, "joueur", "kels", "donnees.js"), "w", encoding="utf-8") as f:
+            f.write(page.replace('"estime":4', '"estime":3').replace('"bracket":4', '"bracket":3'))
+        base = serveur.Base(self.reglages["base"])
+        with base.session() as s:
+            s.faire("UPDATE partages SET resume = REPLACE(resume, ?, ?)", '"bracket": 4', '"bracket": 3')
+        serveur.refaire_pages(self.reglages)
+        self.assertIn(", bracket 4 :", self.lire("joueur", "kels", "index.html"))
+        self.assertIn('"bracket":4', self.lire("joueur", "donnees.js"))
+        with base.session() as s:
+            self.assertIn('"bracket": 4', s.un("SELECT resume FROM partages")[0])
+
+    def test_regles_du_bracket(self):
+        """Les règles d'atelier/bracket.py et de telephone/pages.js, une par une."""
+        sb = lambda **k: {"banned": [], "combos": [], "massLandDenial": [], "extraTurn": [], **k}   # noqa: E731
+        cas = [({"gc": []}, 2), ({"gc": ["Aura Shards"]}, 3), ({"gc": list("abcd")}, 4), ({"gc": list("abcdefg")}, 5),
+               ({"gc": ["Mana Vault"]}, 4), ({"gc": ["Mana Vault", "Mox Diamond", "Chrome Mox", "Ancient Tomb"]}, 5),
+               ({"gc": [], "tours": ["Time Warp"]}, 2), ({"gc": [], "tours": ["Time Warp", "Temporal Manipulation"]}, 4),
+               ({"gc": [], "spellbook": sb(combos=[{"cartes": ["A", "B"]}])}, 4),
+               ({"gc": [], "spellbook": sb(combos=[{"cartes": ["A", "B", "C"]}])}, 2),
+               ({"gc": [], "spellbook": sb(massLandDenial=["Armageddon"])}, 5),
+               ({"gc": ["Aura Shards"], "spellbook": sb(banned=["Mana Crypt"])}, None)]
+        for b, attendu in cas:
+            self.assertEqual(pages.bracket_du_jour(b)[0], attendu, b)
 
     def test_sans_pages(self):
         del self.reglages["pages"]

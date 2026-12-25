@@ -935,20 +935,28 @@ def refaire_pages(reglages):
         if any(partis):
             pages.ecrire_sitemap(cfg, s.tous("SELECT c.pseudo, p.slug, p.maj FROM partages p JOIN comptes c "
                                              "ON c.id = p.compte WHERE p.visibilite = 'public'"))
-        lignes = s.tous("SELECT c.pseudo, p.deck, p.slug, p.resume, p.visibilite FROM partages p "
+        lignes = s.tous("SELECT c.pseudo, p.compte, p.deck, p.slug, p.resume, p.visibilite FROM partages p "
                         "JOIN comptes c ON c.id = p.compte ORDER BY p.maj DESC")
-    for pseudo, deck, slug, resume, visibilite in lignes:
+    nouveaux = []                       # les résumés refaits (bracket selon les règles du jour : pages.bracket_du_jour)
+    for pseudo, compte, deck, slug, resume, visibilite in lignes:
         try:
             d = pages.relire(cfg, pseudo, slug)
             jpg = os.path.join(cfg.dossier, pseudo, slug, "partage.jpg")
             image = open(jpg, "rb").read() if os.path.exists(jpg) else None
-            pages.ecrire_deck(cfg, pseudo, slug, deck, d, image, (d.get("reglages") or {}).get("budget"),
-                              indexer=visibilite == "public")
+            _, r = pages.ecrire_deck(cfg, pseudo, slug, deck, d, image, (d.get("reglages") or {}).get("budget"),
+                                     indexer=visibilite == "public")
+            if json.dumps(r, ensure_ascii=False) != resume:
+                resume = json.dumps(r, ensure_ascii=False)
+                nouveaux.append((resume, compte, deck))
         except (OSError, ValueError) as e:
             print(f"{pseudo}/{slug} : {e}")
         par_pseudo.setdefault(pseudo, [])
         if visibilite == "public":
             par_pseudo[pseudo].append((deck, slug, json.loads(resume)))
+    if nouveaux:                        # la page du pseudo, refaite au prochain partage, part des mêmes
+        with base.session() as s:
+            for resume, compte, deck in nouveaux:
+                s.faire("UPDATE partages SET resume = ? WHERE compte = ? AND deck = ?", resume, compte, deck)
     for pseudo, decks in par_pseudo.items():
         pages.ecrire_pseudo(cfg, pseudo, decks)
     cfg_articles = reglage_articles(reglages)                 # les articles, et leur section sur l'accueil tout neuf

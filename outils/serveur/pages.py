@@ -33,6 +33,9 @@ COULEURS = {"": "incolore", "W": "mono-blanc", "U": "mono-bleu", "B": "mono-noir
             "BG": "Golgari", "WR": "Boros", "UG": "Simic", "WUB": "Esper", "UBR": "Grixis", "BRG": "Jund", "WRG": "Naya",
             "WUG": "Bant", "WBG": "Abzan", "WUR": "Jeskai", "UBG": "Sultai", "WBR": "Mardu", "URG": "Temur", "WUBRG": "5 couleurs"}
 JAVASCRIPT = re.compile(r"^[\s\x00-\x1f]*(javascript|vbscript)\s*:", re.I)
+# Game Changers de « mana rapide permanent » (atelier/bracket.py › RAPIDE)
+RAPIDE = {"Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault",
+          "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"}
 
 
 class Reglages:
@@ -207,6 +210,48 @@ def _page_jouer(cfg, dossier, v_donnees):
     _ecrire(os.path.join(dossier, "jouer", "index.html"), t)
 
 
+def bracket_du_jour(b):
+    """(estime, raisons) d'après les règles du moment (les mêmes qu'atelier/bracket.py › bracket et telephone/pages.js ›
+    bracket), à partir des comptes que la page garde : Game Changers, combos à 2 cartes de Commander Spellbook, tours
+    supplémentaires, destruction de terrains. Une page garde les chiffres du jour où elle a été partagée : refaite à chaque
+    déploiement (serveur.refaire_pages), elle suit les règles qui changent (14 décembre 2026 : les combos à 2 cartes
+    passent en bracket 4)."""
+    sb = b.get("spellbook") if isinstance(b.get("spellbook"), dict) else None
+    gc, tours, mld = list(b.get("gc") or []), list(b.get("tours") or []), list((sb or {}).get("massLandDenial") or b.get("mld") or [])
+    rapides = [n for n in gc if n in RAPIDE]
+    combos2 = [c for c in (sb or {}).get("combos") or [] if isinstance(c, dict) and len(c.get("cartes") or []) <= 2]
+    raisons = []
+    if sb and sb.get("banned"):
+        return None, [f"carte bannie en Commander : {', '.join(sb['banned'])}"]
+    if len(gc) > 6 or len(rapides) > 3 or mld:
+        estime = 5
+        if len(gc) > 6:
+            raisons.append(f"{len(gc)} Game Changers (6 au plus en bracket 4)")
+        if len(rapides) > 3:
+            raisons.append(f"{len(rapides)} cartes de mana rapide (3 au plus en bracket 4) : {', '.join(rapides)}")
+        if mld:
+            raisons.append("destruction massive de terrains : " + ", ".join(mld))
+    elif len(gc) > 3 or rapides or combos2 or len(tours) > 1:
+        estime = 4
+        if len(gc) > 3:
+            raisons.append(f"{len(gc)} Game Changers (3 au plus en bracket 3)")
+        if rapides:
+            raisons.append(f"mana rapide (aucun en bracket 3) : {', '.join(rapides)}")
+        if combos2:
+            raisons.append(f"{len(combos2)} combo{'s' if len(combos2) > 1 else ''} infinie{'s' if len(combos2) > 1 else ''} à 2 cartes (aucune en bracket 3)")
+        if len(tours) > 1:
+            raisons.append(f"{len(tours)} cartes de tours supplémentaires (une au plus en bracket 3)")
+    elif gc:
+        estime = 3
+        raisons.append(f"{len(gc)} Game Changer{'s' if len(gc) > 1 else ''} : {', '.join(gc)}")
+    else:
+        estime = 2
+        raisons.append("aucun Game Changer, aucune combo infinie à 2 cartes : bracket 2 (ou 1 si le deck est très décontracté)")
+    if tours and estime < 4:
+        raisons.append(f"tour supplémentaire : {', '.join(tours)} (un seul)")
+    return estime, raisons
+
+
 def ecrire_deck(cfg, pseudo, slug, deck, donnees, image=None, budget=None, indexer=True):
     """La page d'un deck. donnees : {deck, date, api, comparer, version} (partage.capturer) ; image : le JPEG ;
     indexer : False pour une page non répertoriée. Renvoie (url, resume) : resume pour la page du pseudo (sans les
@@ -218,6 +263,10 @@ def ecrire_deck(cfg, pseudo, slug, deck, donnees, image=None, budget=None, index
         raise ValueError("Données du deck incomplètes.")
     api.pop(f"/api/decks/{deck}/achats", None)                          # ce qu'on possède n'est jamais public
     b = api.get(f"/api/decks/{deck}/bracket") or {}
+    if isinstance(b, dict) and "gc" in b:              # le bracket selon les règles du jour : onglet, en-tête, description
+        b["estime"], b["raisons"] = bracket_du_jour(b)
+        # l'en-tête le montre une fois le deck analysé par Spellbook (pages.js › page, app.bracket_resume)
+        d["bracket"], d["bracket_raisons"] = (b["estime"], b["raisons"]) if b.get("spellbook") else (None, [])
     dossier, url = _dans(cfg, pseudo, slug), f"{cfg.url}{pseudo}/{slug}/"
     titre = str(d.get("titre") or deck.removeprefix("Deck "))
     cmds = [str(c) for c in d.get("commandants") or []]
