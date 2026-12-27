@@ -2070,29 +2070,51 @@
     }
     await majSlugs();
   }
-  // une page publique suit son deck : renommé (elle garde son adresse), supprimé (retirée), modifié ici (republiée peu
-  // après la dernière modification, tant que l'appli est ouverte) ; au démarrage, les decks qui n'ont pas encore la leur
-  const aRepublier = new Set();
-  let minuteurPartage = null;
+  // une page publique suit son deck, aussitôt : renommé (elle garde son adresse), supprimé (retirée), modifié ici
+  // (republiée dès la fin de la série de modifications, avec l'analyse de Spellbook de la nouvelle liste : le bracket
+  // compte ses combos). L'appli mise en arrière-plan : tout de suite ; fermée avant ou sans réseau : à la prochaine
+  // ouverture (pagesEnRetard : deck modifié ici après sa page)
+  const aRepublier = new Set(), ATTENTE_PARTAGE = 1500;
+  const publiees = new Map();                         // deck : sa page d'ici (empreinte, niveau) au dernier envoi réussi
+  let minuteurPartage = null, republication = Promise.resolve();
   async function suivrePartage(x) {
     try {
       const p = await lePartage().partages();
       if (x.op === "renommer") { if (p[x.ancien]) await lePartage().renommer(x.ancien, x.nouveau); aRepublier.add(x.nouveau); }
       else if (x.op === "retirer" && p[x.deck]) await lePartage().retirer(x.deck);
       else if (x.op === "modifie") for (const id of x.decks) aRepublier.add(id);
-      if (aRepublier.size) { clearTimeout(minuteurPartage); minuteurPartage = setTimeout(republier, x.vite ? 3000 : 20000); }
+      if (aRepublier.size) { clearTimeout(minuteurPartage); minuteurPartage = setTimeout(republier, ATTENTE_PARTAGE); }
     } catch (_) { /* pas de réseau : la page sera refaite plus tard */ }
   }
-  async function republier() {
+  function republier() {
+    clearTimeout(minuteurPartage);
     const l = [...aRepublier];
     aRepublier.clear();
-    const ids = new Set(PAGES.decksDe((await depot()).fichiers));
-    await publier(l.filter((id) => ids.has(id))).catch(() => {});
+    republication = republication.then(async () => {      // une publication à la fois
+      const ids = new Set(PAGES.decksDe((await depot()).fichiers));
+      for (const id of l.filter((x) => ids.has(x))) {
+        const v = await visibilite(id);
+        if (v === "prive") continue;
+        await assurerSpellbook(id).catch(() => {});        // la nouvelle liste analysée, sa page refaite avec
+        await calculs;
+        const g = await BD.lire("decks/" + id).catch(() => null), page = g && `${g.empreinte}|${g.niveau}`;
+        if (page && publiees.get(id) === page) continue;   // déjà partie telle quelle
+        try {
+          await lePartage().partager([id], null, () => ({ visibilite: v, slug: slugDe(id) }));
+          if (page) publiees.set(id, page);
+        } catch (_) { /* pas de réseau : à la prochaine ouverture */ }
+      }
+      await majSlugs();
+    }).catch(() => {});
+    return republication;
   }
+  addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && aRepublier.size) republier(); });
+  // au démarrage : les decks sans page, et ceux modifiés ici après la leur (appli fermée avant l'envoi, pas de réseau)
   async function publierManquants() {
     if (!compte || !compte.pseudo) return;
-    const p = await lePartage().partages(), ids = PAGES.decksDe((await depot()).fichiers).filter((id) => !p[id]);
-    if (ids.length) suivrePartage({ op: "modifie", decks: ids, vite: true });
+    const p = await lePartage().partages(), d = await depot(), modifies = d.modifies || {};
+    const ids = PAGES.decksDe(d.fichiers).filter((id) => !p[id] || (modifies[id] || 0) > (p[id].date || 0));
+    if (ids.length) suivrePartage({ op: "modifie", decks: ids });
   }
 
   // ------------------------------------------------------------------ les pages faites ici
@@ -2291,10 +2313,12 @@
     analyses.set(id, p);
     return p;
   }
-  // en fond, les decks pas encore analysés ; la page se refait si elle montre ce deck (sauf fenêtre ouverte)
+  // en fond, les decks pas encore analysés ; la page se refait si elle montre ce deck (sauf fenêtre ouverte), et sa page
+  // publique aussi (une analyse ratée plus tôt : son bracket compte maintenant les bonnes combos)
   async function spellbookEnFond(ids) {
     for (const id of ids) {
       const r = await assurerSpellbook(id, false, true).catch(() => ({}));
+      if (r.fait && compte && compte.pseudo && ((await lePartage().partages().catch(() => ({})))[id])) suivrePartage({ op: "modifie", decks: [id] });
       const h = location.hash, deck = `#/deck/${encodeURIComponent(id)}`;
       if (r.fait && window.route && T.pret && document.querySelector("#modale")?.hidden !== false
           && (h === "#/" || h === "" || h === `${deck}/bracket` || h === `${deck}/combos`)) route();
@@ -2573,6 +2597,9 @@
       await BD.ecrire(ETAT, e);
       // à la connexion, seConnecter refait les pages une seule fois, à la fin
       if (touches.size && !enConnexion) await recalculer(null, touches, true);
+      // une liste changée ailleurs (autre appareil fermé avant d'envoyer sa page, PC) : sa page publique part d'ici
+      const listes = new Set(recus.filter((rel) => rel.endsWith("/archidekt.txt") && lus.has(rel)).map((rel) => rel.split("/")[0]));
+      if (listes.size && !enConnexion) suivrePartage({ op: "modifie", decks: [...listes] });
       if (recus.includes(REG_CARTES) && !enConnexion) await appliquerReglages(dep.fichiers[REG_CARTES]);     // changés sur un autre appareil
       if (conflits.length) setTimeout(() => planifierSauvegarde(1000));   // la liste d'en face, gardée dans l'historique, part aussi
       if (recus.includes("Réglages Atelier/pont.json")) setTimeout(() => chercherPc().catch(() => {}));   // l'Atelier d'un PC

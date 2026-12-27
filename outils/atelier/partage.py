@@ -88,7 +88,7 @@ def visibilite(deck):
 
 def changer_visibilite(deck, v):
     """Public, non répertorié ou privé : rangé dans le deck (page.json) ; privé, la page est retirée tout de suite,
-    sinon surveiller() la publie dans la minute."""
+    sinon surveiller() la publie dans les secondes qui suivent."""
     if v not in VISIBILITES:
         raise ValueError("Visibilité inconnue.")
     p = os.path.join(decks.RACINE, deck, "page.json")
@@ -442,8 +442,10 @@ def _retirer_a_la_main(deck, oui, nouveau=None):
 
 # ---------------------------------------------------------------- mise à jour automatique des pages partagées
 SURVEILLES = (decks.FICHIER, "deck.json", decks.VISUELS, "synergies.json", os.path.join(decks.VERSIONS, "versions.json"))
-CALME = 120            # secondes sans modification avant de republier : une série d'ajouts ne publie qu'une fois
-REESSAI = 900          # après un échec (pas de réseau…), nouvel essai un quart d'heure plus tard
+# une page publique suit son deck aussitôt (le bracket chez tout le monde dès qu'une carte change) : republiée quelques
+# secondes après la dernière modification
+CALME = 8              # secondes sans modification avant de republier : une série d'ajouts ne publie qu'une fois
+REESSAI = 60           # après un échec (pas de réseau…), nouvel essai une minute plus tard
 _echecs = {}           # deck : (heure, message) de la dernière mise à jour automatique ratée
 
 
@@ -493,7 +495,7 @@ def slug(deck):
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60].strip("-") or "deck"
 
 
-def surveiller(get, pause=30):
+def surveiller(get, pause=3):
     """En fond tant que l'Atelier est ouvert : relit les pages du compte, et republie celle d'un deck partagé quand on a
     fini de le modifier ici (depuis l'Atelier, le Claude de l'Atelier ou un éditeur). Les prix et les Game Changers
     sont mis à jour avant (rien n'est refait s'ils sont du jour)."""
