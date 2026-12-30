@@ -1972,17 +1972,17 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-corps figure { margin: 1.5rem 0; }
 .art-corps figure img { margin: 0 auto; }
 .art-corps figcaption { margin-top: .45rem; font-size: .85rem; color: var(--texte-2); text-align: center; }
-/* des images de cartes (Scryfall, bouton « Carte » du BO) : côte à côte, jusqu'à 4 par ligne, 2 sur téléphone */
-.art-corps figure:has(> img[src*=".scryfall.io/"]) { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; }
-.art-corps figure > img[src*=".scryfall.io/"] { width: min(240px, 100%); margin: 0;
+/* des images de cartes (Scryfall, ou notre copie atelier-mtg.com/img/ dans la page publiée : articles.py › IMAGES_CARTES ; bouton « Carte » du BO) : côte à côte, jusqu'à 4 par ligne, 2 sur téléphone */
+.art-corps figure:has(> img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"])) { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; }
+.art-corps figure > img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"]) { width: min(240px, 100%); margin: 0;
   aspect-ratio: 488 / 680; border: 0; border-radius: 4.75% / 3.5%; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
-.art-corps figure:has(> img ~ img) > img[src*=".scryfall.io/"] { width: min(240px, calc((100% - .7rem) / 2)); }
-.art-corps figure:has(> img ~ img ~ img) > img[src*=".scryfall.io/"] { width: min(240px, calc((100% - 1.4rem) / 3)); }
-.art-corps figure:has(> img ~ img ~ img ~ img) > img[src*=".scryfall.io/"] { width: calc((100% - 2.1rem) / 4); }
-.art-corps figure:has(> img[src*=".scryfall.io/"]) figcaption { flex-basis: 100%; margin-top: .1rem; }
+.art-corps figure:has(> img ~ img) > img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"]) { width: min(240px, calc((100% - .7rem) / 2)); }
+.art-corps figure:has(> img ~ img ~ img) > img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"]) { width: min(240px, calc((100% - 1.4rem) / 3)); }
+.art-corps figure:has(> img ~ img ~ img ~ img) > img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"]) { width: calc((100% - 2.1rem) / 4); }
+.art-corps figure:has(> img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"])) figcaption { flex-basis: 100%; margin-top: .1rem; }
 @media (max-width: 560px) {
-  .art-corps figure:has(> img ~ img) > img[src*=".scryfall.io/"]:nth-child(n) { width: calc((100% - .7rem) / 2); }
-  .art-corps figure > img[src*=".scryfall.io/"]:only-of-type { width: 62%; }
+  .art-corps figure:has(> img ~ img) > img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"]):nth-child(n) { width: calc((100% - .7rem) / 2); }
+  .art-corps figure > img:is([src*=".scryfall.io/"], [src*="atelier-mtg.com/img/"]):only-of-type { width: 62%; }
 }
 /* le sommaire d'un article (articles.py › _sommaire, app.js › sommaireArticle), repris de ribeaucourt.fr. Téléphone et
    écran moyen : une barre repliée, collée sous l'en-tête pendant la lecture (« › Sommaire · section en cours · 42% », un
