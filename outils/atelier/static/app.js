@@ -9503,11 +9503,18 @@ function blocCommandants(el) {
 // même commandant sur Archidekt, terrains et cailloux de mana mis de côté (le calcul : serveur/originalite.py, sur le
 // serveur des comptes, ouvert à tous). Un commandant jamais lu se lit d'abord sur Archidekt, en fond : on redemande toutes
 // les quelques secondes en montrant l'avancement. Le cercle va du rouge (comme les autres decks) au vert (très original).
+// La phrase et la couleur suivent la place du deck parmi ceux de son commandant (rang : la part des decks lus moins
+// originaux) : ses decks peuvent tous reprendre le même préconstruit, ou être tous différents. Avec trop peu de decks
+// pour un rang, son pourcentage (repères tirés de 288 decks publiés de 9 commandants).
 const API_ORIGINALITE = (() => { try { return localStorage.getItem("atelier-api"); } catch (_) { return null; } })() || "https://api.atelier-mtg.com";
-const VERDICTS_ORIGINALITE = [[90, "Votre deck est très original."], [80, "Votre deck est original."], [65, "Votre deck est assez classique."],
-  [0, "Votre deck ressemble beaucoup aux autres."]];
-function cercleOriginalite(o) {
-  const r = 52, tour = 2 * Math.PI * r, part = Math.max(0, Math.min(1, (o - 55) / 37));
+const PHRASES_ORIGINALITE = ["Votre deck est très original.", "Votre deck est original.", "Votre deck est assez classique.",
+  "Votre deck ressemble beaucoup aux autres."];
+const SEUILS_RANG = [85, 50, 20, 0], SEUILS_POURCENT = [90, 80, 65, 0];
+const verdictOriginalite = (j) => PHRASES_ORIGINALITE[j.rang != null ? SEUILS_RANG.findIndex((m) => j.rang >= m)
+  : SEUILS_POURCENT.findIndex((m) => j.originalite >= m)];
+// part : de 0 (rouge) à 1 (vert)
+function cercleOriginalite(o, part) {
+  const r = 52, tour = 2 * Math.PI * r;
   return `<div class="orig-cercle" style="--h:${Math.round(27 + 118 * part)};--hh:${Math.round(125 * part)}">
     <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="orig-fond" cx="60" cy="60" r="${r}"/>
       <circle class="orig-arc" cx="60" cy="60" r="${r}" stroke-dasharray="${(tour * o / 100).toFixed(1)} ${tour.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
@@ -9541,19 +9548,12 @@ function blocOriginalite(el) {
     const pl = (n, mot) => `${n} ${mot}${n > 1 ? (mot === "caillou" ? "x" : "s") : ""}`;
     if (j.erreur) { zone.innerHTML = `<p class="erreur">${esc(j.erreur)}</p>`; return; }
     if (!j.decks) {
-      zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(100)}<div class="orig-verdict"><p class="orig-phrase">Votre deck est très original.</p>
+      zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(100, 1)}<div class="orig-verdict"><p class="orig-phrase">Votre deck est très original.</p>
         <p>Aucun autre deck de ${esc(nomCmd)} n'est publié sur Archidekt${j.identiques ? ", à part le vôtre" : ""}.</p></div></div>`;
       return;
     }
-    // le cercle et la phrase : l'originalité, la même pour tous les commandants ; le rang la situe parmi les decks de ce
-    // commandant, souvent tous tirés du même préconstruit (un deck « assez classique » peut alors être le plus original)
-    let verdict = VERDICTS_ORIGINALITE.find(([m]) => j.originalite >= m)[1];
-    if (j.rang != null && j.rang >= 75 && j.originalite < 80) verdict = j.originalite >= 65
-      ? `Votre deck est assez classique, mais original pour un deck de ${esc(nomCmd)}.`
-      : `Votre deck ressemble beaucoup aux autres, mais moins que la plupart des decks de ${esc(nomCmd)}.`;
-    if (j.rang != null && j.rang <= 25 && j.originalite >= 80) verdict = j.originalite >= 90
-      ? `Votre deck est très original, mais moins que la plupart des decks de ${esc(nomCmd)}.`
-      : `Votre deck est original, mais moins que la plupart des decks de ${esc(nomCmd)}.`;
+    const verdict = verdictOriginalite(j);
+    const part = j.rang != null ? j.rang / 100 : Math.max(0, Math.min(1, (j.originalite - 55) / 37));
     const lus = `${j.decks} decks de ${esc(nomCmd)} lus sur Archidekt`;
     const rang = j.rang == null ? "" : (j.rang === 100 ? `Aucun des ${lus} n'est aussi original.`
       : j.rang === 0 ? `Les ${lus} sont tous plus originaux.`
@@ -9561,7 +9561,7 @@ function blocOriginalite(el) {
       + (j.autres != null ? ` Ces decks sont originaux à ${j.autres}% en moyenne.` : "");
     const proche = j.proches[0];
     const date = j.date ? new Date(j.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
-    zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(j.originalite)}
+    zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(j.originalite, part)}
         <div class="orig-verdict"><p class="orig-phrase">${verdict}</p>${rang ? `<p>${rang}</p>` : ""}</div></div>
       <ul class="an-plus">
         <li>En moyenne, un deck de ${esc(nomCmd)} joue <b>${j.moyenne}%</b> de vos cartes.</li>

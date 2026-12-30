@@ -486,7 +486,7 @@ n'utilisent que des terrains de base et des terrains utilitaires). Par ailleurs,
              "<p>Parce qu'un deck monocolore se contente de terrains de base et de terrains utilitaires, tandis que cet "
              "outil sert uniquement à optimiser les terrains produisant plusieurs couleurs.</p>"),
         ]),
-    # le calcul : serveur/originalite.py (sur le serveur des comptes), les seuils du verdict : app.js › VERDICTS_ORIGINALITE
+    # le calcul : serveur/originalite.py (sur le serveur des comptes), les seuils du verdict : app.js › SEUILS_RANG, SEUILS_POURCENT
     "originalite": dict(
         methode=f"""
 <p>L'outil compare votre liste aux decks du même commandant publiés sur {lien("Archidekt", ARCHIDEKT)}. Il prend les 30
@@ -503,20 +503,21 @@ chercher un terrain comptent, car ce sont de vrais choix.</p>
 qu'un deck en joue 22, il vous ressemble à 40%. Votre originalité est 100 moins votre ressemblance moyenne avec les
 decks lus. À 85%, un deck pris au hasard joue en moyenne 15% de vos cartes.</p>
 <p>Pour situer ce chiffre, chacun des decks lus est comparé aux autres de la même façon. L'outil dit ensuite quelle part
-d'entre eux est moins originale que le vôtre, et quelle est leur originalité moyenne. Le cercle et la phrase suivent ces
-repères :</p>
+d'entre eux est moins originale que le vôtre, et quelle est leur originalité moyenne. C'est cette place qui donne la
+phrase et la couleur du cercle :</p>
 <ul>
-<li><strong>90% et plus</strong> : très original ;</li>
-<li><strong>80 à 89%</strong> : original ;</li>
-<li><strong>65 à 79%</strong> : assez classique ;</li>
-<li><strong>moins de 65%</strong> : votre deck ressemble beaucoup aux autres.</li>
+<li><strong>plus original que 85% des decks ou plus</strong> : très original ;</li>
+<li><strong>plus original que la moitié</strong> : original ;</li>
+<li><strong>plus original que 20%</strong> : assez classique ;</li>
+<li><strong>en dessous</strong> : votre deck ressemble beaucoup aux autres.</li>
 </ul>
-<p>Ces repères viennent de 288 decks publiés pour 9 commandants, comparés chacun aux autres decks de son commandant. La
-moitié de ces decks dépassait 79%, et un quart dépassait 87%.</p>
-<p>Les decks d'un commandant sorti dans un préconstruit récent reprennent souvent ce préconstruit, presque tel quel. Ils
-se ressemblent alors beaucoup entre eux, et un deck assez classique peut être le plus original de son commandant. La
-phrase le dit dans ce cas, et l'inverse aussi : un deck original peut l'être moins que la plupart des decks d'un
-commandant que chacun construit à sa façon.</p>
+<p>Le pourcentage seul ne suffit pas, car les decks d'un commandant se ressemblent plus ou moins entre eux. Un commandant
+sorti dans un préconstruit récent a surtout des decks qui reprennent ce préconstruit presque tel quel : ils sont
+originaux à 50% environ, et un deck à 78% est déjà le plus original de tous. Pour un commandant que chacun construit à
+sa façon, les decks dépassent souvent 85%, et il faut aller plus loin pour se démarquer.</p>
+<p>Avec moins de 10 decks à comparer, l'outil ne peut pas situer le vôtre. La phrase suit alors le pourcentage :
+très original à partir de 90%, original à partir de 80%, assez classique à partir de 65%. Ces repères viennent de 288
+decks publiés pour 9 commandants, dont la moitié dépassait 79%.</p>
 <h3>Ce que l'outil montre en plus</h3>
 <p>Sous le cercle, l'outil liste vos cartes que les autres jouent le plus, avec la part des decks qui les ont. Ce sont
 les premières à regarder si vous voulez un deck plus original. Il liste aussi les cartes que personne d'autre ne joue,
