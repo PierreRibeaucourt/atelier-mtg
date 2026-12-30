@@ -220,6 +220,8 @@ ICONES = {
     "liste": '<path d="M9 6h11M9 12h11M9 18h11"/>' + "".join(POINT.format(4.5, y) for y in (6, 12, 18)),
     "bracket": '<path d="M12 21s7-3.3 7-9.2V5.6L12 3 5 5.6v6.2C5 17.7 12 21 12 21z"/>',
     "stats": '<path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-6"/>',
+    "etincelle": ('<path d="M10 6c.5 4 2.5 6 6.5 6.5-4 .5-6 2.5-6.5 6.5-.5-4-2.5-6-6.5-6.5 4-.5 6-2'
+                  '.5 6.5-6.5z"/><path d="M18 3v5M15.5 5.5h5"/>'),
     "plus": '<path d="M12 5v14M5 12h14"/>',                     # une question fréquente : le + tourne en × à l'ouverture
 }
 
@@ -269,6 +271,11 @@ OUTILS = [
              titre="Quels terrains mettre dans son deck Commander",
              description=("Collez votre deck Commander : l'outil propose ses terrains dans votre budget, ou les échanges qui "
                           "améliorent sa base de mana. Gratuit, sans compte.")),
+        dict(bloc="originalite", adresse="originalite-de-deck", nom="Originalité d'un deck", ico="etincelle",
+             ligne="Comparé aux decks du même commandant.",
+             titre="Mon deck Commander est-il original ? Calculer son originalité",
+             description=("Collez votre deck Commander : l'outil le compare aux decks publiés du même commandant, sans les "
+                          "terrains ni les cailloux de mana, et donne son pourcentage d'originalité. Gratuit, sans compte.")),
     ]),
 ]
 # leurs images de partage (og:image) : dans les captures (SOURCE_CAPTURES), faites par outils/images_outils.py ; la page
@@ -286,8 +293,8 @@ def images_outils():
 
 
 TITRE_OUTILS = "Outils gratuits pour construire un deck Commander"
-DESCRIPTION_OUTILS = ("Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse et le bracket d'un deck : "
-                      "les outils de l'Atelier MTG, gratuits et sans compte.")
+DESCRIPTION_OUTILS = ("Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse, le bracket et "
+                      "l'originalité d'un deck : les outils de l'Atelier MTG, gratuits et sans compte.")
 # Les écrans du site au téléphone, en bas, comme dans l'appli (app.js › ECRANS_APPLI) : [écran, libellé, icône, adresse,
 # pour qui (« » : tous, « en-compte » : connecté, « hors-compte » : visiteur)]. Connecté : ceux de l'appli, les articles
 # restent sur son accueil ; visiteur : la présentation, les outils, les articles et la recherche.

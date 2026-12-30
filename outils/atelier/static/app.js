@@ -315,6 +315,7 @@ const ICONES = {
   outils: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   montagne: '<path d="m2.5 19 6.5-11 4 6.5 2.5-3.5 6 8z"/>',
   maison: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/>',
+  etincelle: '<path d="M10 6c.5 4 2.5 6 6.5 6.5-4 .5-6 2.5-6.5 6.5-.5-4-2.5-6-6.5-6.5 4-.5 6-2.5 6.5-6.5z"/><path d="M18 3v5M15.5 5.5h5"/>',
 };
 const ico = (nom) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nom] || ""}</svg>`;
 $$("[data-ico]").forEach((el) => el.insertAdjacentHTML("afterbegin", ico(el.dataset.ico)));
@@ -377,6 +378,7 @@ const OUTILS_SITE = [
   { adresse: "analyse-de-deck", nom: "Analyse d'une liste", ico: "liste", ligne: "Rôles, Game Changers, prix." },
   { adresse: "bracket-de-deck", nom: "Bracket d'un deck", ico: "bracket", ligne: "Son bracket, et pourquoi." },
   { adresse: "terrains-de-deck", nom: "Terrains d'un deck", ico: "stats", ligne: "Les terrains à mettre ou à changer." },
+  { adresse: "originalite-de-deck", nom: "Originalité d'un deck", ico: "etincelle", ligne: "Comparé aux decks du même commandant." },
 ];
 // un outil dans une liste (accueil ; leur page, site_atelier.py › outils, écrit les mêmes)
 const lienOutil = (o) => `<a class="outil-lien" href="${esc(o.lien || OUTILS_URL + o.adresse + "/")}"><span class="outil-ico">${ico(o.ico)}</span>
@@ -9497,8 +9499,102 @@ function blocCommandants(el) {
   chargerCommandants().then((d) => { D = d; dessiner(); }).catch((e) => { zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`; });
 }
 
+// ---- « Originalité d'un deck » (article « Créer un deck Commander original ») : la liste comparée aux decks publics du
+// même commandant sur Archidekt, terrains et cailloux de mana mis de côté (le calcul : serveur/originalite.py, sur le
+// serveur des comptes, ouvert à tous). Un commandant jamais lu se lit d'abord sur Archidekt, en fond : on redemande toutes
+// les quelques secondes en montrant l'avancement. Le cercle va du rouge (comme les autres decks) au vert (très original).
+const API_ORIGINALITE = (() => { try { return localStorage.getItem("atelier-api"); } catch (_) { return null; } })() || "https://api.atelier-mtg.com";
+const VERDICTS_ORIGINALITE = [[90, "Votre deck est très original."], [80, "Votre deck est original."], [65, "Votre deck est assez classique."],
+  [0, "Votre deck ressemble beaucoup aux autres."]];
+function cercleOriginalite(o) {
+  const r = 52, tour = 2 * Math.PI * r, part = Math.max(0, Math.min(1, (o - 55) / 37));
+  return `<div class="orig-cercle" style="--h:${Math.round(27 + 118 * part)};--hh:${Math.round(125 * part)}">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="orig-fond" cx="60" cy="60" r="${r}"/>
+      <circle class="orig-arc" cx="60" cy="60" r="${r}" stroke-dasharray="${(tour * o / 100).toFixed(1)} ${tour.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
+    <span class="orig-pct">${o}%</span><span class="orig-lib">d'originalité</span></div>`;
+}
+function blocOriginalite(el) {
+  let tour = 0;                                      // la dernière demande : une plus ancienne qui revient est ignorée
+  el.innerHTML = `<div class="bloc-titre"><label for="orig-liste">Votre liste</label>${AIDE_LISTE}</div>
+    <textarea id="orig-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Edgar Markov [Commander]&#10;1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+    <div class="analyse-actions"><button type="button" class="btn btn-accent">Comparer</button></div>
+    <div class="analyse-res" aria-live="polite"></div>`;
+  const zone = $(".analyse-res", el), bouton = $(".analyse-actions button", el), champ = $("textarea", el), titre = $(".bloc-titre", el);
+  brancherAideListe(el);
+  sourceDeck(el, { titre, champ, caches: [$(".analyse-actions", el)], decks: mesDecksAppli(), choisi: () => bouton.onclick() });
+  const demander = async (corps) => {
+    let r;
+    try {
+      r = await fetch(API_ORIGINALITE + "/originalite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+    } catch (_) { throw new Error("Le serveur ne répond pas : réessayez dans un moment."); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erreur || "Le serveur ne répond pas : réessayez dans un moment.");
+    return j;
+  };
+  const dessiner = (j, idx, nomCmd) => {
+    const nom = (n) => { const x = idx.trouver(n); return `<span class="nc" data-apercu="${esc(n)}">${esc((x && x.fr) || n)}</span>`; };
+    const pl = (n, mot) => `${n} ${mot}${n > 1 ? (mot === "caillou" ? "x" : "s") : ""}`;
+    if (j.erreur) { zone.innerHTML = `<p class="erreur">${esc(j.erreur)}</p>`; return; }
+    if (!j.decks) {
+      zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(100)}<div class="orig-verdict"><p class="orig-phrase">Votre deck est très original.</p>
+        <p>Aucun autre deck de ${esc(nomCmd)} n'est publié sur Archidekt${j.identiques ? ", à part le vôtre" : ""}.</p></div></div>`;
+      return;
+    }
+    const verdict = VERDICTS_ORIGINALITE.find(([m]) => j.originalite >= m)[1];
+    const rang = j.rang == null ? "" : j.rang >= 50 ? `Plus original que ${j.rang}% des decks de ${esc(nomCmd)} publiés sur Archidekt.`
+      : `Moins original que ${100 - j.rang}% des decks de ${esc(nomCmd)} publiés sur Archidekt.`;
+    const proche = j.proches[0], reste = j.nb_uniques - j.uniques.length;
+    const date = j.date ? new Date(j.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(j.originalite)}
+        <div class="orig-verdict"><p class="orig-phrase">${verdict}</p>${rang ? `<p>${rang}</p>` : ""}</div></div>
+      <ul class="an-plus">
+        <li>En moyenne, un deck de ${esc(nomCmd)} joue <b>${j.moyenne}%</b> de vos cartes.</li>
+        ${proche ? `<li>Le plus proche en joue <b>${proche.ressemblance}%</b>, soit ${pl(proche.communes, "carte")}.</li>` : ""}
+        ${j.courantes.length ? `<li>Vos cartes les plus jouées par les autres : ${j.courantes.map(([n, p]) => `${nom(n)} (${p}%)`).join(", ")}.</li>` : ""}
+        ${j.nb_uniques ? `<li><b>${j.nb_uniques > 1 ? `${j.nb_uniques} cartes que personne d'autre ne joue` : "1 carte que personne d'autre ne joue"}</b> : ${j.uniques.map(nom).join(", ")}${reste ? ` et ${pl(reste, "autre")}` : ""}.</li>`
+          : `<li>Chacune de vos cartes est jouée dans au moins un autre deck.</li>`}
+        ${j.identiques ? `<li>${j.identiques > 1 ? `${j.identiques} decks presque identiques au vôtre ne sont pas comptés` : "Un deck presque identique au vôtre n'est pas compté"} : sans doute le vôtre, publié sur Archidekt.</li>` : ""}
+      </ul>
+      ${j.proches.length ? `<p class="orig-sous">Les decks les plus proches</p>
+      <ol class="orig-proches">${j.proches.map((p) => `<li><b>${p.ressemblance}%</b><span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.nom || "Sans titre")}</a>${p.auteur ? ` <span class="muet">de ${esc(p.auteur)}</span>` : ""}</span></li>`).join("")}</ol>` : ""}
+      <p class="muet orig-note">Comparé ${j.decks > 1 ? `aux ${j.decks} decks complets` : "au seul deck complet"} de ${esc(nomCmd)} modifiés le plus récemment sur Archidekt${j.total > j.decks ? ` (${j.total >= 1000 ? "plus de 1\u00a0000" : sepMilliers(j.total)} publiés)` : ""}${date ? `, lus le ${date}` : ""}.
+        ${j.terrains || j.cailloux ? `Vos ${[j.terrains ? pl(j.terrains, "terrain") : "", j.cailloux ? pl(j.cailloux, "caillou") + " de mana" : ""].filter(Boolean).join(" et ")} ne comptent pas.` : ""}
+        ${j.decks < 10 ? "Il y a peu de decks à comparer : le résultat est moins sûr." : ""}</p>`;
+  };
+  bouton.onclick = async () => {
+    const lus = lireListeArticle(champ.value), ici = ++tour;
+    if (!lus.length) { zone.innerHTML = `<p class="muet">Collez d'abord une liste, une carte par ligne.</p>`; return; }
+    if (!lus.some((e) => e.cmd)) {
+      zone.innerHTML = `<p class="erreur">Indiquez le commandant dans la liste, par exemple «\u00a01 Edgar Markov [Commander]\u00a0». Le «\u00a0?\u00a0» montre les autres façons.</p>`;
+      return;
+    }
+    bouton.disabled = true;
+    zone.innerHTML = `<p class="muet">Comparaison…</p>`;
+    try {
+      const idx = await chargerGabarit(), anglais = (e) => { const x = idx.trouver(e.nom); return x ? x.nom : e.nom; };
+      const cmd = [...new Set(lus.filter((e) => e.cmd).map(anglais))].slice(0, 2);
+      const corps = { cartes: lus.filter((e) => !e.cmd).flatMap((e) => Array(Math.min(e.n, 99)).fill(anglais(e))).slice(0, 250), commandants: cmd };
+      const nomCmd = cmd.map((n) => { const x = idx.trouver(n); return (x && x.fr) || n; }).join(" + ");
+      const debut = Date.now();
+      for (;;) {
+        const j = await demander(corps);
+        if (ici !== tour) return;
+        if (!j.attente) { dessiner(j, idx, nomCmd); break; }
+        if (Date.now() - debut > 5 * 60000) throw new Error("La lecture des decks sur Archidekt prend trop de temps : réessayez dans quelques minutes.");
+        zone.innerHTML = `<p class="muet orig-attente">${j.file ? "Un autre deck est en cours de comparaison : le vôtre suit…"
+          : `Première comparaison pour ${esc(nomCmd)} : lecture des decks publiés sur Archidekt, ${j.lus} sur ${j.sur}…`}</p>
+          <progress class="orig-barre" max="${j.sur || 30}" value="${j.file ? 0 : j.lus}"></progress>`;
+        await new Promise((ok) => setTimeout(ok, 2500));
+        if (ici !== tour) return;
+      }
+    } catch (e) {
+      if (ici === tour) zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`;
+    } finally { if (ici === tour) bouton.disabled = false; }
+  };
+}
+
 const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains,
-  commandants: blocCommandants, bracket: blocBracket, suggestions: blocSuggestions };
+  commandants: blocCommandants, bracket: blocBracket, suggestions: blocSuggestions, originalite: blocOriginalite };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];

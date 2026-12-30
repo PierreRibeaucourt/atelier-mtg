@@ -2,9 +2,10 @@
 ses questions fréquentes (reprises en FAQPage dans les données structurées de la page).
 
 Ces textes décrivent les calculs d'app.js (blocCommandants, blocGabarit, blocTerrains, blocAnalyse, blocBracket,
-blocDeckTerrains) et des fichiers qui les nourrissent (commandants.py, base_telephone.py, terrains.py, bracket.py) : à
-relire quand l'un d'eux change. Les règles des brackets y sont datées (outil « bracket » et « analyse ») : à mettre à
-jour à chaque révision de Wizards, comme l'article « Évaluer la puissance de son deck ».
+blocDeckTerrains, blocOriginalite) et des fichiers qui les nourrissent (commandants.py, base_telephone.py, terrains.py,
+bracket.py, serveur/originalite.py) : à relire quand l'un d'eux change. Les règles des brackets y sont datées (outil
+« bracket » et « analyse ») : à mettre à jour à chaque révision de Wizards, comme l'article « Évaluer la puissance de
+son deck ».
 
 Écriture : [[Nom anglais|Nom français]] (ou [[Nom anglais]]) est une carte citée, montrée au survol comme dans les
 articles ; les espaces insécables de la typographie française sont posées par html(). Phrases de rédacteur, simples et
@@ -17,6 +18,7 @@ INSECABLE = "\u00a0"
 SCRYFALL = "https://scryfall.com/"
 TAGGER = "https://tagger.scryfall.com/"
 EDHREC = "https://edhrec.com/commanders"
+ARCHIDEKT = "https://archidekt.com/"
 SPELLBOOK = "https://commanderspellbook.com/"
 PLAYGROUP = "https://playgroup.gg/commander/how-many-lands"
 KARSTEN_SOURCES = ("https://www.tcgplayer.com/content/article/How-Many-Sources-Do-You-Need-to-Consistently-Cast-Your-Spells-A-2022-Update/"
@@ -483,5 +485,64 @@ n'utilisent que des terrains de base et des terrains utilitaires). Par ailleurs,
             ("Pourquoi un deck d'une seule couleur n'a-t-il aucune proposition ?",
              "<p>Parce qu'un deck monocolore se contente de terrains de base et de terrains utilitaires, tandis que cet "
              "outil sert uniquement à optimiser les terrains produisant plusieurs couleurs.</p>"),
+        ]),
+    # le calcul : serveur/originalite.py (sur le serveur des comptes), les seuils du verdict : app.js › VERDICTS_ORIGINALITE
+    "originalite": dict(
+        methode=f"""
+<p>L'outil compare votre liste aux decks du même commandant publiés sur {lien("Archidekt", ARCHIDEKT)}. Il prend les 30
+decks publics et complets (98 à 102 cartes) modifiés le plus récemment. Ce sont de vrais decks de joueurs, pas des
+moyennes : vous pouvez ouvrir les plus proches du vôtre et voir ce qu'ils font autrement.</p>
+<h3>Les cartes comparées</h3>
+<p>Chaque carte compte une fois, quel que soit le nombre d'exemplaires. Le commandant ne compte pas, puisque tous les
+decks comparés l'ont. Les terrains et les cailloux de mana non plus : ce sont les artefacts non-créatures qui donnent du
+mana, comme l'[[Sol Ring|Anneau solaire]] ou le [[Arcane Signet|Cachet d'ésotérisme]]. On les retrouve dans presque tous les decks de vos
+couleurs, et ils ne disent rien de l'idée de votre deck. Les créatures qui donnent du mana et les sorts qui vont
+chercher un terrain comptent, car ce sont de vrais choix.</p>
+<h3>Le calcul</h3>
+<p>La ressemblance avec un autre deck est la part de vos cartes qu'il joue aussi. Si l'outil compare 55 de vos cartes et
+qu'un deck en joue 22, il vous ressemble à 40%. Votre originalité est 100 moins votre ressemblance moyenne avec les
+decks lus. À 85%, un deck pris au hasard joue en moyenne 15% de vos cartes.</p>
+<p>Pour situer ce chiffre, chacun des decks lus est comparé aux autres de la même façon. L'outil dit ensuite quelle part
+d'entre eux est moins originale que le vôtre. Le cercle et la phrase suivent ces repères :</p>
+<ul>
+<li><strong>90% et plus</strong> : très original ;</li>
+<li><strong>80 à 89%</strong> : original ;</li>
+<li><strong>65 à 79%</strong> : assez classique ;</li>
+<li><strong>moins de 65%</strong> : votre deck ressemble beaucoup aux autres.</li>
+</ul>
+<p>Ces repères viennent de 288 decks publiés pour 9 commandants, comparés chacun aux autres decks de son commandant. La
+moitié de ces decks dépassait 79%, et un quart dépassait 87%.</p>
+<h3>Ce que l'outil montre en plus</h3>
+<p>Sous le cercle, l'outil liste vos cartes que les autres jouent le plus, avec la part des decks qui les ont. Ce sont
+les premières à regarder si vous voulez un deck plus original. Il liste aussi les cartes que personne d'autre ne joue,
+puis les cinq decks les plus proches du vôtre, avec un lien vers chacun.</p>
+<p>Pour un duo de commandants, l'outil garde les decks qui jouent les deux, s'il y en a au moins 10. Sinon, il compare
+aux decks du premier.</p>""",
+        faq=[
+            ("Pourquoi les terrains et les cailloux ne comptent-ils pas ?",
+             "<p>Parce qu'ils se ressemblent d'un deck à l'autre, quelle que soit l'idée du deck. Un deck Rakdos joue presque "
+             "toujours l'[[Sol Ring|Anneau solaire]], la [[Command Tower|Tour de commandement]] et plusieurs terrains bicolores. Les "
+             "compter ferait monter la ressemblance de tous les decks sans rien dire de leurs choix.</p>"),
+            ("Pourquoi la première comparaison est-elle plus longue ?",
+             "<p>La première fois qu'un commandant est comparé, l'outil lit ses decks un par un sur Archidekt. Cela prend "
+             "environ une minute. Les decks lus sont ensuite gardés 30 jours : les comparaisons suivantes pour ce "
+             "commandant sont immédiates, pour tout le monde.</p>"),
+            ("Un faible pourcentage, c'est grave ?",
+             "<p>Non. L'originalité ne mesure pas la puissance d'un deck ni le plaisir qu'il donne. Un commandant au thème "
+             "très précis pousse tout le monde vers les mêmes cartes, et un deck à 70% peut très bien être le vôtre de A à "
+             "Z. Le chiffre sert surtout à repérer les cartes que tout le monde joue, pour choisir celles que vous voulez "
+             "vraiment garder.</p>"),
+            ("Mon deck est publié sur Archidekt : est-il comparé à lui-même ?",
+             "<p>Non. Un deck qui partage au moins 90% de ses cartes avec le vôtre, dans les deux sens, est mis de côté. "
+             "L'outil le signale sous le résultat.</p>"),
+            ("Et si personne ne joue mon commandant ?",
+             "<p>S'il n'a aucun deck publié sur Archidekt, votre deck est original à 100%. Avec moins de 10 decks, l'outil "
+             "donne quand même un chiffre, mais il le dit moins sûr et ne situe pas votre deck parmi les autres.</p>"),
+            ("Comment rendre mon deck plus original ?",
+             f"<p>Regardez vos cartes que les autres jouent le plus. Pour chacune, demandez-vous si elle est indispensable "
+             f"à votre plan de jeu. Si elle ne l'est pas, cherchez une carte qui fait le même travail autrement : la "
+             f"{lien('recherche avancée', '/fr/recherche/')} trouve par exemple toutes les cartes d'un rôle dans vos "
+             f"couleurs. Les decks les plus proches du vôtre montrent aussi les choix que vous partagez avec les "
+             f"autres.</p>"),
         ]),
 }

@@ -45,6 +45,8 @@ IMAGES = {
                               ["Game Changers", "Combos", "Mana rapide"], [("bracket", 620, 70, 580)]),
     "outil-terrains-de-deck": ("Terrains d'un deck", "Les terrains à mettre ou à changer",
                                ["Votre budget", "Échanges", "Base de mana"], [("terrains", 640, 70, 640)]),
+    "outil-originalite-de-deck": ("Originalité d'un deck", "Votre deck comparé aux decks du même commandant",
+                                  ["Archidekt", "Sans les terrains", "Decks proches"], [("originalite", 640, 70, 640)]),
     "outil-recherche": ("Recherche avancée", "Toutes les cartes Magic, avec leur prix",
                         ["Couleurs", "Fonctions", "Formats", "Prix"], [("recherche", 640, 70, 640)]),
 }
