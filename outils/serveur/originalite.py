@@ -12,7 +12,8 @@ Le calcul (comme « Decks similaires » de Magic-Ville, retourné) : les cartes 
 sans son ou ses commandants, ses terrains ni ses cailloux (artefacts non-créatures qui produisent du mana). La
 ressemblance avec un autre deck : la part de vos cartes comparées qu'il joue aussi. L'originalité : 100 moins la
 ressemblance moyenne avec les decks lus. Son rang : la part des decks lus moins originaux qu'elle (chacun comparé aux
-autres de la même façon). S'ajoutent les decks les plus proches, les cartes que la plupart jouent aussi et celles que
+autres de la même façon), avec leur originalité moyenne (autres) : les decks d'un commandant récent reprennent souvent son
+préconstruit, et un deck assez classique peut être le plus original de son commandant. S'ajoutent les decks les plus proches, les cartes que la plupart jouent aussi et celles que
 personne d'autre ne joue. Un deck lu presque identique à la liste (IDENTIQUE) est mis de côté : c'est sans doute le
 sien, publié sur Archidekt. Un pseudo d'Archidekt qui est une adresse e-mail n'est pas montré.
 
@@ -45,7 +46,7 @@ ABANDON = 10 * 60                # une lecture sans nouvelles depuis ce temps es
 ECHEC = 10 * 60                  # après un échec, Archidekt n'est pas relu avant ce temps
 DELAI = 20                       # secondes, pour une lecture
 CARTES_MIN = 15                  # cartes comparées au moins (sinon la liste est trop courte pour conclure)
-PROCHES, COURANTES, UNIQUES = 5, 6, 8
+PROCHES, COURANTES = 5, 6        # decks proches et cartes courantes montrés ; les cartes uniques le sont toutes
 MAX_CARTES = 250                 # cartes acceptées dans une liste
 IDENTIQUE = 0.9                  # un deck lu qui a 90% de ses cartes comparées en commun avec la liste, et l'inverse : le même
 RANG_MIN = 10                    # decks lus qu'il faut pour situer la liste parmi eux (rang)
@@ -269,7 +270,7 @@ def comparer(cartes, commandants, lus, fiche):
     if len(vos) < CARTES_MIN:
         return dict(res, erreur=f"Il faut au moins {CARTES_MIN} cartes hors terrains et cailloux pour comparer le deck.")
     if not decks:
-        return dict(res, originalite=100, moyenne=0, proches=[], courantes=[], uniques=sorted(vos)[:UNIQUES],
+        return dict(res, originalite=100, moyenne=0, proches=[], courantes=[], uniques=sorted(vos),
                     nb_uniques=len(vos))
     hors = lambda d: {n for n in d["cartes"] if not natures.get(n)} - cmd - set(d["cmd"])
     jeux = [(d, hors(d)) for d in decks]
@@ -278,7 +279,7 @@ def comparer(cartes, commandants, lus, fiche):
     jeux = [(d, a) for d, a in jeux if d not in identiques]
     res["identiques"] = len(identiques)
     if not jeux:
-        return dict(res, decks=0, originalite=100, moyenne=0, proches=[], courantes=[], uniques=sorted(vos)[:UNIQUES],
+        return dict(res, decks=0, originalite=100, moyenne=0, proches=[], courantes=[], uniques=sorted(vos),
                     nb_uniques=len(vos))
     sims, dans = [], {n: 0 for n in vos}
     for d, autres in jeux:
@@ -289,7 +290,7 @@ def comparer(cartes, commandants, lus, fiche):
     moyenne = sum(s for s, _, _ in sims) / len(sims)
     originalite_ = round(100 * (1 - moyenne))
     # son rang : l'originalité de chaque deck lu face aux autres, calculée de même
-    rang = None
+    rang = autres_moyenne = None
     if len(jeux) >= RANG_MIN:
         autres_o = []
         for i, (_, a) in enumerate(jeux):
@@ -298,14 +299,21 @@ def comparer(cartes, commandants, lus, fiche):
                 autres_o.append(round(100 * (1 - sum(r) / len(r))))
         if len(autres_o) >= RANG_MIN:
             rang = round(100 * sum(1 if o < originalite_ else 0.5 if o == originalite_ else 0 for o in autres_o) / len(autres_o))
+            autres_moyenne = round(sum(autres_o) / len(autres_o))
     sims.sort(key=lambda x: -x[0])
     courantes = sorted(((n, k / len(jeux)) for n, k in dans.items() if k), key=lambda x: (-x[1], x[0]))
     uniques = sorted(n for n, k in dans.items() if not k)
-    return dict(res, decks=len(jeux), originalite=originalite_, moyenne=round(100 * moyenne), rang=rang,
+    # les cartes montrées : leur image, leur nom français et leur prix, pour le survol (pas citées dans l'article, la page
+    # ne les connaît pas)
+    montrees = [n for n, _ in courantes[:COURANTES]] + uniques
+    apercus = {n: dict(fr=str(f[n].get("fr") or ""), image=str(f[n].get("image") or ""), prix=f[n].get("prix"),
+                       foil=f[n].get("foil") is True)
+               for n in montrees if (f.get(n) or {}).get("image")}
+    return dict(res, decks=len(jeux), originalite=originalite_, moyenne=round(100 * moyenne), rang=rang, autres=autres_moyenne, apercus=apercus,
                 proches=[dict(nom=d["nom"], auteur="" if "@" in d["auteur"] else d["auteur"], url=URL_DECK.format(d["id"]),
                               maj=d["maj"], ressemblance=round(100 * s), communes=k) for s, k, d in sims[:PROCHES]],
                 courantes=[[n, round(100 * p)] for n, p in courantes[:COURANTES]],
-                uniques=uniques[:UNIQUES], nb_uniques=len(uniques))
+                uniques=uniques, nb_uniques=len(uniques))
 
 
 def valider(d):

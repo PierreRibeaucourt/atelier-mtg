@@ -8433,7 +8433,7 @@ function blocAnalyse(el) {
     const min = [0, 1, 2, 3, 4].find((i) => nbGc <= lim[i] && nbRapides <= limR[i]);
     const bracket = min <= 1 ? "1 ou 2 possibles" : `${min + 1} au minimum`;
     const prix = cartes.reduce((s, c) => s + c.x.prix * c.n, 0);
-    const nomCarte = (c) => `<span class="nc" data-apercu="${esc(c.x.nom)}">${esc(c.x.fr || c.x.nom)}</span>`;
+    const nomCarte = (c) => `<span class="nc" data-apercu="${esc(c.x.nom)}"${c.x.img ? ` data-image="${esc(imageScryfall(c.x.img))}"` : ""}>${esc(c.x.fr || c.x.nom)}</span>`;
     zone.innerHTML = `<p class="an-resume">${total} carte${total > 1 ? "s" : ""}${total !== 100 ? ` <span class="muet">(un deck Commander en compte 100)</span>` : ""}</p>
       ${segmentsStyle(st)}
       <div class="art-tableau"><table class="an-table"><thead><tr><th>Rôle</th><th>Deck</th><th>Repère</th><th></th></tr></thead>
@@ -9532,7 +9532,12 @@ function blocOriginalite(el) {
     return j;
   };
   const dessiner = (j, idx, nomCmd) => {
-    const nom = (n) => { const x = idx.trouver(n); return `<span class="nc" data-apercu="${esc(n)}">${esc((x && x.fr) || n)}</span>`; };
+    // une carte montrée : son image au survol, envoyée par le serveur (l'article ne la cite pas, la page ne la connaît pas)
+    const nom = (n) => {
+      const x = idx.trouver(n), a = (j.apercus || {})[n], fr = (a && a.fr) || (x && x.fr) || n;
+      const survol = a && a.image ? ` data-image="${esc(a.image)}" data-legende="${esc(`${fr === n ? fr : n} — ${prixRch(a)}`)}"${(a.prix || 0) > BUDGET ? ' data-cher="1"' : ""}` : "";
+      return `<span class="nc" data-apercu="${esc(n)}"${survol}>${esc(fr)}</span>`;
+    };
     const pl = (n, mot) => `${n} ${mot}${n > 1 ? (mot === "caillou" ? "x" : "s") : ""}`;
     if (j.erreur) { zone.innerHTML = `<p class="erreur">${esc(j.erreur)}</p>`; return; }
     if (!j.decks) {
@@ -9540,10 +9545,21 @@ function blocOriginalite(el) {
         <p>Aucun autre deck de ${esc(nomCmd)} n'est publié sur Archidekt${j.identiques ? ", à part le vôtre" : ""}.</p></div></div>`;
       return;
     }
-    const verdict = VERDICTS_ORIGINALITE.find(([m]) => j.originalite >= m)[1];
-    const rang = j.rang == null ? "" : j.rang >= 50 ? `Plus original que ${j.rang}% des decks de ${esc(nomCmd)} publiés sur Archidekt.`
-      : `Moins original que ${100 - j.rang}% des decks de ${esc(nomCmd)} publiés sur Archidekt.`;
-    const proche = j.proches[0], reste = j.nb_uniques - j.uniques.length;
+    // le cercle et la phrase : l'originalité, la même pour tous les commandants ; le rang la situe parmi les decks de ce
+    // commandant, souvent tous tirés du même préconstruit (un deck « assez classique » peut alors être le plus original)
+    let verdict = VERDICTS_ORIGINALITE.find(([m]) => j.originalite >= m)[1];
+    if (j.rang != null && j.rang >= 75 && j.originalite < 80) verdict = j.originalite >= 65
+      ? `Votre deck est assez classique, mais original pour un deck de ${esc(nomCmd)}.`
+      : `Votre deck ressemble beaucoup aux autres, mais moins que la plupart des decks de ${esc(nomCmd)}.`;
+    if (j.rang != null && j.rang <= 25 && j.originalite >= 80) verdict = j.originalite >= 90
+      ? `Votre deck est très original, mais moins que la plupart des decks de ${esc(nomCmd)}.`
+      : `Votre deck est original, mais moins que la plupart des decks de ${esc(nomCmd)}.`;
+    const lus = `${j.decks} decks de ${esc(nomCmd)} lus sur Archidekt`;
+    const rang = j.rang == null ? "" : (j.rang === 100 ? `Aucun des ${lus} n'est aussi original.`
+      : j.rang === 0 ? `Les ${lus} sont tous plus originaux.`
+      : j.rang >= 50 ? `Plus original que ${j.rang}% des ${lus}.` : `Moins original que ${100 - j.rang}% des ${lus}.`)
+      + (j.autres != null ? ` Ces decks sont originaux à ${j.autres}% en moyenne.` : "");
+    const proche = j.proches[0];
     const date = j.date ? new Date(j.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
     zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(j.originalite)}
         <div class="orig-verdict"><p class="orig-phrase">${verdict}</p>${rang ? `<p>${rang}</p>` : ""}</div></div>
@@ -9551,7 +9567,7 @@ function blocOriginalite(el) {
         <li>En moyenne, un deck de ${esc(nomCmd)} joue <b>${j.moyenne}%</b> de vos cartes.</li>
         ${proche ? `<li>Le plus proche en joue <b>${proche.ressemblance}%</b>, soit ${pl(proche.communes, "carte")}.</li>` : ""}
         ${j.courantes.length ? `<li>Vos cartes les plus jouées par les autres : ${j.courantes.map(([n, p]) => `${nom(n)} (${p}%)`).join(", ")}.</li>` : ""}
-        ${j.nb_uniques ? `<li><b>${j.nb_uniques > 1 ? `${j.nb_uniques} cartes que personne d'autre ne joue` : "1 carte que personne d'autre ne joue"}</b> : ${j.uniques.map(nom).join(", ")}${reste ? ` et ${pl(reste, "autre")}` : ""}.</li>`
+        ${j.nb_uniques ? `<li><b>${j.nb_uniques > 1 ? `${j.nb_uniques} cartes que personne d'autre ne joue` : "1 carte que personne d'autre ne joue"}</b> : ${j.uniques.map(nom).join(", ")}.</li>`
           : `<li>Chacune de vos cartes est jouée dans au moins un autre deck.</li>`}
         ${j.identiques ? `<li>${j.identiques > 1 ? `${j.identiques} decks presque identiques au vôtre ne sont pas comptés` : "Un deck presque identique au vôtre n'est pas compté"} : sans doute le vôtre, publié sur Archidekt.</li>` : ""}
       </ul>

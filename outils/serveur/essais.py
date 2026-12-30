@@ -1321,7 +1321,8 @@ class EssaisOriginalite(unittest.TestCase):
         self.assertEqual((j["moyenne"], j["originalite"], j["rang"]), (36, 64, None))      # trop peu de decks pour un rang
         self.assertEqual(j["courantes"][0], ["Carte 0", 50])
         self.assertEqual(j["nb_uniques"], 6)                    # Carte 16 à 19, Skullclamp, Sea Gate Restoration
-        self.assertIn("Skullclamp", j["uniques"])
+        self.assertEqual(len(j["uniques"]), 6)                  # toutes montrées
+        self.assertEqual(j["apercus"], {})                      # la base d'essai n'a pas d'images
         self.assertEqual(j["proches"][0]["url"], "https://archidekt.com/decks/1")
         self.assertEqual([p["auteur"] for p in j["proches"]], ["a", ""])                  # pas d'adresse e-mail montrée
 
@@ -1332,9 +1333,12 @@ class EssaisOriginalite(unittest.TestCase):
                  for i in range(6)]
         decks += [dict(id=10 + i, nom=str(i), auteur="", maj="", cmd=["X"], cartes=[f"Autre {i}-{k}" for k in range(20)])
                   for i in range(6)]
-        fiche = lambda noms: {}
+        fiche = lambda noms: {n: dict(image="https://atelier-mtg.com/img/" + n, fr="Fr " + n, prix=1) for n in noms if n.startswith("Neuve")}
         r = self.o.comparer([f"Neuve {k}" for k in range(20)], ["X"], dict(decks=decks), fiche)
+        self.assertEqual(len(r["apercus"]), 20)                     # les cartes montrées, pour le survol
+        self.assertEqual(r["apercus"]["Neuve 3"]["fr"], "Fr Neuve 3")
         self.assertEqual((r["originalite"], r["rang"]), (100, 75))   # plus original que les 6 copies, autant que les 6 autres
+        self.assertEqual(r["autres"], 82)                             # les copies à 64%, les autres à 100%
         r = self.o.comparer(noyau, ["X"], dict(decks=decks), fiche)
         self.assertEqual(r["rang"], 0)
 

@@ -503,7 +503,8 @@ chercher un terrain comptent, car ce sont de vrais choix.</p>
 qu'un deck en joue 22, il vous ressemble à 40%. Votre originalité est 100 moins votre ressemblance moyenne avec les
 decks lus. À 85%, un deck pris au hasard joue en moyenne 15% de vos cartes.</p>
 <p>Pour situer ce chiffre, chacun des decks lus est comparé aux autres de la même façon. L'outil dit ensuite quelle part
-d'entre eux est moins originale que le vôtre. Le cercle et la phrase suivent ces repères :</p>
+d'entre eux est moins originale que le vôtre, et quelle est leur originalité moyenne. Le cercle et la phrase suivent ces
+repères :</p>
 <ul>
 <li><strong>90% et plus</strong> : très original ;</li>
 <li><strong>80 à 89%</strong> : original ;</li>
@@ -512,6 +513,10 @@ d'entre eux est moins originale que le vôtre. Le cercle et la phrase suivent ce
 </ul>
 <p>Ces repères viennent de 288 decks publiés pour 9 commandants, comparés chacun aux autres decks de son commandant. La
 moitié de ces decks dépassait 79%, et un quart dépassait 87%.</p>
+<p>Les decks d'un commandant sorti dans un préconstruit récent reprennent souvent ce préconstruit, presque tel quel. Ils
+se ressemblent alors beaucoup entre eux, et un deck assez classique peut être le plus original de son commandant. La
+phrase le dit dans ce cas, et l'inverse aussi : un deck original peut l'être moins que la plupart des decks d'un
+commandant que chacun construit à sa façon.</p>
 <h3>Ce que l'outil montre en plus</h3>
 <p>Sous le cercle, l'outil liste vos cartes que les autres jouent le plus, avec la part des decks qui les ont. Ce sont
 les premières à regarder si vous voulez un deck plus original. Il liste aussi les cartes que personne d'autre ne joue,
