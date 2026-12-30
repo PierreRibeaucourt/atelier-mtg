@@ -1208,6 +1208,9 @@ button.aller-item { width: 100%; border: 0; background: none; font: inherit; col
 :root[data-theme="light"] img.cap-sombre, :root[data-theme="dark"] img.cap-clair { display: none !important; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) img.cap-sombre { display: none !important; } }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) img.cap-clair { display: none !important; } }
+/* un schéma d'article en deux largeurs (serveur/articles.py) : cap-etroit sur téléphone, cap-large sur ordinateur */
+@media (max-width: 699.98px) { img.cap-large { display: none !important; } }
+@media (min-width: 700px) { img.cap-etroit { display: none !important; } }
 .ap-ecran.e1 { left: 400px; top: -44px; filter: brightness(.78); }     /* en diagonale, jusqu'au bord de l'écran */
 .ap-ecran.e2 { left: 200px; top: 108px; filter: brightness(.9); }
 .ap-ecran.e3 { left: 0; top: 262px; }

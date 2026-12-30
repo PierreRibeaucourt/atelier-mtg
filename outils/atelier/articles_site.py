@@ -120,7 +120,7 @@ class _Texte(HTMLParser):
         elif tag == "figure":
             self._vider()
             self.figure = []
-        elif tag == "img" and a.get("alt") and "cap-clair" not in cls:
+        elif tag == "img" and a.get("alt") and "cap-clair" not in cls and "cap-large" not in cls:   # une seule version
             if self.figure is not None:
                 self.figure.append(a["alt"])
             else:

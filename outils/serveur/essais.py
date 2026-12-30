@@ -779,6 +779,11 @@ class EssaisArticles(unittest.TestCase):
         self.assertIn('<img src="https://atelier-mtg.com/a.webp" alt="" class="cap-sombre">', a["contenu"])
         self.assertIn('<img src="https://atelier-mtg.com/b.webp" alt="Capture" class="cap-clair">', a["contenu"])
         self.assertIn('<img src="https://cards.scryfall.io/normal/c.jpg" alt="">', a["contenu"])
+        # et en deux largeurs (téléphone, ordinateur) : les deux classes restent, une de chaque sorte
+        a = self.poster(titre="Captures larges", contenu='<figure><img class="cap-etroit cap-sombre x" src="https://atelier-mtg.com/a.webp">'
+                        '<img class="cap-large cap-clair cap-sombre" src="https://atelier-mtg.com/b.webp"></figure>').json["article"]
+        self.assertIn('<img src="https://atelier-mtg.com/a.webp" alt="" class="cap-sombre cap-etroit">', a["contenu"])
+        self.assertIn('<img src="https://atelier-mtg.com/b.webp" alt="" class="cap-clair cap-large">', a["contenu"])
         # une image à la une du BO (JPEG) : sa taille, lue dans le fichier, part dans le partage
         jpeg = (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xc0\x00\x11\x08"
                 + struct.pack(">HH", 900, 1600) + b"\x03" + b"\x00" * 9 + b"\xff\xd9")

@@ -243,10 +243,12 @@ def _attrs(n, cfg):
         for k in ("width", "height"):
             if re.fullmatch(r"\d{1,5}", a.get(k, "")):
                 r[k] = a[k]
-        # une capture en deux versions : celle du thème du lecteur seulement (style.css, comme sur l'accueil)
-        theme = [c for c in a.get("class", "").split() if c in ("cap-sombre", "cap-clair")]
-        if theme:
-            r["class"] = theme[0]
+        # une capture en deux versions : celle du thème du lecteur seulement (style.css, comme sur l'accueil) ; et en deux
+        # largeurs : cap-etroit (téléphone) et cap-large (ordinateur), l'une ou l'autre selon la largeur de l'écran
+        classes = a.get("class", "").split()
+        garde = [next((c for c in classes if c in paire), None) for paire in (("cap-sombre", "cap-clair"), ("cap-etroit", "cap-large"))]
+        if any(garde):
+            r["class"] = " ".join(c for c in garde if c)
         return r
     if n.tag == "span":
         nom = a.get("data-apercu", "").strip()
