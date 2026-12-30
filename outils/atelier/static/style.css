@@ -710,6 +710,27 @@ button.puce-dispo:hover { border-color: var(--accent); color: var(--accent); }
 .chat-tete { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .6rem .8rem; border-bottom: 1px solid var(--bord); }
 .chat-tete .chat-choix { min-width: 0; flex: 0 1 auto; font-weight: 600; text-overflow: ellipsis; }
 .chat-tete > div { display: flex; align-items: center; gap: .2rem; flex-shrink: 0; }
+.chat-modele-btn { white-space: nowrap; }
+/* le menu du modèle et de l'effort (comme celui de Claude Code) : la liste, « Plus de modèles », le curseur d'effort */
+.chat-menu { min-width: 250px; }
+.chat-menu button { justify-content: space-between; }
+.chat-menu button[aria-checked="true"] { font-weight: 600; }
+.chat-menu-nom .muet { font-weight: 400; }
+.chat-menu-plus { color: var(--texte-2); }
+.chat-menu-plus .ico { transition: transform .15s; }
+.chat-menu-plus.ouvert .ico { transform: rotate(180deg); }
+.chat-effort { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .45rem .7rem; }
+.chat-effort-piste { display: flex; flex-shrink: 0; padding: 2px; border-radius: 999px; background: var(--surface-2); }
+.chat-menu .chat-effort-piste button { width: 1.2rem; height: 1.2rem; padding: 0; gap: 0; justify-content: center; border-radius: 0; }
+.chat-menu .chat-effort-piste button:hover { background: transparent; }
+.chat-menu .chat-effort-piste button.plein, .chat-menu .chat-effort-piste button.plein:hover { background: var(--accent); }
+.chat-menu .chat-effort-piste button:first-child { border-radius: 999px 0 0 999px; }
+.chat-menu .chat-effort-piste button.curseur { border-radius: 0 999px 999px 0; }
+.chat-menu .chat-effort-piste button.curseur:first-child { border-radius: 999px; }
+.chat-effort-piste button::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--texte-2); }
+.chat-effort-piste button:not(.plein):hover::before { background: var(--texte); }
+.chat-effort-piste button.plein::before { background: var(--accent-texte); opacity: .75; }
+.chat-effort-piste button.curseur::before { width: .9rem; height: .9rem; background: #fff; opacity: 1; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .chat-fil { flex: 1; overflow: auto; padding: .8rem; display: flex; flex-direction: column; gap: .6rem; }
 .msg { padding: .55rem .75rem; border-radius: 10px; max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg-moi { align-self: flex-end; background: var(--accent-doux); }

@@ -308,6 +308,7 @@ const ICONES = {
   telephone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
   imprimer: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
   coche: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
   moins: '<path d="M5 12h14"/>',
   terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7.5 9.5 3 2.5-3 2.5M13 15h4"/>',
   dossier: '<path d="M3.5 7a2 2 0 0 1 2-2h3.8l2 2.5h7.2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
@@ -7760,15 +7761,139 @@ async function retourOnglet() {
   } finally { retourOnglet.enCours = false; }
 }
 
+// ---- le modèle et l'effort de la discussion, comme le menu de Claude Code : sa liste (discussion.modeles), gardée
+// ici pour que le bouton soit juste dès son affichage ; un module d'avant 2.11 n'a pas de liste : les trois familles
+const EFFORTS = { low: "Faible", medium: "Moyen", high: "Élevé", xhigh: "Très élevé", max: "Max" };
+const MODELES_ANCIENS = ["Opus", "Sonnet", "Haiku"].map((nom) => ({ valeur: nom.toLowerCase(), nom, detail: "", plus: false, efforts: [], effort: null }));
+function lireReglage(k, defaut) {
+  try { const v = localStorage.getItem(k); return v === null ? defaut : JSON.parse(v); } catch (_) { return defaut; }
+}
+function ecrireReglage(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+function chatModeles() { return chat.modeles && chat.modeles.length ? chat.modeles : MODELES_ANCIENS; }
+function chatModele() {
+  const l = chatModeles();
+  return l.find((m) => m.valeur === chat.modele) || l.find((m) => m.valeur === "default") || l[0];
+}
+const libelleModele = (m) => (m.valeur === "default" && m.detail ? m.detail : m.nom);
+// [niveau, choisi ici] : celui choisi pour ce modèle dans l'Atelier, sinon celui réglé dans Claude Code
+function chatEffort(m = chatModele()) {
+  const c = (chat.efforts || {})[m.valeur];
+  return c && m.efforts.includes(c) ? [c, true] : [m.effort || null, false];
+}
+function effortEnvoye() { const [n, ici] = chatEffort(); return ici ? n : ""; }
+async function chargerModeles() {
+  const r = await api("/api/discussion/modeles");
+  if (!r || !Array.isArray(r.modeles)) return;     // le PC ne répond pas (le site sans lui) : la liste gardée reste
+  chat.modeles = r.modeles.length ? r.modeles : null;
+  ecrireReglage("chat-modeles", chat.modeles);
+  const b = $("#chat-modele");
+  if (b) b.textContent = libelleModele(chatModele());
+  if (!$("#chat-menu").hidden) dessinerMenuModele();
+}
+async function preparerModeles() {
+  if (chat.modeles === undefined) {
+    chat.modeles = lireReglage("chat-modeles", null);
+    const v = (() => { try { return localStorage.getItem("chat-modele"); } catch (_) { return null; } })();
+    chat.modele = v && v.startsWith('"') ? lireReglage("chat-modele", "default") : v || "default";   // avant 2.11 : sans JSON
+    chat.efforts = lireReglage("chat-efforts", {});
+    if (!$("#chat-menu")) document.body.insertAdjacentHTML("beforeend", `<div class="menu chat-menu" id="chat-menu" role="menu" hidden></div>`);
+    $("#chat-menu").addEventListener("click", cliqueMenuModele);
+    $("#chat-menu").addEventListener("keydown", toucheMenuModele);
+    const charge = chargerModeles().catch((e) => { if (e && e.statut === 404) chat.modeles = null; });   // module d'avant 2.11
+    if (!chat.modeles) await charge;                // la première fois : le bouton attend la vraie liste
+  } else chargerModeles().catch((e) => { if (e && e.statut === 404) chat.modeles = null; });
+}
+function dessinerMenuModele() {
+  const m = $("#chat-menu"), choisi = chatModele(), liste = chatModeles();
+  const ligne = (x) => `<button type="button" role="menuitemradio" aria-checked="${x === choisi}" data-modele="${esc(x.valeur)}">
+    <span class="chat-menu-nom">${esc(x.nom)}${x.detail ? ` <span class="muet">${esc(x.detail)}</span>` : ""}</span>${x === choisi ? ico("coche") : ""}</button>`;
+  const plus = liste.filter((x) => x.plus), ouvert = chat.plusOuvert || choisi.plus;
+  let h = `<div class="menu-titre">Modèle</div>${liste.filter((x) => !x.plus).map(ligne).join("")}`;
+  if (plus.length) {
+    h += `<button type="button" class="chat-menu-plus${ouvert ? " ouvert" : ""}" aria-expanded="${ouvert}">Plus de modèles${ico("chevron")}</button>`;
+    if (ouvert) h += plus.map(ligne).join("");
+  }
+  if (choisi.efforts.length) {
+    const [niv] = chatEffort(choisi), rang = choisi.efforts.indexOf(niv);
+    h += `<hr class="menu-sep"><div class="chat-effort"><span>Effort <span class="muet">(${niv ? EFFORTS[niv] : "par défaut"})</span></span>
+      <div class="chat-effort-piste" role="radiogroup" aria-label="Effort">${choisi.efforts.map((e, i) =>
+        `<button type="button" role="radio" aria-checked="${i === rang}" aria-label="${EFFORTS[e]}" title="${EFFORTS[e]}" data-effort="${e}"
+          class="${i < rang ? "plein" : i === rang ? "plein curseur" : ""}" tabindex="${i === (rang < 0 ? 0 : rang) ? 0 : -1}"></button>`).join("")}</div></div>`;
+  }
+  m.innerHTML = h;
+}
+function placerMenuModele() {
+  const m = $("#chat-menu"), r = $("#chat-modele").getBoundingClientRect();
+  m.style.maxHeight = innerHeight - 16 + "px";
+  const w = m.offsetWidth, hh = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px";
+  m.style.top = (r.bottom + 4 + hh <= innerHeight - 8 ? r.bottom + 4 : Math.max(8, innerHeight - hh - 8)) + "px";
+}
+function ouvrirMenuModele() {
+  cacherApercu();
+  fermerMenu();
+  dessinerMenuModele();
+  $("#chat-menu").hidden = false;
+  $("#chat-modele").setAttribute("aria-expanded", "true");
+  placerMenuModele();
+  const coche = $('#chat-menu [aria-checked="true"]');
+  if (coche) coche.focus({ preventScroll: true });
+}
+function fermerMenuModele() {
+  const m = $("#chat-menu");
+  if (!m || m.hidden) return;
+  m.hidden = true;
+  const b = $("#chat-modele");
+  if (b) b.setAttribute("aria-expanded", "false");
+}
+function choisirEffort(e) {
+  const m = chatModele();
+  chat.efforts = { ...chat.efforts, [m.valeur]: e };
+  ecrireReglage("chat-efforts", chat.efforts);
+  dessinerMenuModele();
+  const b = $(`#chat-menu [data-effort="${e}"]`);
+  if (b) b.focus({ preventScroll: true });
+}
+function cliqueMenuModele(ev) {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.modele) {
+    chat.modele = b.dataset.modele;
+    ecrireReglage("chat-modele", chat.modele);
+    $("#chat-modele").textContent = libelleModele(chatModele());
+    dessinerMenuModele();
+  } else if (b.classList.contains("chat-menu-plus")) {
+    chat.plusOuvert = !b.classList.contains("ouvert");
+    dessinerMenuModele();
+  } else if (b.dataset.effort) choisirEffort(b.dataset.effort);
+  placerMenuModele();
+  const f = $("#chat-menu").querySelector(b.dataset.modele ? `[data-modele="${CSS.escape(b.dataset.modele)}"]` : ".chat-menu-plus");
+  if (f && !b.dataset.effort) f.focus({ preventScroll: true });
+}
+function toucheMenuModele(ev) {
+  if (ev.key === "Escape") { ev.preventDefault(); fermerMenuModele(); $("#chat-modele").focus(); return; }
+  const e = ev.target.dataset && ev.target.dataset.effort;
+  if (e && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+    ev.preventDefault();
+    const l = chatModele().efforts, i = l.indexOf(e) + (ev.key === "ArrowRight" ? 1 : -1);
+    if (i >= 0 && i < l.length) choisirEffort(l[i]);
+  }
+}
+// le chemin du clic tel qu'au départ : un bouton du menu, redessiné entre-temps, n'est plus dans la page
+document.addEventListener("click", (ev) => {
+  if (!ev.composedPath().some((n) => n.id === "chat-menu" || n.id === "chat-modele")) fermerMenuModele();
+});
+addEventListener("resize", fermerMenuModele);
+
 async function montageChat() {
   const a = $("#chat");
+  if (!PARTAGE) await preparerModeles();
   a.innerHTML = `
     <div class="chat-tete">
       <select id="chat-discussion" class="btn btn-petit chat-choix" aria-label="Discussion"></select>
       <div>
-        <select id="chat-modele" class="btn btn-petit" title="Modèle">
-          <option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option>
-        </select>
+        <button type="button" id="chat-modele" class="btn btn-petit chat-modele-btn" aria-haspopup="true" aria-expanded="false"
+          title="Modèle">${esc(libelleModele(chatModele()))}</button>
         <button class="btn btn-petit btn-discret" id="chat-nouvelle" title="Effacer cette discussion et repartir de zéro">${ico("crayon")}Nouvelle</button>
         <button class="btn btn-petit btn-discret btn-icone" id="chat-fermer" aria-label="Fermer">${ico("fermer")}</button>
       </div>
@@ -7782,15 +7907,14 @@ async function montageChat() {
       </div>
     </div>`;
   if (PARTAGE) {                                   // page partagée : le panneau en vitrine, grisé
-    $$(".chat-tete select, #chat-nouvelle, #chat-fil, .chat-saisie", a).forEach((x) => { x.classList.add("vitrine-fond"); x.inert = true; });
+    $$(".chat-tete select, #chat-modele, #chat-nouvelle, #chat-fil, .chat-saisie", a).forEach((x) => { x.classList.add("vitrine-fond"); x.inert = true; });
     a.insertAdjacentHTML("beforeend", invitation("Discussion avec Claude",
       "Dans l'Atelier MTG, gratuit, avec un compte et le module Claude sur son PC Windows (abonnement Claude)."));
     $("#chat-fermer").onclick = () => basculeChat(false);
     chat.charge = true;
     return;
   }
-  try { $("#chat-modele").value = localStorage.getItem("chat-modele") || "opus"; } catch (_) { $("#chat-modele").value = "opus"; }
-  $("#chat-modele").onchange = (ev) => { try { localStorage.setItem("chat-modele", ev.target.value); } catch (_) {} };
+  $("#chat-modele").onclick = () => ($("#chat-menu").hidden ? ouvrirMenuModele() : fermerMenuModele());
   $("#chat-fermer").onclick = () => basculeChat(false);
   $("#chat-discussion").onchange = (ev) => choisirDiscussion(ev.target.value);
   $("#chat-nouvelle").onclick = async () => {
@@ -7900,7 +8024,8 @@ async function envoyerChat() {
   const message = t.value.trim();
   if (!message || chat.actif) return;
   try {
-    const s = await api("/api/discussion", { method: "POST", body: { message, page: pageCourante(), modele: $("#chat-modele").value, deck: chat.cle } });
+    const s = await api("/api/discussion", { method: "POST", body: { message, page: pageCourante(), modele: chatModele().valeur,
+      effort: effortEnvoye(), deck: chat.cle } });
     t.value = "";
     ajouteMessage("moi", message);
     chat.reponse = null;
@@ -7917,7 +8042,8 @@ async function envoyerChat() {
 async function compacterChat() {
   if (chat.actif || !chat.session) return;
   try {
-    const s = await api("/api/discussion/compacter", { method: "POST", body: { deck: chat.cle, modele: $("#chat-modele").value } });
+    const s = await api("/api/discussion/compacter", { method: "POST", body: { deck: chat.cle, modele: chatModele().valeur,
+      effort: effortEnvoye() } });
     chat.reponse = null;
     afficheEnCours(s);
     enBas(true);

@@ -1380,6 +1380,13 @@ def api_discussion():
                    disponible=bool(discussion.trouver_claude()), en_cours=discussion.en_cours(cle))
 
 
+@app.get("/api/discussion/modeles")
+def api_discussion_modeles():
+    """Les modèles de Claude Code et leurs niveaux d'effort, pour le menu de la discussion (discussion.modeles)."""
+    import discussion
+    return jsonify(discussion.modeles())
+
+
 @app.post("/api/discussion/nouvelle")
 def api_discussion_nouvelle():
     import discussion
@@ -1393,7 +1400,8 @@ def api_discussion_envoyer():
     Elle continue même si la page est fermée ou rechargée."""
     import discussion
     d = request.get_json()
-    return jsonify(discussion.lancer(d.get("message", ""), d.get("page", ""), d.get("modele", ""), d.get("deck", "")))
+    return jsonify(discussion.lancer(d.get("message", ""), d.get("page", ""), d.get("modele", ""), d.get("deck", ""),
+                                     effort=d.get("effort", "")))
 
 
 @app.post("/api/discussion/compacter")
@@ -1401,7 +1409,7 @@ def api_discussion_compacter():
     """/compact : Claude résume la conversation pour qu'elle coûte moins de tokens ; suivi comme une réponse."""
     import discussion
     d = request.get_json(silent=True) or {}
-    return jsonify(discussion.compacter(d.get("deck", ""), d.get("modele", "")))
+    return jsonify(discussion.compacter(d.get("deck", ""), d.get("modele", ""), d.get("effort", "")))
 
 
 @app.get("/api/discussion/en-cours")

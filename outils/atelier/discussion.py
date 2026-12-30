@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 import decks
 
@@ -124,6 +125,81 @@ def trouver_claude():
     return None
 
 
+# ---------------------------------------------------------------- modèles et effort
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+_modeles = {}                                            # programme de Claude Code → (quand, réponse de modeles())
+_verrou_modeles = threading.Lock()
+
+
+def _reglages_claude():
+    """Les réglages de Claude Code de cet utilisateur (~/.claude/settings.json), ceux de ses sessions dans VS Code."""
+    try:
+        return json.load(open(os.path.expanduser("~/.claude/settings.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _demander_modeles(exe):
+    """La liste du menu des modèles de Claude Code, demandée par la commande « initialize » de son SDK : il répond sans
+    rien envoyer à Claude, puis on l'arrête."""
+    proc = subprocess.Popen([exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"],
+                            cwd=decks.RACINE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    minuterie = threading.Timer(60, proc.kill)
+    minuterie.start()
+    try:
+        proc.stdin.write((json.dumps({"type": "control_request", "request_id": "modeles",
+                                      "request": {"subtype": "initialize"}}) + "\n").encode("utf-8"))
+        proc.stdin.flush()
+        for brut in proc.stdout:
+            try:
+                ev = json.loads(brut)
+            except ValueError:
+                continue
+            if ev.get("type") == "control_response":
+                r = ev.get("response") or {}
+                return (r.get("response") or r).get("models") or []
+        return []
+    finally:
+        minuterie.cancel()
+        proc.kill()
+
+
+def modeles():
+    """Les modèles qu'offre Claude Code, dans l'ordre de son propre menu : [{valeur, nom, detail, plus, efforts, effort}].
+    valeur : ce qu'on passe à --model (« default » : rien) ; plus : rangé sous « Plus de modèles » ; efforts : les niveaux
+    qu'il accepte ; effort : celui réglé dans Claude Code pour lui (None : aucun). Gardée une heure (une mise à jour de
+    l'extension change de programme, donc de liste)."""
+    exe = trouver_claude()
+    if not exe:
+        return dict(modeles=[])
+    with _verrou_modeles:
+        q = _modeles.get(exe)
+        if q and time.time() - q[0] < 3600:
+            return q[1]
+        try:
+            brut = _demander_modeles(exe)
+        except OSError:
+            brut = []
+        reg = _reglages_claude()
+        par_modele = reg.get("modelSettings") or {}
+        noms = {m.get("resolvedModel"): m.get("displayName") for m in brut if m.get("value") != "default"}
+        liste = []
+        for m in brut:
+            v, resolu = m.get("value"), m.get("resolvedModel")
+            if not v:
+                continue
+            efforts = [x for x in (m.get("supportedEffortLevels") or []) if x in EFFORTS] if m.get("supportsEffort") else []
+            effort = (par_modele.get(resolu) or {}).get("effortLevel") or reg.get("effortLevel")
+            liste.append(dict(valeur=v, nom="Par défaut" if v == "default" else m.get("displayName") or v,
+                              detail=noms.get(resolu, "") if v == "default" else "", plus=bool(m.get("overflow")),
+                              efforts=efforts, effort=effort if effort in efforts else None))
+        rep = dict(modeles=liste)
+        if liste:                                         # une erreur passagère ne reste pas une heure
+            _modeles[exe] = (time.time(), rep)
+        return rep
+
+
 # ---------------------------------------------------------------- historique d'une discussion
 def chemin_etat(cle=""):
     """cle = dossier du deck (« Deck Sefris »), ou "" pour la discussion générale."""
@@ -186,8 +262,9 @@ def en_cours(cle=""):
                     erreur=j.get("erreur", ""), actives=[k for k, x in _jobs.items() if x["actif"]])
 
 
-def lancer(message, page="", modele="", cle="", mode=""):
-    """Démarre la réponse de Claude en tâche de fond et rend la main tout de suite. mode="compact" : /compact."""
+def lancer(message, page="", modele="", cle="", mode="", effort=""):
+    """Démarre la réponse de Claude en tâche de fond et rend la main tout de suite. mode="compact" : /compact.
+    modele, effort : ceux du menu de la discussion (vides : ceux réglés dans Claude Code)."""
     exe = trouver_claude()
     if not exe:
         raise RuntimeError("Claude Code introuvable : installe l'extension Claude Code de VS Code, ou le programme « claude ».")
@@ -202,12 +279,12 @@ def lancer(message, page="", modele="", cle="", mode=""):
         if (_jobs.get(cle) or {}).get("actif"):
             raise RuntimeError("Claude répond déjà dans cette discussion : attends la fin de la réponse (ou arrête-la).")
         j = _jobs[cle] = dict(actif=True, mode=mode, etapes=[], erreur="", proc=None, arret=False)
-    threading.Thread(target=_travail, args=(j, exe, message, page, modele, cle), daemon=True).start()
+    threading.Thread(target=_travail, args=(j, exe, message, page, modele, cle, effort), daemon=True).start()
     return en_cours(cle)
 
 
-def compacter(cle="", modele=""):
-    return lancer("", modele=modele, cle=cle, mode="compact")
+def compacter(cle="", modele="", effort=""):
+    return lancer("", modele=modele, cle=cle, mode="compact", effort=effort)
 
 
 def arreter(cle=""):
@@ -218,9 +295,9 @@ def arreter(cle=""):
             j["proc"].terminate()
 
 
-def _travail(j, exe, message, page, modele, cle):
+def _travail(j, exe, message, page, modele, cle, effort=""):
     try:
-        for ev in _envoyer(j, exe, message, page, modele, cle):
+        for ev in _envoyer(j, exe, message, page, modele, cle, effort):
             with _verrou:
                 if ev["type"] in ("texte", "outil"):
                     _ajouter(j["etapes"], ev["type"], ev["texte"], ev.get("id"))
@@ -271,15 +348,17 @@ def _historique(messages):
     return texte if len(texte) <= HISTORIQUE_MAX else "[…]\n" + texte[-HISTORIQUE_MAX:]
 
 
-def _envoyer(j, exe, message, page, modele, cle):
+def _envoyer(j, exe, message, page, modele, cle, effort=""):
     """Générateur d'événements : dict(type=texte|outil|fin|erreur, ...). Les étapes s'accumulent dans j["etapes"]."""
     e = lire_etat(cle)
     compact = j["mode"] == "compact"
     cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
            "--permission-mode", "acceptEdits", "--allowedTools", OUTILS_PERMIS, "--disallowedTools", OUTILS_INTERDITS,
            "--append-system-prompt", consigne(cle)]
-    if modele:
+    if modele and modele != "default":                    # « Par défaut » : le modèle réglé dans Claude Code
         cmd += ["--model", modele]
+    if effort in EFFORTS:
+        cmd += ["--effort", effort]
     avant = list(e["messages"])                              # la discussion jusqu'ici, sans ce message
     if compact:
         texte_envoye = message
