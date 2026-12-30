@@ -9609,8 +9609,100 @@ function blocOriginalite(el) {
   };
 }
 
+// ---- « Ce que savent faire vos couleurs » (article « Les couleurs en Commander ») : dans les couleurs choisies, le nombre
+// de cartes de chaque fonction parmi les plus jouées (couleurs.py), comparé aux autres combinaisons d'autant de couleurs ;
+// sans couleur choisie, les cinq couleurs côte à côte. Toucher une fonction déplie 4 de ses cartes et le lien vers les autres.
+const FC_FONCTIONS = { ramp: ["Ramp", "fn=ramp"], pioche: ["Pioche", "fn=pioche"], removal: ["Removal ciblé", "fn=spot"],
+  contresorts: ["Contresorts", "fn=contresort"], balayages: ["Rase-board", "fn=balayage"], tuteurs: ["Tuteurs", "fn=tuteur"],
+  recursion: ["Récursion", "fn=recursion"], protection: ["Protection", "fn=protection"] };
+const FC_TOUT = { ramp: "Toutes les cartes de ramp", pioche: "Toutes les cartes de pioche", removal: "Tout le removal ciblé",
+  contresorts: "Tous les contresorts", balayages: "Tous les rase-board", tuteurs: "Tous les tuteurs", recursion: "Toute la récursion",
+  protection: "Toute la protection" };
+const NOMS_IDENTITES = { W: "Blanc", U: "Bleu", B: "Noir", R: "Rouge", G: "Vert", WU: "Azorius", UB: "Dimir", BR: "Rakdos",
+  RG: "Gruul", WG: "Selesnya", WB: "Orzhov", UR: "Izzet", BG: "Golgari", WR: "Boros", UG: "Simic", WUB: "Esper", UBR: "Grixis",
+  BRG: "Jund", WRG: "Naya", WUG: "Bant", WBG: "Abzan", WUR: "Jeskai", UBG: "Sultai", WBR: "Mardu", URG: "Temur",
+  UBRG: "Quatre couleurs sans blanc", WBRG: "Quatre couleurs sans bleu", WURG: "Quatre couleurs sans noir",
+  WUBG: "Quatre couleurs sans rouge", WUBR: "Quatre couleurs sans vert", WUBRG: "Cinq couleurs" };
+const FC_PAIRS = { 1: "aux autres couleurs", 2: "aux autres paires de couleurs", 3: "aux autres combinaisons de trois couleurs",
+  4: "aux autres combinaisons de quatre couleurs" };
+// une fonction est un point fort à 1,3 fois la moyenne des combinaisons d'autant de couleurs, un point faible à 0,6 fois
+const FC_FORT = 1.3, FC_FAIBLE = 0.6;
+let donneesCouleurs = null;
+const chargerCouleurs = () => donneesCouleurs || (donneesCouleurs = indexBase().then((idx) => {
+  if (!idx.couleurs) throw new Error("L'outil n'est pas encore disponible : réessayez dans quelques heures.");
+  return fichierBase(idx.couleurs);
+}).catch((e) => { donneesCouleurs = null; throw e; }));
+function blocForcesCouleurs(el) {
+  let d = null, ouvert = "", montre = "";
+  el.innerHTML = `<div class="coul-tete">${choixCouleurs()}</div><div class="coul-corps" aria-live="polite"><p class="muet">Chargement…</p></div>`;
+  const tete = $(".coul-tete", el), corps = $(".coul-corps", el);
+  brancherCouleurs(tete);
+  // ce que vaut chaque fonction de ces couleurs face aux combinaisons d'autant de couleurs : [nombre, part de la moyenne, part du plus fourni]
+  const mesures = (c) => d.f.map((_, j) => {
+    const pairs = Object.keys(d.n).filter((s) => s.length === c.length).map((s) => d.n[s][j]);
+    const moy = pairs.reduce((a, b) => a + b, 0) / pairs.length, n = d.n[c][j];
+    return [n, moy ? n / moy : 1, Math.max(...pairs) ? n / Math.max(...pairs) : 0];
+  });
+  const niveau = (r) => (r >= FC_FORT ? 4 : r >= 1.1 ? 3 : r > 0.85 ? 2 : r > FC_FAIBLE ? 1 : 0);
+  const carteEx = (i) => {
+    const x = d.c[i], img = imageScryfall(x[2]);
+    return `<span class="gab-carte" data-image="${esc(img)}"><img src="${esc(img)}" alt="${esc(x[1] || x[0])}" width="488" height="680" loading="lazy"></span>`;
+  };
+  const volet = (c, k) => {
+    const ids = (d.e[c] || {})[k] || [];
+    return `<li class="gab-volet coul-volet">${ids.length ? `<div class="gab-ex">${[0, 1, 2, 3].map((i) => (ids[i] != null ? carteEx(ids[i])
+      : `<span class="gab-carte vide"></span>`)).join("")}</div>` : `<p class="muet petit">Aucune carte à moins de 2 € dans ces couleurs.</p>`}
+      <a class="gab-tout" href="${esc(lienRechercheArticle(FC_FONCTIONS[k][1] + "&prixmax=2"))}">${FC_TOUT[k]}<span class="gab-pips">${[...c]
+      .map(symbole).join("")}</span><span class="gab-fleche">→</span></a></li>`;
+  };
+  // sans couleur choisie : les cinq couleurs, une ligne par fonction ; toucher une couleur la choisit
+  const matrice = () => {
+    const m = [..."WUBRG"].map((k) => mesures(k));
+    return `<table class="coul-matrice"><caption>Les cinq couleurs, fonction par fonction</caption><thead><tr><th></th>${[..."WUBRG"]
+      .map((k) => `<th scope="col"><button type="button" data-k="${k}" title="${NOMS_IDENTITES[k]}">${symbole(k)}</button></th>`).join("")}</tr></thead>
+      <tbody>${d.f.map((f, j) => `<tr><th scope="row">${f === "removal" ? "Removal" : FC_FONCTIONS[f][0]}</th>${m.map((x, i) => `<td class="coul-n${niveau(x[j][1])}"
+      title="${esc(`${NOMS_IDENTITES["WUBRG"[i]]} : ${x[j][0]} cartes`)}">${x[j][0]}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      <p class="coul-note muet petit">Nombre de cartes parmi les ${d.top.toLocaleString("fr-FR")} les plus jouées en Commander (classement EDHREC).
+      Plus la case est colorée, plus la couleur est fournie. Choisissez vos couleurs pour voir leurs cartes.</p>`;
+  };
+  const profil = (c) => {
+    const m = mesures(c), cmd = d.m[c] || 0;
+    const lignes = d.f.map((k, j) => {
+      const [n, r, part] = m[j], tag = c.length < 5 && r >= FC_FORT ? "fort" : c.length < 5 && r <= FC_FAIBLE ? "faible" : "";
+      return `<li data-f="${k}" tabindex="0" role="button" aria-expanded="${k === ouvert}" class="${k === ouvert ? "ouvert" : ""}">
+        <span class="coul-lib">${FC_FONCTIONS[k][0]}</span><span class="coul-jauge"><i class="coul-n${c.length < 5 ? niveau(r) : 2}"
+        style="width:${Math.max(2, Math.round(100 * part))}%"></i></span><b>${n}</b>
+        <span class="coul-tag ${tag}">${tag === "fort" ? "Point fort" : tag === "faible" ? "Point faible" : ""}</span>${CHEVRON_ROLE}</li>
+        ${k === ouvert ? volet(c, k) : ""}`;
+    }).join("");
+    return `<p class="coul-resume"><b>${NOMS_IDENTITES[c]}</b><span class="gab-pips">${[...c].map(symbole).join("")}</span>
+      <span class="muet">· ${cmd} commandant${cmd > 1 ? "s" : ""}</span></p><ul class="coul-liste">${lignes}</ul>
+      <p class="coul-note muet petit">Nombre de cartes de ces couleurs parmi les ${d.top.toLocaleString("fr-FR")} les plus jouées en Commander
+      (classement EDHREC), sans les cartes incolores, que tous les decks peuvent jouer. ${c.length < 5
+        ? `Les barres comparent ces couleurs ${FC_PAIRS[c.length]}.` : "Cinq couleurs : toutes les cartes sont à vous."}</p>`;
+  };
+  const dessiner = () => {
+    const c = couleursArticle();
+    for (const b of $$("[data-k]", tete)) { b.classList.toggle("actif", c.includes(b.dataset.k)); b.setAttribute("aria-pressed", c.includes(b.dataset.k)); }
+    if (!d) return;
+    if (montre === `${c}|${ouvert}`) return;
+    montre = `${c}|${ouvert}`;
+    corps.innerHTML = c ? profil(c) : matrice();
+    for (const b of $$(".coul-matrice [data-k]", corps)) b.onclick = () => majPrefArticle({ couleurs: b.dataset.k });
+    for (const li of $$("[data-f]", corps)) {
+      const basculer = () => { ouvert = ouvert === li.dataset.f ? "" : li.dataset.f; dessiner(); };
+      li.onclick = basculer;
+      li.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); basculer(); $(`[data-f="${li.dataset.f}"]`, corps)?.focus(); } };
+    }
+  };
+  chargerCouleurs().then((x) => { d = x; dessiner(); })
+    .catch((e) => { corps.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`; });
+  document.addEventListener("pref-article", dessiner);
+}
+
 const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains,
-  commandants: blocCommandants, bracket: blocBracket, suggestions: blocSuggestions, originalite: blocOriginalite };
+  commandants: blocCommandants, bracket: blocBracket, suggestions: blocSuggestions, originalite: blocOriginalite,
+  "forces-couleurs": blocForcesCouleurs };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];

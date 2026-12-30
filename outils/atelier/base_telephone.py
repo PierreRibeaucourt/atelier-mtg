@@ -188,8 +188,11 @@ def ecrire(b, dossier):
     import terrains
     import commandants
     t = _gz(terrains.donnees(b, roles, _illustration)) if roles is not None else None
+    import couleurs
     cm = _gz(commandants.donnees(b, roles, _illustration)) if roles is not None else None
-    for cle, g in (("gabarit", gabarit(b, roles)), ("exemples", exemples(b, roles)), ("terrains", t), ("commandants", cm)):
+    co = _gz(couleurs.donnees(b, roles, _illustration)) if roles is not None else None
+    for cle, g in (("gabarit", gabarit(b, roles)), ("exemples", exemples(b, roles)), ("terrains", t), ("commandants", cm),
+                   ("couleurs", co)):
         if g:
             index[cle] = f"{cle}-{hashlib.sha1(g).hexdigest()[:12]}.json.gz"
             with open(os.path.join(dossier, index[cle]), "wb") as f:
