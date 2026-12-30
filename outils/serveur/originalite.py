@@ -253,7 +253,7 @@ def comparer(cartes, commandants, lus, fiche):
     fiche(noms) : {nom: {type, texte}} des noms connus. Le résultat de l'outil (voir le haut du fichier)."""
     cmd = {c for c in commandants if c}
     noms = sorted({c for c in cartes if c and c not in cmd})
-    decks = lus["decks"]
+    decks = lus["decks"][:DECKS]        # les plus récents ; un cache plus fourni ne change pas la comparaison
     if len(cmd) > 1:                    # un duo : ses decks à lui, s'il y en a assez
         meme = [d for d in decks if cmd <= set(d["cmd"])]
         decks = meme if len(meme) >= 10 else decks

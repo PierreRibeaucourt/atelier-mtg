@@ -1341,6 +1341,9 @@ class EssaisOriginalite(unittest.TestCase):
         self.assertEqual(r["autres"], 82)                             # les copies à 64%, les autres à 100%
         r = self.o.comparer(noyau, ["X"], dict(decks=decks), fiche)
         self.assertEqual(r["rang"], 0)
+        # toujours DECKS decks au plus, même si le cache en a plus
+        r = self.o.comparer(noyau, ["X"], dict(decks=decks * 4), fiche)
+        self.assertEqual(r["decks"], self.o.DECKS)
 
     def test_refus(self):
         self.assertEqual(self.c.post("/originalite", json={"cartes": ["Carte 1"], "commandants": []}).status_code, 400)
