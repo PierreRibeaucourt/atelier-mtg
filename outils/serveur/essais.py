@@ -1264,5 +1264,85 @@ class EssaisMtgpics(unittest.TestCase):
         self.assertEqual(r["cartes"]["Sol Ring"]["date"], 1765000000)
 
 
+class EssaisOriginalite(unittest.TestCase):
+    """L'outil « Originalité d'un deck » (originalite.py) : sans réseau, les decks d'Archidekt déjà lus."""
+    def setUp(self):
+        import cartes
+        import originalite
+        import time
+        self.o = originalite
+        self.dossier = tempfile.mkdtemp()
+        d = lambda n, t, o="": dict(n=n, t=t, o=o, pr=[])
+        base = dict(date="2026-12-30", editions={}, cartes=[
+            d("Ormos, Archive Keeper", "Legendary Creature — Sphinx"), d("Island", "Basic Land — Island"),
+            d("Sol Ring", "Artifact", "{T}: Add {C}{C}."), d("Arcane Signet", "Artifact", "{T}: Add one mana of any color in your commander's color identity."),
+            d("Skullclamp", "Artifact — Equipment", "Equipped creature gets +1/-1. Equip {1}"),
+            d("Smothering Tithe", "Enchantment", "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this artifact: Add one mana of any color.\")"),
+            d("Sea Gate Restoration // Sea Gate, Reborn", "Sorcery // Land")] + [d(f"Carte {i}", "Instant") for i in range(40)])
+        self.cartes_sqlite = os.path.join(self.dossier, "cartes.sqlite")
+        cartes.construire(base, self.cartes_sqlite)
+        autres = lambda r: [f"Carte {i}" for i in r] + ["Sol Ring", "Island", "Smothering Tithe"]
+        decks = [dict(id=1, nom="Proche", auteur="a", maj="2026-12-01", cmd=["Ormos, Archive Keeper"], cartes=autres(range(0, 16))),
+                 dict(id=2, nom="Loin", auteur="b@exemple.fr", maj="2026-12-02", cmd=["Ormos, Archive Keeper"], cartes=autres(range(30, 40))),
+                 dict(id=3, nom="Le sien", auteur="c", maj="2026-12-03", cmd=["Ormos, Archive Keeper"],
+                      cartes=autres(range(0, 20)) + ["Skullclamp"])]
+        os.makedirs(os.path.join(self.dossier, "archidekt"))
+        with open(os.path.join(self.dossier, "archidekt", "ormos-archive-keeper.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(commandant="Ormos, Archive Keeper", total=455, lu=int(time.time()), date="2026-12-30", decks=decks), f)
+        reglages = dict(base="sqlite:///" + os.path.join(self.dossier, "essai.db"), poivre="p", origines=[APPLI],
+                        courriel={"mode": "memoire"}, mtgpics_lecture=False, mtgpics_dossier=self.dossier,
+                        archidekt_dossier=os.path.join(self.dossier, "archidekt"), cartes_sqlite=self.cartes_sqlite)
+        self.c = serveur.creer(reglages).test_client()
+
+    def tearDown(self):
+        shutil.rmtree(self.dossier, ignore_errors=True)
+
+    def test_natures(self):
+        n = self.o.nature
+        self.assertEqual(n(dict(type="Basic Land — Island")), "terrain")
+        self.assertEqual(n(dict(type="Artifact", texte="{T}: Add {C}{C}.")), "caillou")
+        self.assertEqual(n(dict(type="Artifact — Equipment", texte="Equip {1}")), "")
+        self.assertEqual(n(dict(type="Artifact Creature — Golem", texte="{T}: Add {C}.")), "")       # pas un caillou
+        self.assertEqual(n(dict(type="Artifact", texte="Create a Treasure token. (It's an artifact with \"{T}, Sacrifice "
+                                                        "this artifact: Add one mana of any color.\")")), "")
+        self.assertEqual(n(dict(type="Sorcery // Land")), "")                                     # un sort // terrain
+
+    def test_comparaison(self):
+        cartes = [f"Carte {i}" for i in range(20)] + ["Island"] * 10 + ["Sol Ring", "Arcane Signet", "Skullclamp",
+                                                                          "Sea Gate Restoration // Sea Gate, Reborn"]
+        r = self.c.post("/originalite", json={"cartes": cartes, "commandants": ["Ormos, Archive Keeper"]})
+        self.assertEqual(r.status_code, 200, r.json)
+        j = r.json
+        self.assertEqual((j["terrains"], j["cailloux"], j["comparees"], j["decks"], j["total"]), (10, 2, 22, 2, 455))
+        # « Le sien » joue 21 des 22 cartes, et rien d'autre : mis de côté ; « Proche » en joue 16, « Loin » aucune
+        self.assertEqual(j["identiques"], 1)
+        self.assertEqual([p["nom"] for p in j["proches"]], ["Proche", "Loin"])
+        self.assertEqual((j["proches"][0]["communes"], j["proches"][0]["ressemblance"]), (16, 73))
+        self.assertEqual((j["moyenne"], j["originalite"], j["rang"]), (36, 64, None))      # trop peu de decks pour un rang
+        self.assertEqual(j["courantes"][0], ["Carte 0", 50])
+        self.assertEqual(j["nb_uniques"], 6)                    # Carte 16 à 19, Skullclamp, Sea Gate Restoration
+        self.assertIn("Skullclamp", j["uniques"])
+        self.assertEqual(j["proches"][0]["url"], "https://archidekt.com/decks/1")
+        self.assertEqual([p["auteur"] for p in j["proches"]], ["a", ""])                  # pas d'adresse e-mail montrée
+
+    def test_rang(self):
+        # 12 decks : 6 copies d'un même noyau (peu originaux entre eux), 6 decks tous différents ; la liste, à part
+        noyau = [f"Carte {i}" for i in range(20)]
+        decks = [dict(id=i, nom=str(i), auteur="", maj="", cmd=["X"], cartes=noyau[:16] + [f"Seule {i}-{k}" for k in range(4)])
+                 for i in range(6)]
+        decks += [dict(id=10 + i, nom=str(i), auteur="", maj="", cmd=["X"], cartes=[f"Autre {i}-{k}" for k in range(20)])
+                  for i in range(6)]
+        fiche = lambda noms: {}
+        r = self.o.comparer([f"Neuve {k}" for k in range(20)], ["X"], dict(decks=decks), fiche)
+        self.assertEqual((r["originalite"], r["rang"]), (100, 75))   # plus original que les 6 copies, autant que les 6 autres
+        r = self.o.comparer(noyau, ["X"], dict(decks=decks), fiche)
+        self.assertEqual(r["rang"], 0)
+
+    def test_refus(self):
+        self.assertEqual(self.c.post("/originalite", json={"cartes": ["Carte 1"], "commandants": []}).status_code, 400)
+        r = self.c.post("/originalite", json={"cartes": ["Carte 1"] * 3, "commandants": ["Ormos, Archive Keeper"]})
+        self.assertIn("erreur", r.json)                     # trop peu de cartes comparées
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

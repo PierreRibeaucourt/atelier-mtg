@@ -42,8 +42,10 @@ from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 import articles
+import cartes as cartes_
 import combos_mtgpics
 import courriel
+import originalite
 import pages
 from base import Base
 
@@ -520,6 +522,32 @@ def creer(reglages):
         if lecture_mtgpics and (voir or None in r["cartes"].values()):       # pas encore lues : tout de suite
             combos_mtgpics.lancer(base, dossier_mtgpics)
         return jsonify(r)
+
+    # --- originalité d'un deck (originalite.py) : l'outil des articles, ouvert à tous -------------------------------
+    dossier_archidekt = os.path.expanduser(reglages.get("archidekt_dossier") or originalite.DOSSIER)
+    chemin_cartes = os.path.expanduser(reglages.get("cartes_sqlite") or "~/atelier-mtg-api/cartes.sqlite")
+
+    def fiches_cartes(noms):
+        res = {}
+        for i in range(0, len(noms), 400):
+            res.update(cartes_.fiches(chemin_cartes, noms[i:i + 400]))
+        return res
+
+    @app.post("/originalite")
+    def originalite_deck():
+        """{cartes: [noms anglais], commandants: [1 ou 2 noms]} -> le résultat (originalite.comparer), ou {attente: true,
+        lus, sur, file} pendant que les decks du commandant se lisent sur Archidekt, en fond : le site redemande."""
+        try:
+            noms, cmd = originalite.valider(corps())
+        except ValueError as e:
+            raise Refus(str(e)) from None
+        try:
+            e = originalite.etat(cmd[0], dossier_archidekt)
+        except originalite.Indisponible as e:
+            raise Refus(str(e), 503) from None
+        if not e["pret"]:
+            return jsonify(attente=True, lus=e["lus"], sur=e["sur"], file=e["file"])
+        return jsonify(originalite.comparer(noms, cmd, e["lus"], fiches_cartes))
 
     # --- articles du site (articles.py) : le BO de l'appli, pour les comptes rédacteurs ----------------------------
     cfg_articles = reglage_articles(reglages)
