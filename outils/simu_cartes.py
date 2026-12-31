@@ -461,6 +461,10 @@ def analyser(nom, f, permanent=True):
             d["statiques"].append(dict(s="reduction", couleur=m.group(1), autre=m.group(2), n=int(m.group(3))))
         elif re.match(r"^~ costs \{1\} less to cast for each creature on the battlefield", l):
             d["statiques"].append(dict(s="reduc_creatures"))
+        elif re.match(r"^~ costs \{1\} less to cast for each creature you control", l):
+            d["statiques"].append(dict(s="reduc_mes_creatures"))
+        elif re.match(r"^~ costs \{x\} less to cast, where x is the total power of creatures you control", l):    # Ghalta
+            d["statiques"].append(dict(s="reduc_force"))
         elif m := re.match(r"^equipped creature gets \+(\d+)/([+-]\d+)", l):
             d["statiques"].append(dict(s="equip_bonus", p=int(m.group(1)), t=int(m.group(2))))
         elif m := re.match(r"^equipped creature has ([\w, ]+)", l):

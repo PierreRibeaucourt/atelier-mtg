@@ -514,6 +514,10 @@ class Partie(Engagement):
                 g -= s["n"]
         if any(s["s"] == "reduc_creatures" for s in k["statiques"]):
             g -= len(self.creatures()) + sum(len(a.creas) for a in self.vivants())
+        if any(s["s"] == "reduc_mes_creatures" for s in k["statiques"]):
+            g -= len(self.creatures())
+        if any(s["s"] == "reduc_force" for s in k["statiques"]):
+            g -= sum(max(0, self.stats(P)[0]) for P in self.creatures())
         if self.engag and k["creature"] and "U" in k["couleurs"]:      # Monument de Kefnet
             g -= len(self.kperm("e_kefnet"))
         return max(0, g), pips
