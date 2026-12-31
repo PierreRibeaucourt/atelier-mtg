@@ -16,19 +16,24 @@ window.MOTEUR = (() => {
 
   function lireLignes(lignes) {
     const entrees = [];
-    let cmdComment = null, section = null;
+    let cmdComment = null, section = null, dansSection = 0, premierBloc = null;
     const reserve = [];
     let dernierBloc = [];
     for (const ligne of lignes) {
       let l = ligne.trim();
       if (!l) {
-        if (entrees.length) dernierBloc = [];
+        if (entrees.length) {
+          if (!premierBloc) premierBloc = entrees.slice();
+          dernierBloc = [];
+        }
+        if (section === "Commander" && dansSection) section = null;    // ManaBox : « // COMMANDER », le commandant, une ligne vide
         continue;
       }
       const s = l.match(SECTION);
       if (s) {
         const mot = s[1].toLowerCase();
         section = mot.startsWith("command") ? "Commander" : ["sideboard", "maybeboard", "considering"].includes(mot) ? "Maybeboard" : null;
+        dansSection = 0;
         continue;
       }
       if (l.startsWith("//") || l.startsWith("#")) {
@@ -63,6 +68,7 @@ window.MOTEUR = (() => {
       }
       const e = { n: parseInt(m[1], 10), nom, tags, etiquette, edition };
       entrees.push(e);
+      dansSection++;
       if (section === "Maybeboard") reserve.push(e);
       dernierBloc.push(e);
     }
@@ -74,10 +80,77 @@ window.MOTEUR = (() => {
         && somme(entrees) >= 50 && !dernierBloc.some((e) => e.tags.includes("Maybeboard"))) {
       for (const e of dernierBloc) e.tags.unshift("Commander");
     }
+    // le commandant (ou le duo) seul en tête, avant une ligne vide (certains exports de Moxfield)
+    if (!cmdComment && !aCmd() && premierBloc && premierBloc.length < entrees.length && somme(premierBloc) <= 2
+        && somme(entrees) >= 50 && !premierBloc.some((e) => e.tags.includes("Maybeboard"))) {
+      for (const e of premierBloc) e.tags.unshift("Commander");
+    }
     if (cmdComment && !aCmd()) for (const e of entrees) if (e.nom === cmdComment) e.tags.unshift("Commander");
     return entrees;
   }
-  const lire = (texte) => lireLignes(String(texte || "").split(/\r?\n/));
+
+  // les fichiers d'autres logiciels, ramenés à une liste que lireLignes comprend (decks.py › convertir, app.js ›
+  // convertirListe) : Cockatrice (.cod) et MTGO (.dek) en XML, la réserve y tenant le commandant ; Forge (.dck :
+  // « [Commander] », « 1 Nom|SET|1 ») ; XMage (lignes NAME:, AUTHOR: et LAYOUT écartées) ; Deckstats (« # !Commander ») ;
+  // MTGGoldfish, versions exactes (« 1 Nom <variante> [SET] (F) ») ; TappedOut (« (ATQ:1074) ») ; MTG Arena (« About », « Name … »)
+  const FORGE = /^\[(metadata|commander|main|sideboard|planes|schemes|conspiracy|avatar|dungeon|attractions|contraptions)\]$/i;
+  const XMAGE = /^(?:NAME|AUTHOR|LAYOUT [A-Z]+):/;
+  const GOLDFISH = /^(\d+x?\s+)(.+?)(?:\s+<[^<>]*>)?\s+\[[A-Z0-9]{2,6}\](?:\s+\([FE]\))?$/;
+  const ENTITES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  const entites = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (t, e) => (e[0] !== "#" ? ENTITES[e.toLowerCase()] || t
+    : String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))));
+  const attributs = (s) => {
+    const a = {};
+    for (const m of s.matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)) a[m[1].toLowerCase()] = entites(m[2]).trim();
+    return a;
+  };
+  function convertir(texte) {
+    const t = String(texte || "");
+    if (/^\s*</.test(t)) {
+      const deck = [], reserve = [];
+      for (const z of t.matchAll(/<zone\b([^>]*)>([\s\S]*?)<\/zone>/gi)) {                 // Cockatrice : main, side, tokens…
+        const zone = (attributs(z[1]).name || "").toLowerCase();
+        if (zone !== "main" && zone !== "side") continue;
+        for (const c of z[2].matchAll(/<card\b([^>]*?)\/?>/gi)) {
+          const a = attributs(c[1]);
+          if (a.name) (zone === "main" ? deck : reserve).push(`${parseInt(a.number, 10) || 1} ${a.name}`);
+        }
+      }
+      for (const c of t.matchAll(/<Cards\b([^>]*?)\/?>/g)) {                                    // MTGO
+        const a = attributs(c[1]);
+        if (a.name) (a.sideboard === "true" ? reserve : deck).push(`${parseInt(a.quantity, 10) || 1} ${a.name}`);
+      }
+      return deck.length || reserve.length ? ["Deck", ...deck, ...(reserve.length ? ["", "Sideboard", ...reserve] : [])].join("\n") : t;
+    }
+    const lignes = t.split(/\r?\n/), res = [];
+    const forge = lignes.some((l) => FORGE.test(l.trim()));
+    const goldfish = /\s<[^<>\n]+>\s+\[[A-Z0-9]{2,6}\]|\s\[[A-Z0-9]{2,6}\]\s+\([FE]\)\s*$/m.test(t);
+    let partie = "main", aPropos = false;
+    for (const brute of lignes) {
+      let l = brute.trim();
+      if (forge) {
+        const f = l.match(FORGE);
+        if (f) {
+          partie = f[1].toLowerCase();
+          res.push(partie === "commander" ? "Commander" : partie === "main" ? "Deck" : partie === "sideboard" ? "Sideboard" : "");
+          continue;
+        }
+        if (!["commander", "main", "sideboard"].includes(partie)) continue;            // [metadata] (Name=…), plans…
+        l = l.replace(/\|.*$/, "").replace(/\+$/, "").trim();
+      }
+      if (XMAGE.test(l)) continue;
+      if (/^about$/i.test(l)) { aPropos = true; continue; }                              // MTG Arena : « About », « Name … »
+      if (aPropos && /^name\s/i.test(l)) continue;
+      aPropos = false;
+      l = l.replace(/\s*#\s*!\s*commander\s*$/i, " *CMDR*")                                 // Deckstats
+        .replace(/\(([A-Za-z0-9]{2,6}):([\p{L}\p{N}_★-]+)\)/u, "($1) $2");                     // TappedOut
+      const g = goldfish && l.match(GOLDFISH);
+      if (g) l = g[1] + g[2];
+      res.push(l);
+    }
+    return res.join("\n");
+  }
+  const lire = (texte) => lireLignes(convertir(texte).split(/\r?\n/));
 
   const categorie = (e) => (e.tags.includes("Commander") ? "Commander" : e.tags.includes("Maybeboard") ? "Maybeboard" : e.tags[0] || "Sans catégorie");
   const ordonner = (entrees) => {
@@ -477,7 +550,7 @@ window.MOTEUR = (() => {
   const ligneHistorique = (t, ev) => JSON.stringify({ t, de: ev.de, vers: ev.vers, cartes: ev.cartes });
   const HISTORIQUE = "Classeur/historique";             // un fichier par appareil et par mois : <AAAA-MM>_<appareil>.jsonl
 
-  return { lire, lireLignes, texte, categorie, ordonner, modifier, fiche, page, resume, lireClasseur, ecrireClasseur, lienCardmarket, dossier, BASES,
+  return { lire, lireLignes, convertir, texte, categorie, ordonner, modifier, fiche, page, resume, lireClasseur, ecrireClasseur, lienCardmarket, dossier, BASES,
     CLASSEUR, cleTri, classeursDe, trierClasseurs, nomsClasseurs, cheminClasseur, nomClasseur, VERSION_ACHATS, exemplaires, possedeesDe, texteAchats, orphelines, retirerPossedees,
     etatCollection, evenements, ligneHistorique, HISTORIQUE };
 })();

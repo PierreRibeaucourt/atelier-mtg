@@ -1352,7 +1352,7 @@
   const SECTIONS = new Set(["about", "commander", "commandant", "companion", "compagnon", "deck", "main", "mainboard", "sideboard",
     "réserve", "maybeboard", "considering", "tokens"]);
   function lireListe(texte) {
-    const lignes = texte.split(/\r?\n/)
+    const lignes = MOTEUR.convertir(texte).split(/\r?\n/)
       .filter((l) => l.trim() && !/^\s*(#|\/\/)/.test(l) && !SECTIONS.has(l.trim().replace(/:$/, "").trim().toLowerCase()))
       .map((l) => (/^\s*(SB:\s*)?\d/.test(l) ? l : "1 " + l.trim()));
     const lues = new Map();
@@ -1419,7 +1419,7 @@
       const appli = texte.trimStart().startsWith("{") ? await importerAppli(texte) : null;      // un fichier de sauvegarde
       if (appli) { faits.push(...appli.decks); deja.push(...appli.deja); appli.decks.forEach((id) => pris.add(id.toLowerCase())); continue; }
       const c = lireCsv(texte);
-      if (c) texte = [...c].map(([carte, n]) => `${n} ${carte}`).join("\n");
+      texte = c ? [...c].map(([carte, n]) => `${n} ${carte}`).join("\n") : MOTEUR.convertir(texte);
       if (!MOTEUR.lireLignes(texte.split(/\r?\n/)).length) { echecs.push({ nom, erreur: "aucune carte reconnue" }); continue; }
       try {
         const { id } = await creerDeck({ nom: nomLibre(nom, pris), commandant: "", liste: texte });

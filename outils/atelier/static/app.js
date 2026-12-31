@@ -1652,7 +1652,7 @@ function modaleNouveauDeck() {
 // plusieurs decks d'un coup, exportés d'une autre appli (ManaBox, Moxfield, Archidekt…) : un fichier par deck, qui lui
 // donne son nom. Déjà montés (coché) : leurs cartes sont notées comme là, dans l'onglet Achats.
 // sur le PC, aussi le fichier « Enregistrer dans un fichier » de l'appli : tous ses decks d'un coup (decks.importer_appli)
-const CHOIX_IMPORT = `Choisir les fichiers (.txt, .csv, .dec ou .mwDeck, un par deck${PC || TELEPHONE ? ", ou la sauvegarde de l'appli" : ""})`;
+const CHOIX_IMPORT = `Choisir les fichiers (.txt, .csv, .dec, .dck, .cod…, un par deck${PC || TELEPHONE ? ", ou la sauvegarde de l'appli" : ""})`;
 // le texte d'un fichier : UTF-8, sinon Windows-1252 (les vieux formats, .dec d'Apprentice, .mwDeck de Magic Workstation)
 async function texteFichier(f) {
   const o = await f.arrayBuffer();
@@ -1661,7 +1661,7 @@ async function texteFichier(f) {
 function modaleImportDecks() {
   ouvrirModale(`
     <h2>Importer des decks</h2>
-    <label class="import-zone"><input type="file" class="fichier-cache" id="im-fichiers" multiple accept=".txt,.csv,.dec,.mwdeck,text/plain,text/csv${PC || TELEPHONE ? ",.json,application/json" : ""}">
+    <label class="import-zone"><input type="file" class="fichier-cache" id="im-fichiers" multiple accept=".txt,.csv,.dec,.mwdeck,.dck,.cod,.dek,text/plain,text/csv${PC || TELEPHONE ? ",.json,application/json" : ""}">
       ${ico("dossier")}<span id="im-choix">${CHOIX_IMPORT}</span></label>
     <label class="petit"><input type="checkbox" id="im-montes" checked> Decks déjà montés</label>
     <div id="im-res"></div>
@@ -8484,18 +8484,81 @@ function chargerGabarit() {
     return { trouver: (n) => parNom.get(cle(n)) || parNom.get(cle(String(n).replace(/\s*\/+\s*/, " // "))) || null, date: d.date };
   })().catch((e) => { indexGabarit = null; throw e; }));
 }
-// une liste de Moxfield, Archidekt, MTG Arena, MTGO, Magic-Ville (Apprentice, MWS : « 1 [set] Nom »)… : [{n, nom, cmd}] (les
-// sections « Sideboard », « Maybeboard » écartées). Le commandant comme la page du deck le trouve (moteur.js › lireLignes) :
-// section « Commander », étiquette [Commander] d'Archidekt, « SB: » de MTGO et Magic-Ville, « *CMDR* » de TappedOut,
-// « // Commandant : … », sinon 1 ou 2 cartes seules en réserve ou dans le dernier paragraphe (PB_LISTE).
+// les fichiers d'autres logiciels, ramenés à une liste que lireListeArticle comprend : la copie de moteur.js › convertir
+// (les pages des articles n'ont pas le moteur) ; Cockatrice, MTGO (.dek), Forge, XMage, Deckstats, MTGGoldfish, TappedOut
+const FORGE_LISTE = /^\[(metadata|commander|main|sideboard|planes|schemes|conspiracy|avatar|dungeon|attractions|contraptions)\]$/i;
+const XMAGE_LISTE = /^(?:NAME|AUTHOR|LAYOUT [A-Z]+):/;
+const GOLDFISH_LISTE = /^(\d+x?\s+)(.+?)(?:\s+<[^<>]*>)?\s+\[[A-Z0-9]{2,6}\](?:\s+\([FE]\))?$/;
+function convertirListe(texte) {
+  const t = String(texte || "");
+  const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  const entites = (x) => x.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => (e[0] !== "#" ? ENT[e.toLowerCase()] || m
+    : String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))));
+  const attributs = (x) => {
+    const a = {};
+    for (const m of x.matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)) a[m[1].toLowerCase()] = entites(m[2]).trim();
+    return a;
+  };
+  if (/^\s*</.test(t)) {
+    const deck = [], reserve = [];
+    for (const z of t.matchAll(/<zone\b([^>]*)>([\s\S]*?)<\/zone>/gi)) {
+      const zone = (attributs(z[1]).name || "").toLowerCase();
+      if (zone !== "main" && zone !== "side") continue;
+      for (const c of z[2].matchAll(/<card\b([^>]*?)\/?>/gi)) {
+        const a = attributs(c[1]);
+        if (a.name) (zone === "main" ? deck : reserve).push(`${parseInt(a.number, 10) || 1} ${a.name}`);
+      }
+    }
+    for (const c of t.matchAll(/<Cards\b([^>]*?)\/?>/g)) {
+      const a = attributs(c[1]);
+      if (a.name) (a.sideboard === "true" ? reserve : deck).push(`${parseInt(a.quantity, 10) || 1} ${a.name}`);
+    }
+    return deck.length || reserve.length ? ["Deck", ...deck, ...(reserve.length ? ["", "Sideboard", ...reserve] : [])].join("\n") : t;
+  }
+  const lignes = t.split(/\r?\n/), res = [];
+  const forge = lignes.some((l) => FORGE_LISTE.test(l.trim()));
+  const goldfish = /\s<[^<>\n]+>\s+\[[A-Z0-9]{2,6}\]|\s\[[A-Z0-9]{2,6}\]\s+\([FE]\)\s*$/m.test(t);
+  let partie = "main", aPropos = false;
+  for (const brute of lignes) {
+    let l = brute.trim();
+    if (forge) {
+      const f = l.match(FORGE_LISTE);
+      if (f) {
+        partie = f[1].toLowerCase();
+        res.push(partie === "commander" ? "Commander" : partie === "main" ? "Deck" : partie === "sideboard" ? "Sideboard" : "");
+        continue;
+      }
+      if (!["commander", "main", "sideboard"].includes(partie)) continue;
+      l = l.replace(/\|.*$/, "").replace(/\+$/, "").trim();
+    }
+    if (XMAGE_LISTE.test(l)) continue;
+    if (/^about$/i.test(l)) { aPropos = true; continue; }
+    if (aPropos && /^name\s/i.test(l)) continue;
+    aPropos = false;
+    l = l.replace(/\s*#\s*!\s*commander\s*$/i, " *CMDR*").replace(/\(([A-Za-z0-9]{2,6}):([\p{L}\p{N}_★-]+)\)/u, "($1) $2");
+    const g = goldfish && l.match(GOLDFISH_LISTE);
+    if (g) l = g[1] + g[2];
+    res.push(l);
+  }
+  return res.join("\n");
+}
+// une liste de Moxfield, Archidekt, ManaBox, MTG Arena, MTGO, Magic-Ville (Apprentice, MWS : « 1 [set] Nom »), Forge,
+// Cockatrice… (convertirListe) : [{n, nom, cmd}] (les sections « Sideboard », « Maybeboard » écartées). Le commandant comme
+// la page du deck le trouve (moteur.js › lireLignes) : section « Commander », étiquette [Commander] d'Archidekt, « SB: »
+// de MTGO et Magic-Ville, « *CMDR* » de TappedOut, « // Commandant : … », sinon 1 ou 2 cartes seules en réserve, dans le
+// dernier paragraphe ou dans le premier (PB_LISTE).
 function lireListeArticle(texte) {
   const res = [], reserve = [];
-  let section = "", commentaire = "", bloc = [];
-  for (let l of String(texte || "").split(/\r?\n/)) {
+  let section = "", commentaire = "", bloc = [], premier = null, dansSection = 0;
+  for (let l of convertirListe(texte).split(/\r?\n/)) {
     l = l.trim();
-    if (!l) { if (res.length) bloc = []; continue; }
+    if (!l) {
+      if (res.length) { if (!premier) premier = res.slice(); bloc = []; }
+      if (section.startsWith("command") && dansSection) section = "";        // ManaBox : « // COMMANDER », le commandant, une ligne vide
+      continue;
+    }
     const s = l.match(/^(?:\/\/\s*)?(commanders?|commandants?|deck|main|mainboard|main deck|sideboard|maybeboard|considering|companions?|compagnons?)\s*(?:\(\d+\))?\s*:?$/i);
-    if (s) { section = s[1].toLowerCase(); continue; }
+    if (s) { section = s[1].toLowerCase(); dansSection = 0; continue; }
     if (l.startsWith("//") || l.startsWith("#")) {
       const c = l.match(/commandant\s*:\s*(.+)$/i);
       if (c) commentaire = c[1].trim().toLowerCase();
@@ -8508,6 +8571,7 @@ function lireListeArticle(texte) {
     const e = { n: parseInt(m[2], 10) || 1, nom, cmd: section.startsWith("command") || !!m[1] || /\[[^\]]*\bcommander\b/i.test(m[3])
       || /\*CMDR\*\s*$/i.test(m[3]) };
     if (/\[[^\]]*\b(?:maybeboard|sideboard|considering)\b/i.test(m[3])) continue;     // Archidekt : « [Maybeboard] »
+    dansSection++;
     if (/^(sideboard|maybeboard|considering)/.test(section)) { reserve.push(e); continue; }
     res.push(e);
     bloc.push(e);
@@ -8515,6 +8579,7 @@ function lireListeArticle(texte) {
   const somme = (l) => l.reduce((s, e) => s + e.n, 0), aCmd = () => res.some((e) => e.cmd);
   if (!aCmd() && !commentaire && reserve.length && somme(reserve) <= 2) for (const e of reserve) { e.cmd = true; res.unshift(e); }
   if (!aCmd() && !commentaire && bloc.length && bloc.length < res.length && somme(bloc) <= 2 && somme(res) >= 50) for (const e of bloc) e.cmd = true;
+  if (!aCmd() && !commentaire && premier && premier.length < res.length && somme(premier) <= 2 && somme(res) >= 50) for (const e of premier) e.cmd = true;
   if (!aCmd() && commentaire) for (const e of res) if (e.nom.toLowerCase() === commentaire) e.cmd = true;
   return res;
 }
@@ -8535,11 +8600,11 @@ function brancherAideListe(el) {
         <h3>Le commandant</h3>
         <table>${PB_LISTE.map(([c, t]) => `<tr><td><code class="brut${c.includes("\n") ? " pb-lignes" : ""}">${esc(c)}</code></td><td>${esc(t)}</td></tr>`).join("")}</table>
         <ul>
-          <li>Sans rien de tout ça, le commandant est la carte seule à la fin de la liste, après une ligne vide (ou les deux cartes d'un duo) : c'est l'export de Moxfield.</li>
+          <li>Sans rien de tout ça, le commandant est la carte seule au début ou à la fin de la liste, séparée par une ligne vide (ou les deux cartes d'un duo) : c'est l'export de Moxfield.</li>
         </ul>
         <h3>Les listes</h3>
         <ul>
-          <li>Archidekt, Moxfield, MTG Arena, MTGO, TappedOut, Magic-Ville (Apprentice et MWS).</li>
+          <li>Archidekt, Moxfield, ManaBox, MTG Arena, MTGO, Forge, XMage, Cockatrice, Deckstats, TappedOut, MTGGoldfish, Magic-Ville (Apprentice et MWS).</li>
           <li>Ou une carte par ligne : «\u00a01 Sol Ring\u00a0», ou juste «\u00a0Sol Ring\u00a0».</li>
         </ul>
       </div>`, null, { focus: false });

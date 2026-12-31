@@ -185,7 +185,7 @@ SECTIONS = {"about", "commander", "commandant", "companion", "compagnon", "deck"
 def lire_liste(texte):
     """Une liste collée (Archidekt, Moxfield, MTG Arena, « 1 Sol Ring » ou juste « Sol Ring ») : Counter nom → exemplaires."""
     lignes = [l if re.match(r"\s*(SB:\s*)?\d", l) else "1 " + l.strip()
-              for l in texte.splitlines() if l.strip() and not l.lstrip().startswith(("#", "//"))
+              for l in decks.convertir(texte).splitlines() if l.strip() and not l.lstrip().startswith(("#", "//"))
               and l.strip().rstrip(":").strip().lower() not in SECTIONS]
     c = Counter()
     for e in decks.lire_lignes(lignes):

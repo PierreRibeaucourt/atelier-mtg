@@ -795,8 +795,7 @@ def api_importer_decks():
                 echecs.append(dict(nom=nom, erreur="aucun deck dans ce fichier"))
             continue
         c = classeur.lire_csv(texte)
-        if c is not None:
-            texte = "\n".join(f"{n} {carte}" for carte, n in c.items())
+        texte = "\n".join(f"{n} {carte}" for carte, n in c.items()) if c is not None else decks.convertir(texte)
         if not decks.lire_lignes(texte.splitlines()):
             echecs.append(dict(nom=nom, erreur="aucune carte reconnue"))
         else:

@@ -254,8 +254,8 @@ dédiée.</p>""",
 
     "analyse": dict(
         methode=f"""
-<p>Collez directement votre liste exportée depuis Archidekt, Moxfield, MTG Arena, MTGO, TappedOut ou Magic-Ville, ou
-saisissez simplement une carte par ligne. L'outil ignore la réserve et les cartes de côté (<em>Sideboard</em>,
+<p>Collez directement votre liste exportée depuis Archidekt, Moxfield, ManaBox, MTG Arena, MTGO, Forge, XMage, Cockatrice,
+Deckstats, TappedOut, MTGGoldfish ou Magic-Ville, ou saisissez simplement une carte par ligne. L'outil ignore la réserve et les cartes de côté (<em>Sideboard</em>,
 <em>Maybeboard</em>) et identifie automatiquement votre commandant grâce à la section ou au marqueur propre à chaque
 site. Les cartes sont reconnues en français comme en anglais via la base {lien("Scryfall", SCRYFALL)} ; celles qui
 n'ont pas pu être identifiées sont signalées sous le résultat.</p>
@@ -306,7 +306,8 @@ vous êtes connecté à votre compte, vous pouvez aussi sélectionner directemen
              "la liste directement dans son adresse URL. Seule cette page détaillée transmet le nom de vos cartes le "
              "temps d'interroger la base de combos.</p>"),
             ("Quelles listes l'outil accepte-t-il ?",
-             "<p>Les exports d'Archidekt, Moxfield, MTG Arena, MTGO, TappedOut et Magic-Ville, ainsi qu'une simple liste "
+             "<p>Les exports d'Archidekt, Moxfield, ManaBox, MTG Arena, MTGO, Forge, XMage, Cockatrice, Deckstats, TappedOut, "
+             "MTGGoldfish et Magic-Ville, fichiers .dck, .cod et .dek compris, ainsi qu'une simple liste "
              "d'une carte par ligne (avec ou sans le nombre d'exemplaires). L'icône « ? » à côté du champ de saisie "
              "indique comment signaler votre commandant.</p>"),
         ]),

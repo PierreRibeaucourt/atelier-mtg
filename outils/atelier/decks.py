@@ -5,6 +5,7 @@ Chaque deck est un dossier « Deck … » à la racine du dossier MTG. La liste 
 Une impression choisie (le visuel) s'écrit comme dans les exports Archidekt : « 1x Nom (ima) 205 [Tags] ».
 Chaque enregistrement garde l'ancienne version dans `historique/`.
 """
+import html
 import json
 import os
 import re
@@ -26,6 +27,10 @@ NOM_INTERDIT = re.compile(r'[<>:"/\\|?*]')
 SECTION = re.compile(r"^(?://\s*)?(commanders?|commandants?|deck|main|mainboard|main deck|sideboard|maybeboard|considering|"
                      r"companions?|compagnons?)\s*(?:\(\d+\))?\s*:?$", re.I)
 BASES = {"Mountain", "Swamp", "Island", "Plains", "Forest", "Wastes"}
+# les fichiers d'autres logiciels (convertir)
+FORGE = re.compile(r"^\[(metadata|commander|main|sideboard|planes|schemes|conspiracy|avatar|dungeon|attractions|contraptions)\]$", re.I)
+XMAGE = re.compile(r"^(?:NAME|AUTHOR|LAYOUT [A-Z]+):")
+GOLDFISH = re.compile(r"^(\d+x?\s+)(.+?)(?:\s+<[^<>]*>)?\s+\[[A-Z0-9]{2,6}\](?:\s+\([FE]\))?$")
 
 
 def dossiers():
@@ -44,21 +49,94 @@ def lire(path):
     return lire_lignes(open(path, encoding="utf-8"))
 
 
+def _attributs(s):
+    return {m.group(1).lower(): html.unescape(m.group(2)).strip() for m in re.finditer(r'([\w:-]+)\s*=\s*"([^"]*)"', s)}
+
+
+def convertir(texte):
+    """Les fichiers d'autres logiciels, ramenés à une liste que lire_lignes comprend (moteur.js › convertir, app.js ›
+    convertirListe) : Cockatrice (.cod) et MTGO (.dek) en XML, la réserve y tenant le commandant ; Forge (.dck :
+    « [Commander] », « 1 Nom|SET|1 ») ; XMage (lignes NAME:, AUTHOR: et LAYOUT écartées) ; Deckstats (« # !Commander ») ;
+    MTGGoldfish, versions exactes (« 1 Nom <variante> [SET] (F) ») ; TappedOut (« (ATQ:1074) ») ; MTG Arena (« About »,
+    « Name … »). Une liste déjà lisible revient telle quelle."""
+    t = str(texte or "").lstrip("\ufeff")
+    if re.match(r"\s*<", t):
+        deck, reserve = [], []
+        for z in re.finditer(r"<zone\b([^>]*)>([\s\S]*?)</zone>", t, re.I):          # Cockatrice : main, side, tokens…
+            zone = _attributs(z.group(1)).get("name", "").lower()
+            if zone not in ("main", "side"):
+                continue
+            for c in re.finditer(r"<card\b([^>]*?)/?>", z.group(2), re.I):
+                a = _attributs(c.group(1))
+                if a.get("name"):
+                    (deck if zone == "main" else reserve).append(f"{_entier(a.get('number'))} {a['name']}")
+        for c in re.finditer(r"<Cards\b([^>]*?)/?>", t):                                  # MTGO
+            a = _attributs(c.group(1))
+            if a.get("name"):
+                (reserve if a.get("sideboard") == "true" else deck).append(f"{_entier(a.get('quantity'))} {a['name']}")
+        if not deck and not reserve:
+            return t
+        return "\n".join(["Deck", *deck, *(["", "Sideboard", *reserve] if reserve else [])])
+    lignes, res = t.splitlines(), []
+    forge = any(FORGE.match(l.strip()) for l in lignes)
+    goldfish = bool(re.search(r"\s<[^<>\n]+>\s+\[[A-Z0-9]{2,6}\]|\s\[[A-Z0-9]{2,6}\]\s+\([FE]\)\s*$", t, re.M))
+    partie, a_propos = "main", False
+    for brute in lignes:
+        l = brute.strip()
+        if forge:
+            f = FORGE.match(l)
+            if f:
+                partie = f.group(1).lower()
+                res.append({"commander": "Commander", "main": "Deck", "sideboard": "Sideboard"}.get(partie, ""))
+                continue
+            if partie not in ("commander", "main", "sideboard"):           # [metadata] (Name=…), plans…
+                continue
+            l = re.sub(r"\+$", "", re.sub(r"\|.*$", "", l)).strip()
+        if XMAGE.match(l):
+            continue
+        if re.fullmatch(r"about", l, re.I):                                # MTG Arena : « About », « Name … »
+            a_propos = True
+            continue
+        if a_propos and re.match(r"name\s", l, re.I):
+            continue
+        a_propos = False
+        l = re.sub(r"\s*#\s*!\s*commander\s*$", " *CMDR*", l, flags=re.I)     # Deckstats
+        l = re.sub(r"\(([A-Za-z0-9]{2,6}):([\w★-]+)\)", r"(\1) \2", l, count=1)  # TappedOut
+        g = goldfish and GOLDFISH.match(l)
+        if g:
+            l = g.group(1) + g.group(2)
+        res.append(l)
+    return "\n".join(res)
+
+
+def _entier(x):
+    try:
+        return int(x) or 1
+    except (TypeError, ValueError):
+        return 1
+
+
 def lire_lignes(lignes):
     """Lit une liste Archidekt, Moxfield ou MTG Arena (« 1x Nom (set) 123 [Tags] », « 1 Nom », « SB: 1 Nom »), les
     fichiers de Magic-Ville (Apprentice : « 1 Nom » et « SB: 1 Commandant » ; MWS : « 1 [set] Nom »), et les exports en
     sections (« Commander », « Deck », « Sideboard », avec ou sans « // ») : la section donne le tag."""
     entrees, cmd_comment, section, reserve, dernier_bloc = [], None, None, [], []
+    dans_section, premier_bloc = 0, None
     for ligne in lignes:
         l = ligne.strip()
         if not l:
             if entrees and dernier_bloc is not None:
+                if premier_bloc is None:
+                    premier_bloc = list(entrees)
                 dernier_bloc = []                            # une ligne vide : le bloc suivant commence
+            if section == "Commander" and dans_section:
+                section = None                               # ManaBox : « // COMMANDER », le commandant, une ligne vide
             continue
         s = SECTION.match(l)
         if s:
             mot = s.group(1).lower()
             section = "Commander" if mot.startswith("command") else "Maybeboard" if mot in ("sideboard", "maybeboard", "considering") else None
+            dans_section = 0
             continue
         if l.startswith(("//", "#")):
             m = re.search(r"commandant\s*:\s*(.+)$", l, re.I)
@@ -95,6 +173,7 @@ def lire_lignes(lignes):
             nom = nom[:ed.start()].strip()
             edition = dict(set=ed.group(1).lower(), num=ed.group(2) or "", fini=ed.group(3) or "")
         entrees.append(dict(n=int(m.group(1)), nom=nom, tags=tags, etiquette=etiquette, edition=edition))
+        dans_section += 1
         if section == "Maybeboard":
             reserve.append(entrees[-1])
         dernier_bloc.append(entrees[-1])
@@ -107,6 +186,12 @@ def lire_lignes(lignes):
             and len(dernier_bloc) < len(entrees) and sum(e["n"] for e in dernier_bloc) <= 2
             and sum(e["n"] for e in entrees) >= 50 and not any("Maybeboard" in e["tags"] for e in dernier_bloc)):
         for e in dernier_bloc:
+            e["tags"].insert(0, "Commander")
+    # le commandant (ou le duo) seul en tête, avant une ligne vide (certains exports de Moxfield)
+    if (not cmd_comment and not any("Commander" in e["tags"] for e in entrees) and premier_bloc
+            and len(premier_bloc) < len(entrees) and sum(e["n"] for e in premier_bloc) <= 2
+            and sum(e["n"] for e in entrees) >= 50 and not any("Maybeboard" in e["tags"] for e in premier_bloc)):
+        for e in premier_bloc:
             e["tags"].insert(0, "Commander")
     if cmd_comment and not any("Commander" in e["tags"] for e in entrees):
         for e in entrees:
@@ -568,7 +653,7 @@ def creer(nom, commandant="", liste=""):
     p = os.path.join(RACINE, dossier)
     if os.path.exists(p):
         raise ValueError(f"le deck « {dossier} » existe déjà")
-    entrees = lire_lignes(liste.splitlines()) if liste.strip() else []
+    entrees = lire_lignes(convertir(liste).splitlines()) if liste.strip() else []
     commandant = commandant.strip()
     if commandant:
         e = next((x for x in entrees if x["nom"].lower() == commandant.lower()), None)

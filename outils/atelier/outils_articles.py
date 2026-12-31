@@ -102,19 +102,25 @@ NOMS_COULEURS = {"W": "blanc", "U": "bleu", "B": "noir", "R": "rouge", "G": "ver
 
 # ---------------------------------------------------------------- une liste collée (lireListeArticle)
 def lire_liste(texte):
-    """Une liste de Moxfield, Archidekt, MTG Arena, MTGO, Magic-Ville (Apprentice, MWS)… : [{n, nom, cmd}], sans réserve
-    ni Maybeboard ; le commandant comme app.js › lireListeArticle le trouve."""
-    res, reserve, bloc = [], [], []
+    """Une liste de Moxfield, Archidekt, ManaBox, MTG Arena, MTGO, Magic-Ville (Apprentice, MWS), Forge, Cockatrice…
+    (decks.convertir) : [{n, nom, cmd}], sans réserve ni Maybeboard ; le commandant comme app.js › lireListeArticle le trouve."""
+    import decks
+    res, reserve, bloc, premier, dans_section = [], [], [], None, 0
     section, commentaire = "", ""
-    for l in str(texte or "").split("\n"):
+    for l in decks.convertir(texte).split("\n"):
         l = l.strip()
         if not l:
             if res:
+                if premier is None:
+                    premier = list(res)
                 bloc = []
+            if section.startswith("command") and dans_section:
+                section = ""                                    # ManaBox : « // COMMANDER », le commandant, une ligne vide
             continue
         s = re.match(r"^(?:\/\/\s*)?(commanders?|commandants?|deck|main|mainboard|main deck|sideboard|maybeboard|considering|companions?|compagnons?)\s*(?:\(\d+\))?\s*:?$", l, re.I)
         if s:
             section = s.group(1).lower()
+            dans_section = 0
             continue
         if l.startswith("//") or l.startswith("#"):
             c = re.search(r"commandant\s*:\s*(.+)$", l, re.I)
@@ -134,6 +140,7 @@ def lire_liste(texte):
                  or bool(re.search(r"\[[^\]]*\bcommander\b", reste, re.I)) or bool(re.search(r"\*CMDR\*\s*$", reste, re.I)))
         if re.search(r"\[[^\]]*\b(?:maybeboard|sideboard|considering)\b", reste, re.I):
             continue
+        dans_section += 1
         if re.match(r"^(sideboard|maybeboard|considering)", section):
             reserve.append(e)
             continue
@@ -147,6 +154,9 @@ def lire_liste(texte):
             res.insert(0, e)
     if not a_cmd() and not commentaire and bloc and len(bloc) < len(res) and somme(bloc) <= 2 and somme(res) >= 50:
         for e in bloc:
+            e["cmd"] = True
+    if not a_cmd() and not commentaire and premier and len(premier) < len(res) and somme(premier) <= 2 and somme(res) >= 50:
+        for e in premier:
             e["cmd"] = True
     if not a_cmd() and commentaire:
         for e in res:
