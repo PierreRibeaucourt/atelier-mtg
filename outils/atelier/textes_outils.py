@@ -92,6 +92,9 @@ désignent les 20% des commandants les plus joués. Les commandants absents de c
 selon la popularité générale de la carte tous decks confondus. Enfin, les paires théoriquement légales mais quasiment
 jamais jouées reçoivent la même note que le commandant classé juste devant elles, afin de ne pas fausser l'échelle pour
 les autres cartes.</p>
+<p>La case « Sortis depuis un an » ne garde que les commandants imprimés pour la première fois au cours des douze
+derniers mois. Avec le tri « Les plus joués », elle donne les nouveautés qui ont le plus de succès, et la liste change
+à chaque extension.</p>
 <p>Le prix affiché correspond à l'édition la moins chère du commandant sur Cardmarket (actualisée chaque jour via
 Scryfall), ou à la somme des deux cartes pour une paire. Il n'indique pas le budget du deck complet. Le badge « Game
 Changer » signale les commandants inscrits sur la liste officielle de Wizards of the Coast, qui placent le deck au

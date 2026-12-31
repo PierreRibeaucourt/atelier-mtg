@@ -9474,7 +9474,7 @@ const chargerCommandants = () => donneesCommandants || (donneesCommandants = (as
     const sources = [...String(src).matchAll(/([WUBRG])(\d+)/g)].map((m) => [m[1], +m[2]]);
     return { i, nom, fr: fr || nom, img, cout, ci, prix: prix < 0 ? null : prix / 100, ub: !!(drap & 1), gc: !!(drap & 2),
       type: drap & 16 ? "Créature" : drap & 4 ? "Planeswalker" : drap & 8 ? "Véhicule" : "Autre", pop, styles: ks,
-      tribu, tribuFr, duo, avec, mv, sources };
+      tribu, tribuFr, duo, avec, mv, sources, sortie: (d.so && d.so[i]) || null };
   };
   const seuls = d.c.map(carte), toutes = [...seuls, ...(d.b || []).map((r, k) => carte(r, d.c.length + k))];
   // une paire se range juste après le commandant seul classé avant elle (i fractionnaire : les tris gardent son rang)
@@ -9490,7 +9490,8 @@ function paireCmd(x, y, pop, i, st) {
     ci: [..."WUBRG"].filter((c) => x.ci.includes(c) || y.ci.includes(c)).join(""),
     prix: x.prix == null || y.prix == null ? null : Math.round((x.prix + y.prix) * 100) / 100, ub: x.ub || y.ub, gc: x.gc || y.gc,
     type: x.type, pop, styles: st.filter((k) => x.styles.includes(k) || y.styles.includes(k)), tribu: x.tribu || y.tribu,
-    tribuFr: x.tribu ? x.tribuFr : y.tribuFr, duo: "", avec: "", mv: Math.max(x.mv, y.mv), sources };
+    tribuFr: x.tribu ? x.tribuFr : y.tribuFr, duo: "", avec: "", mv: Math.max(x.mv, y.mv), sources,
+    sortie: x.sortie && y.sortie ? Math.max(x.sortie, y.sortie) : null };
 }
 // [libellé du bouton, critère de la recherche « Voir ses cartes »]
 const STYLES_CMD = {
@@ -9508,11 +9509,13 @@ const PRIX_CMD = [[1, "1 €"], [5, "5 €"], [20, "20 €"], [0, "Tout"]];
 const TRIS_CMD = [["pop", "Les plus joués"], ["prix", "Les moins chers"], ["hasard", "Au hasard"]];
 const PAGE_CMD = () => (matchMedia("(min-width: 760px)").matches ? 12 : 6);   // deux colonnes à partir de 760 px
 const prefCmd = () => {
-  const p = { style: "", cout: "", prix: 0, niveaux: [], duo: false, ub: false, tri: "pop", incolore: false, ...(prefArticle().commandants || {}) };
+  const p = { style: "", cout: "", prix: 0, niveaux: [], duo: false, ub: false, recents: false, tri: "pop", incolore: false, ...(prefArticle().commandants || {}) };
   if (!TRIS_CMD.some(([k]) => k === p.tri)) p.tri = "pop";      // un tri retiré depuis (« Les plus simples »)
   return p;
 };
 const majPrefCmd = (m) => majPrefArticle({ commandants: { ...prefCmd(), ...m } });
+// « Sortis depuis un an » : la date de la première impression (AAAAMMJJ), il y a un an jour pour jour
+const seuilRecentsCmd = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 // « elfe » → « elfes », « élémental » → « élémentaux »
 const plurielMot = (s) => (/[sxz]$/.test(s) ? s : /al$/.test(s) ? s.slice(0, -2) + "aux" : /eau$/.test(s) ? s + "x" : s + "s");
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -9557,10 +9560,11 @@ function blocCommandants(el) {
   };
   const choisis = () => {
     const p = prefCmd(), c = couleursArticle(), st = p.style;
-    const [mn, mx] = p.cout ? p.cout.split("-").map(Number) : [0, 99];
+    const [mn, mx] = p.cout ? p.cout.split("-").map(Number) : [0, 99], seuil = seuilRecentsCmd();
     return D.liste.filter((x) => {
       if (x.ub && !p.ub) return false;
       if (p.duo && !x.paire) return false;
+      if (p.recents && x.sortie && x.sortie < seuil) return false;
       if (c && x.ci !== c) return false;
       else if (p.incolore && x.ci) return false;
       if (st && !x.styles.includes(st)) return false;
@@ -9603,7 +9607,7 @@ function blocCommandants(el) {
     inc.setAttribute("aria-pressed", !c && p.incolore);
     $(".cmd-puces", filtres).innerHTML = Object.entries(STYLES_CMD).map(([k, [lib]]) =>
       `<button type="button" class="cmd-puce${p.style === k ? " actif" : ""}" data-style-cmd="${k}" aria-pressed="${p.style === k}">${esc(lib)}</button>`).join("");
-    const caches = [p.niveaux.length, p.cout, p.prix, p.duo, p.ub].filter(Boolean).length;
+    const caches = [p.niveaux.length, p.cout, p.prix, p.recents, p.duo, p.ub].filter(Boolean).length;
     $(".cmd-raccourcis", filtres).innerHTML = `<button type="button" class="btn cmd-plus-b" aria-expanded="${plus}">Filtres${caches ? ` (${caches})` : ""}</button>`;
     const zp = $(".cmd-plus", filtres);
     zp.hidden = !plus;
@@ -9613,6 +9617,7 @@ function blocCommandants(el) {
       `<button type="button" data-cout="${v}" class="${p.cout === v ? "actif" : ""}" aria-pressed="${p.cout === v}">${lib}</button>`).join("")}</div></div>
       <div class="ter-max"><span class="bloc-titre">Prix de la carte</span><div class="segments" role="group" aria-label="Prix de la carte">${PRIX_CMD.map(([v, lib]) =>
       `<button type="button" data-prix="${v}" class="${p.prix === v ? "actif" : ""}" aria-pressed="${p.prix === v}">${lib}</button>`).join("")}</div></div>
+      <label class="ter-coche"><input type="checkbox" data-recents${p.recents ? " checked" : ""}> Sortis depuis un an</label>
       <label class="ter-coche"><input type="checkbox" data-duo${p.duo ? " checked" : ""}> Deux commandants</label>
       <label class="ter-coche"><input type="checkbox" data-ub${p.ub ? " checked" : ""}> Universes Beyond</label>`;
   };
@@ -9629,6 +9634,7 @@ function blocCommandants(el) {
     }
   });
   filtres.addEventListener("change", (ev) => {
+    if (ev.target.matches("[data-recents]")) majPrefCmd({ recents: ev.target.checked });
     if (ev.target.matches("[data-duo]")) majPrefCmd({ duo: ev.target.checked });
     if (ev.target.matches("[data-ub]")) majPrefCmd({ ub: ev.target.checked });
   });

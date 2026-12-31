@@ -6,6 +6,7 @@ changer celui d'ici pareil, puis comparer les deux sur quelques decks : mêmes l
 
 Bibliothèque standard seulement (comme demander.py).
 """
+import datetime
 import decimal
 import glob
 import gzip
@@ -955,7 +956,7 @@ def commandants_donnees():
             return dict(i=i, nom=nom, fr=fr or nom, cout=cout, ci=ci, prix=None if prix < 0 else prix / 100, ub=bool(drap & 1),
                         gc=bool(drap & 2), type="Créature" if drap & 16 else "Planeswalker" if drap & 4 else "Véhicule" if drap & 8 else "Autre",
                         pop=pop, styles=[k for j, k in enumerate(d["st"]) if styles >> j & 1], tribu=tribu, tribu_fr=tribu_fr,
-                        duo=duo, avec=avec, mv=mv, sources=sources)
+                        duo=duo, avec=avec, mv=mv, sources=sources, sortie=(d.get("so") or [0] * (i + 1))[i] or None)
         seuls = [carte(i, r) for i, r in enumerate(d["c"])]
         toutes = seuls + [carte(len(d["c"]) + k, r) for k, r in enumerate(d.get("b") or [])]
         paires = [paire_cmd(toutes[a], toutes[b], pop, apres + 0.5 + k / 1e5, d["st"]) for k, (a, b, pop, apres) in enumerate(d.get("pa") or [])]
@@ -974,7 +975,7 @@ def paire_cmd(x, y, pop, i, st):
                 prix=None if x["prix"] is None or y["prix"] is None else round(x["prix"] + y["prix"], 2), ub=x["ub"] or y["ub"],
                 gc=x["gc"] or y["gc"], type=x["type"], pop=pop, styles=[k for k in st if k in x["styles"] or k in y["styles"]],
                 tribu=x["tribu"] or y["tribu"], tribu_fr=x["tribu_fr"] if x["tribu"] else y["tribu_fr"], duo="", avec="",
-                mv=max(x["mv"], y["mv"]), sources=sources)
+                mv=max(x["mv"], y["mv"]), sources=sources, sortie=max(x["sortie"], y["sortie"]) if x["sortie"] and y["sortie"] else None)
 
 
 def barres_cmd(x):
@@ -990,10 +991,21 @@ def duo_cmd(x, D):
     return DUO_CMD.get(x["duo"], "")
 
 
-def commandants(couleurs="", style="", cout="", prix=0, niveaux=(), duo=False, ub=False, incolore=False, tri="pop"):
+def seuil_recents():
+    """« Sortis depuis un an » (seuilRecentsCmd) : il y a un an jour pour jour, en AAAAMMJJ."""
+    j = datetime.date.today()
+    try:
+        j = j.replace(year=j.year - 1)
+    except ValueError:                                  # un 29 février : new Date() de JavaScript passe au 1er mars
+        j = datetime.date(j.year - 1, 3, 1)
+    return j.year * 10000 + j.month * 100 + j.day
+
+
+def commandants(couleurs="", style="", cout="", prix=0, niveaux=(), duo=False, ub=False, incolore=False, tri="pop", recents=False):
     """Le bloc « commandants » : les commandants (seuls ou en paire) qui passent les filtres, triés (choisis, trier) ;
-    duo : seulement les paires."""
+    duo : seulement les paires ; recents : sortis depuis un an (date de la première impression)."""
     D = commandants_donnees()
+    seuil = seuil_recents()
     c = "".join(k for k in "WUBRG" if k in (couleurs or "").upper())
     mn, mx = (int(v) for v in cout.split("-")) if cout else (0, 99)
     res = []
@@ -1001,6 +1013,8 @@ def commandants(couleurs="", style="", cout="", prix=0, niveaux=(), duo=False, u
         if x["ub"] and not ub:
             continue
         if duo and not x.get("paire"):
+            continue
+        if recents and x.get("sortie") and x["sortie"] < seuil:
             continue
         if c and x["ci"] != c:
             continue

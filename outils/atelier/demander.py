@@ -75,13 +75,14 @@ Les articles du site (atelier-mtg.com/fr/articles/) et leurs outils, avec les m�
                                           terrains ; les cartes libres dans ses classeurs comptent 0 € (--payer-tout : non)
   familles <couleurs> [--max 5] [--ub] [--tout]   les familles de terrains dans ces couleurs (WUBRG), notées sur 10,
                                           avec 3 exemples dans le prix max par terrain (0 : sans limite)
-  commandants [couleurs=BG] [style=…] [cout=3-4] [prix=5] [pop=4,5] [tri=pop|prix|hasard] [--duo] [--ub] [--incolore] [--n 12]
+  commandants [couleurs=BG] [style=…] [cout=3-4] [prix=5] [pop=4,5] [tri=pop|prix|hasard] [--duo] [--ub] [--incolore] [--recents] [--n 12]
                                           trouver son commandant (article « Choisir son commandant ») : couleurs = identité
                                           exacte ; une paire (partenaires, Background…) compte pour un, avec sa popularité
                                           (--duo : seulement les paires) ; prix des cartes, popularité en barres
                                           sur 5 (5 : les 20% les plus joués) ; styles : jetons, tribu, cimetiere,
                                           sacrifice, artefacts, enchantements, compteurs, sorts, terrains, equipements, vie,
-                                          attaque, degats, pioche, defausse, blink, vol, legendaires, politique
+                                          attaque, degats, pioche, defausse, blink, vol, legendaires, politique ;
+                                          --recents : sortis depuis un an (première impression)
 
 Recherche (mêmes critères que la page, tous facultatifs) :
   nom=, type=, texte=     mots à trouver (anglais ou français) ; "expression exacte", !mot exclu
@@ -1266,7 +1267,7 @@ def c_familles(args):
 
 
 def c_commandants(args):
-    o, args = options(args, drapeaux=("duo", "ub", "incolore"), valeurs=("n",))
+    o, args = options(args, drapeaux=("duo", "ub", "incolore", "recents"), valeurs=("n",))
     oa = _outils()
     k = {}
     for a in args:
@@ -1283,7 +1284,8 @@ def c_commandants(args):
     try:
         l = oa.commandants(couleurs=k.get("couleurs", ""), style=style, cout=cout, prix=float(k.get("prix", 0) or 0),
                            niveaux=[int(x) for x in re.findall(r"\d", k.get("pop", ""))], duo=bool(o.get("duo")),
-                           ub=bool(o.get("ub")), incolore=bool(o.get("incolore")), tri=k.get("tri", "pop"))
+                           ub=bool(o.get("ub")), incolore=bool(o.get("incolore")), tri=k.get("tri", "pop"),
+                           recents=bool(o.get("recents")))
         D = oa.commandants_donnees()
     except ValueError:
         sortir("prix= : un nombre d'euros ; pop= : des barres de 1 à 5 (pop=4,5).")

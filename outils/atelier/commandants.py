@@ -6,7 +6,7 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : commandan
     {v, date, pop: [source, date], st: [clés des STYLES], c: [[nom, nom français ou "", image, coût, identité, prix en centimes (-1 : inconnu),
        drapeaux, popularité, styles, tribu, tribu en français, duo, duo avec, valeur de mana, sources]],
      b: [les cartes qui ne mènent un deck qu'en paire (Backgrounds…), comme c, popularité 0],
-     pa: [[carte, carte, popularité, après]], ex}
+     pa: [[carte, carte, popularité, après]], so: [date de sortie de chaque carte de c puis de b, AAAAMMJJ], ex}
 Les commandants seuls vont du plus populaire au moins populaire. Une paire : ses deux cartes (indices dans c, puis b à
 la suite : len(c) + i ; le Background ou le compagnon du Docteur en second), sa popularité, et le commandant seul classé
 juste avant elle (indice dans c, -1 : aucun) ; les paires vont aussi de la plus populaire à la moins populaire.
@@ -30,6 +30,8 @@ duo : "" (seul), "p" Partenaire, "pa" Partenaire avec (duo avec : le nom de l'au
 sources : pour chaque couleur de son coût, les sources de mana qu'il faut dans un deck de 37 terrains pour le lancer au tour
 égal à sa valeur de mana (« B26 », « B16G16 ») : le tableau de Frank Karsten refait dans l'article « Créer sa base de mana ».
 ex : {tribu: [mots]} les mots de types qui contiennent le nom d'une tribu, que le lien vers ses cartes exclut.
+so : la date de sa première impression (filtre « Sortis depuis un an ») ; à part, car les anciens modules dépaquettent
+15 champs par carte.
 
 La popularité vient du classement Top Commanders d'EDHREC (deux ans), enregistré à la main depuis un navigateur : on n'en
 garde que l'ordre, jamais les nombres de decks. Une paire y a son propre rang (« Tymna the Weaver » avec « Kraum,
@@ -266,7 +268,8 @@ def donnees(b, roles, illustration):
                 b_.append(ligne(x, d))
             ids.append(index[x["n"]])
         p[0:1] = ids
-    return dict(v=1, date=b["date"], pop=source, st=[k for k, *_ in STYLES], c=c, b=b_, pa=pa,
+    sortie = {x["n"]: int((x.get("d0") or "0").replace("-", "") or 0) for x, _ in roles}
+    return dict(v=1, date=b["date"], pop=source, st=[k for k, *_ in STYLES], c=c, b=b_, pa=pa, so=[sortie.get(r[0], 0) for r in c + b_],
                 ex=mots_a_exclure({r[9] for r in c + b_ if r[9]}, roles))
 
 
