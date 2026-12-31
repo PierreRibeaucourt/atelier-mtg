@@ -509,7 +509,7 @@ def modele_article(fr):
     <!--ARTICLE-TETE--> et <!--ARTICLE-CORPS--> y sont remplacés."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         partage._page(d, donnees_article(), dict(titre="@@TITRE@@", description="@@DESCRIPTION@@", url="@@URL@@", image=None,
-                                                  indexer=True, tete=["<!--ARTICLE-TETE-->"]))
+                                                  indexer=True, tete=["<!--ARTICLE-TETE-->"]), integrer=False)
         inserer(d, "<!--ARTICLE-CORPS-->", ecran="articles")
         with open(os.path.join(d, "index.html"), encoding="utf-8") as f:
             html = f.read()
@@ -548,7 +548,7 @@ def modele_carte(fr):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         partage._page(d, dict(donnees_article(), page="carte", carte="@@CARTE@@"),
                       dict(titre="@@TITRE@@", description="@@DESCRIPTION@@", url="@@URL@@", image=None, indexer=False,
-                           tete=[CARTE_CONNECTE] + og))
+                           tete=[CARTE_CONNECTE] + og), integrer=False)
         inserer(d, "", ecran="recherche")
         with open(os.path.join(d, "index.html"), encoding="utf-8") as f:
             html = f.read()

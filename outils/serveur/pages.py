@@ -158,6 +158,13 @@ COMPTE = (CHAT + f'\n      <a href="{APPLI}#connexion" id="btn-connexion" class=
           '\n      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>')
 
 
+def donnees_en_ligne(js):
+    """window.PARTAGE écrit dans la page (<script>…</script>), comme partage.donnees_en_ligne : Google ne charge pas
+    toujours donnees.js, et sans lui app.js effaçait la page. « < » échappé : rien dans les données ne peut fermer la
+    balise. donnees.js reste écrit à côté : la table de jeu (jouer/) le lit, relire aussi."""
+    return "<script>" + js.strip().replace("<", "\\u003c") + "</script>"
+
+
 def _page(cfg, dossier, donnees, entete):
     """index.html et donnees.js d'une page (comme partage._page) ; entete : titre, description, url, image, alt,
     indexer (False : noindex), tete (lignes HTML en plus dans <head>)."""
@@ -188,8 +195,7 @@ def _page(cfg, dossier, donnees, entete):
          .replace('href="/static/style.css"', f'href="{cfg.interface_url}style.css?v={v["style.css"]}"')
          .replace('  <script src="/reglages.js"></script>\n', "")
          .replace('<script src="/static/app.js"></script>',
-                  f'<script src="donnees.js?v={v["donnees.js"]}"></script>\n'
-                  f'  <script src="{cfg.interface_url}app.js?v={v["app.js"]}"></script>')
+                  donnees_en_ligne(js) + f'\n  <script src="{cfg.interface_url}app.js?v={v["app.js"]}"></script>')
          .replace('<button id="btn-chat" class="btn btn-accent"', '<button id="btn-chat" class="btn btn-accent en-compte"')
          .replace(CHAT, COMPTE))
     if "/static/" in t or "/reglages.js" in t or 'id="btn-compte"' not in t or "btn-accent en-compte" not in t:

@@ -282,10 +282,18 @@ def _image(dessiner):
         return None
 
 
-def _page(dossier, donnees, entete):
+def donnees_en_ligne(js):
+    """window.PARTAGE écrit dans la page (<script>…</script>) plutôt qu'à part : Google ne charge pas toujours donnees.js,
+    et sans lui app.js effaçait la page (titre « Mes decks », texte « Failed to fetch »). « < » échappé : rien dans les
+    données ne peut fermer la balise."""
+    return "<script>" + js.strip().replace("<", "\\u003c") + "</script>"
+
+
+def _page(dossier, donnees, entete, integrer=True):
     """index.html, app.js, style.css et donnees.js : une copie de l'interface, figée avec ses données.
     entete : titre, description, url (adresse absolue de la page), image (adresse absolue de partage.jpg ou None), alt ;
-    et pour une page à montrer aux moteurs de recherche : indexer, tete (lignes HTML en plus dans <head>)."""
+    et pour une page à montrer aux moteurs de recherche : indexer, tete (lignes HTML en plus dans <head>).
+    integrer : les données dans la page (donnees_en_ligne) ; False pour les modèles que le serveur termine."""
     import reglages
     os.makedirs(dossier, exist_ok=True)
     for f in ("app.js", "style.css"):
@@ -333,7 +341,8 @@ def _page(dossier, donnees, entete):
             .replace('href="/static/style.css"', f'href="style.css?v={v["style.css"]}"')
             .replace('  <script src="/reglages.js"></script>\n', "")
             .replace('<script src="/static/app.js"></script>',
-                     f'<script src="donnees.js?v={v["donnees.js"]}"></script>\n  <script src="app.js?v={v["app.js"]}"></script>'))
+                     (donnees_en_ligne(js) if integrer else f'<script src="donnees.js?v={v["donnees.js"]}"></script>')
+                     + f'\n  <script src="app.js?v={v["app.js"]}"></script>'))
     _ecrire(os.path.join(dossier, "index.html"), html)
 
 

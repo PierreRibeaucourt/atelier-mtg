@@ -22,6 +22,10 @@ function imagesAtelier(v) {
   if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) for (const k in v) v[k] = imagesAtelier(v[k]);
   return v;
 }
+// une page du site (classe « partage », écrite par le serveur) arrivée sans ses données : elle reste telle qu'elle est
+// écrite, son texte et son titre, plutôt que d'y ouvrir l'Atelier du PC (Google l'a vue ainsi : « Mes decks », vide)
+if (!window.PARTAGE && !window.TELEPHONE && document.documentElement.classList.contains("partage"))
+  throw new Error("Atelier MTG : les données de la page manquent");
 const PARTAGE = imagesAtelier(window.PARTAGE || null);
 if (PARTAGE) document.documentElement.classList.add("partage");
 // appli du téléphone (static/telephone/telephone.js) : les données viennent de la sauvegarde en ligne, préparées par le

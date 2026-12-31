@@ -664,6 +664,12 @@ def _page(cfg, dossier, donnees, tete, corps, titre, titre_og, description, url,
         t = t.replace('id="lien-articles" class="btn btn-discret lien-recherche"', 'id="lien-articles" class="btn btn-discret lien-recherche actif"')
     if "@@" in t.replace(corps, ""):
         raise RuntimeError("le modèle des articles a changé : page non écrite")
+    # les données dans la page (comme pages.donnees_en_ligne) : Google ne charge pas toujours donnees.js, et sans lui
+    # app.js effaçait l'article (titre « Mes decks », texte « Failed to fetch ») ; « < » échappé, rien n'y ferme la balise
+    balise = f'<script src="donnees.js?v={v}"></script>'
+    if t.count(balise) != 1:
+        raise RuntimeError("le modèle des articles a changé : page non écrite")
+    t = t.replace(balise, "<script>" + js.strip().replace("<", "\\u003c") + "</script>")
     _ecrire(os.path.join(dossier, "index.html"), t)
 
 
