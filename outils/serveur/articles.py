@@ -624,14 +624,16 @@ def _carte(cfg, a, titre="h3"):
 
 
 TITRE_RENVOI = "À lire aussi"
+# les états d'un article, comme le BO (telephone/articles.js › ETATS) ; seul « publie » est en ligne
+ETATS = {"brouillon": "À relire", "pret": "Prêt à publier", "publie": "Publié"}
 
 
 def _renvoi(cfg, a, brouillon=False):
     """Le renvoi vers l'article a, dans le texte d'un autre (style.css › .art-renvoi) : son image, son titre et sa
-    description, toute la carte est le lien. brouillon : dans un aperçu, un article pas encore publié (marqué)."""
+    description, toute la carte est le lien. brouillon : dans un aperçu, un article pas encore publié (marqué de son état)."""
     img = (f'<img class="art-renvoi-img" src="{_e(a["image"])}" alt="" loading="lazy" decoding="async">'
            if a.get("image") else "")
-    marque = ' <span class="bo-etat">Brouillon</span>' if brouillon else ""
+    marque = f' <span class="bo-etat">{ETATS.get(a.get("etat"), ETATS["brouillon"])}</span>' if brouillon else ""
     return (f'<aside class="art-renvoi"><a class="art-renvoi-lien" href="{_lien(cfg, a)}">{img}<span class="art-renvoi-texte">'
             f'<span class="art-renvoi-sur">{TITRE_RENVOI}{marque}</span>'
             f'<span class="art-renvoi-titre">{_e(_typo(a["titre"]))}</span>'

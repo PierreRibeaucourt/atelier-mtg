@@ -648,6 +648,20 @@ class EssaisArticles(unittest.TestCase):
         self.assertTrue(self.c.get("/compte", headers=self.h).json["redacteur"])
         self.assertEqual(self.c.get("/articles").status_code, 401)
 
+    def test_pret_a_publier(self):
+        # à relire, puis prêt à publier : toujours rien en ligne ; un état inconnu est refusé
+        a = self.poster().json["article"]
+        r = self.poster(id=a["id"], maj=a["maj"], etat="pret")
+        self.assertEqual(r.status_code, 200, r.json)
+        a = r.json["article"]
+        self.assertEqual((a["etat"], a["publie"]), ("pret", 0))
+        self.assertFalse(os.path.exists(os.path.join(self.fr, "articles", a["adresse"])))
+        self.assertEqual([x["etat"] for x in self.c.get("/articles", headers=self.h).json["articles"]], ["pret"])
+        self.assertEqual(self.poster(id=a["id"], maj=a["maj"], etat="relu").status_code, 400)
+        r = self.poster(id=a["id"], maj=a["maj"], etat="publie")
+        self.assertEqual((r.json["article"]["etat"], r.json["article"]["publie"] > 0), ("publie", True))
+        self.assertTrue(os.path.exists(os.path.join(self.fr, "articles", a["adresse"], "index.html")))
+
     def test_brouillon_puis_publication(self):
         r = self.poster(contenu='<div>Texte <b>gras</b><script>alert(1)</script></div><h1>Partie</h1>'
                                 '<p><span class="nc" data-apercu="Mana Vault">Coffre de mana</span> ?</p>')
@@ -856,7 +870,7 @@ class EssaisArticles(unittest.TestCase):
         # l'aperçu montre aussi les renvois vers un brouillon, marqués
         r = self.c.post("/articles/apercu", json={"titre": "Essai", "contenu": bloc(brouillon["id"])}, headers=self.h).json
         apercu = self.lire(*r["url"][len("https://atelier-mtg.com/fr/"):].split("/"), "index.html")
-        self.assertIn('<span class="art-renvoi-sur">À lire aussi <span class="bo-etat">Brouillon</span></span>', apercu)
+        self.assertIn('<span class="art-renvoi-sur">À lire aussi <span class="bo-etat">À relire</span></span>', apercu)
         # la liste du BO donne de quoi les montrer
         x = next(x for x in self.c.get("/articles", headers=self.h).json["articles"] if x["id"] == cible["id"])
         self.assertEqual((x["description"], x["image"]), ("Les terrains, famille par famille.", "https://exemple.fr/une.jpg"))

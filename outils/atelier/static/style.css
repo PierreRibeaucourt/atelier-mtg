@@ -2393,6 +2393,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .bo-etat { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .2rem .45rem; border-radius: 4px;
   background: var(--surface-2); color: var(--texte-2); white-space: nowrap; }
 .bo-etat.publie { background: var(--bon-doux); color: var(--bon); }
+.bo-etat.pret { background: var(--info-doux); color: var(--info); }
 .bo-etat.sale { background: var(--juste-doux); color: var(--juste); }
 .bo-barre { position: sticky; top: var(--haut-barre, 0); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem;
   margin: -1.25rem -1rem 0; padding: .6rem 1rem; background: var(--fond); border-bottom: 1px solid var(--bord); }

@@ -47,6 +47,10 @@
   const lireGarde = (id) => { try { return JSON.parse(localStorage.getItem(garde(id)) || "null"); } catch (_) { return null; } };
   const ecrireGarde = (id, v) => { try { if (v) localStorage.setItem(garde(id), JSON.stringify(v)); else localStorage.removeItem(garde(id)); } catch (_) {} };
 
+  // les états d'un article (serveur/articles.py › ETATS) : seul « publie » est en ligne
+  const ETATS = { brouillon: "À relire", pret: "Prêt à publier", publie: "Publié" };
+  const etatDe = (x) => (ETATS[x.etat] ? x.etat : "brouillon");
+  const badgeEtat = (x) => `<span class="bo-etat ${etatDe(x)}">${ETATS[etatDe(x)]}</span>`;
   let ed = null;                 // l'article ouvert : { a (tel qu'enregistré), sale, enCours, adresseAuto, une, plage, categories }
   let modeCarte = "nom";         // le bouton « Carte » insère son nom (aperçu au survol) ou son image
   const IMG_CARTE = 'img[src*=".scryfall.io/"], img[src*="atelier-mtg.com/img/"]';
@@ -62,7 +66,7 @@
         <a class="btn btn-accent" href="#/articles/nouveau">${ico("plus")}Nouvel article</a></div>
       ${r.articles.length ? `<ul class="bo-liste">${r.articles.map((a) => `<li><a href="#/articles/${a.id}">
         <span class="bo-liste-titre">${esc(a.titre)}</span>
-        <span class="bo-liste-info">${a.etat === "publie" ? `<span class="bo-etat publie">Publié</span>` : `<span class="bo-etat">Brouillon</span>`}
+        <span class="bo-liste-info">${badgeEtat(a)}
           ${a.categorie ? `<span>${esc(a.categorie)}</span>` : ""}<span>${a.etat === "publie" ? dateCourte(a.publie) : "modifié le " + dateCourte(a.maj)}</span></span>
       </a></li>`).join("")}</ul>` : `<p class="muet">Aucun article.</p>`}
     </div>`;
@@ -180,11 +184,11 @@
       contenu: $("#bo-corps").innerHTML };
   }
 
-  // l'état en haut : brouillon, publié, modifications à enregistrer ; les boutons qui vont avec
+  // l'état en haut : à relire, prêt à publier, publié, modifications à enregistrer ; les boutons qui vont avec
   function majEtat() {
     const x = ed.a, publie = x.etat === "publie";
-    $("#bo-etat").textContent = ed.sale ? "Non enregistré" : publie ? "Publié" : x.id ? "Brouillon" : "Nouveau";
-    $("#bo-etat").className = "bo-etat" + (publie && !ed.sale ? " publie" : "") + (ed.sale ? " sale" : "");
+    $("#bo-etat").textContent = ed.sale ? "Non enregistré" : x.id ? ETATS[etatDe(x)] : "Nouveau";
+    $("#bo-etat").className = "bo-etat " + (ed.sale ? "sale" : x.id ? etatDe(x) : "");
     $("#bo-enregistrer").hidden = publie;
     $("#bo-plus").hidden = !x.id;
     $("#bo-publier").textContent = publie ? "Mettre à jour" : "Publier";
@@ -306,18 +310,20 @@
       $("#bo-fichier").multiple = true;
     });
     $("#bo-apercu").onclick = apercu;
-    $("#bo-enregistrer").onclick = () => enregistrer("brouillon");
+    $("#bo-enregistrer").onclick = () => enregistrer(etatDe(ed.a));        // à relire ou prêt à publier : il le reste
     $("#bo-publier").onclick = () => enregistrer("publie");
     $("#bo-plus").onclick = () => ouvrirMenu($("#bo-plus"), [
       ...(ed.a.etat === "publie" ? [["Voir l'article", () => open(ed.a.url, "_blank", "noopener"), "", "ouvrir"],
-        ["Repasser en brouillon", () => confirm("Retirer l'article du site ? Il redevient un brouillon.") && enregistrer("brouillon"), "", "annuler"]] : []),
+        ["Retirer du site", () => confirm("Retirer l'article du site ? Il repasse à relire.") && enregistrer("brouillon"), "", "annuler"]]
+        : ed.a.etat === "pret" ? [["Remettre à relire", () => enregistrer("brouillon"), "", "annuler"]]
+        : [["Prêt à publier", () => enregistrer("pret"), "", "coche"]]),
       null, ["Supprimer l'article…", supprimer, "btn-danger", "corbeille"],
     ].filter((x, i, l) => x || (i && i < l.length - 1 && l[i - 1])));
   }
   // Ctrl+S : enregistrer (ou mettre à jour) ; quitter la page avec des modifications non enregistrées : le navigateur demande
   const ouvert = () => !!(ed && $("#bo-corps"));
   addEventListener("keydown", (ev) => {
-    if (ouvert() && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); enregistrer(ed.a.etat === "publie" ? "publie" : "brouillon"); }
+    if (ouvert() && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); enregistrer(etatDe(ed.a)); }
   });
   addEventListener("beforeunload", (ev) => { if (ouvert() && ed.sale) { ev.preventDefault(); ev.returnValue = ""; } });
 
@@ -474,13 +480,13 @@
   }
 
   // ------------------------------------------------------------------ renvoi vers un autre article
-  // La carte comme sur la page (serveur/articles.py › _renvoi, style.css › .art-renvoi) ; « Brouillon » : elle n'apparaîtra
-  // sur le site qu'une fois cet article publié. Le bouton la pose (à la place d'un paragraphe vide, sinon après le bloc où
+  // La carte comme sur la page (serveur/articles.py › _renvoi, style.css › .art-renvoi) ; marquée de l'état de l'article
+  // visé tant qu'il n'est pas publié : elle n'apparaîtra sur le site qu'une fois cet article publié. Le bouton la pose (à la place d'un paragraphe vide, sinon après le bloc où
   // l'on est) ; un clic dessus change l'article visé, ou la retire.
   function dessinerRenvoi(b) {
     const x = ed && ed.articles.get(b.dataset.article);
     b.innerHTML = x ? `<span class="art-renvoi-lien">${x.image ? `<img class="art-renvoi-img" src="${esc(x.image)}" alt="">` : ""}
-      <span class="art-renvoi-texte"><span class="art-renvoi-sur">${TITRE_RENVOI}${x.etat === "publie" ? "" : ' <span class="bo-etat">Brouillon</span>'}</span>
+      <span class="art-renvoi-texte"><span class="art-renvoi-sur">${TITRE_RENVOI}${x.etat === "publie" ? "" : " " + badgeEtat(x)}</span>
       <span class="art-renvoi-titre">${esc(x.titre)}</span>${x.description ? `<span class="art-renvoi-desc">${esc(x.description)}</span>` : ""}</span></span>`
       : `<span class="art-renvoi-lien manquant">Article introuvable</span>`;
   }
@@ -489,7 +495,7 @@
     if (!bloc && !autres.length) return toast("Aucun autre article.");
     ouvrirModale(`<h2>Renvoi vers un article</h2>
       <div class="bo-renvois">${autres.map((x) => `<button type="button" class="btn${bloc && bloc.dataset.article === String(x.id) ? " actif" : ""}" data-article="${x.id}">
-        <span>${esc(x.titre)}</span>${x.etat === "publie" ? "" : '<span class="bo-etat">Brouillon</span>'}</button>`).join("")}
+        <span>${esc(x.titre)}</span>${x.etat === "publie" ? "" : badgeEtat(x)}</button>`).join("")}
         ${bloc ? `<button type="button" class="btn btn-discret btn-danger" data-retirer>Retirer le renvoi</button>` : ""}</div>`, (m) => {
       $$("[data-article]", m).forEach((b) => {
         b.onclick = () => {
@@ -759,7 +765,8 @@
       const voir = ["Voir", () => open(r.article.url, "_blank", "noopener")];
       if (inconnues.length) toast(`Carte introuvable : ${inconnues.join(", ")}.`, 6000);
       else if (etat === "publie") toast(avant.etat === "publie" ? "Article mis à jour." : "Article publié.", 6000, voir);
-      else toast(avant.etat === "publie" ? "L'article est redevenu un brouillon." : "Brouillon enregistré.");
+      else if (avant.etat === "publie") toast("L'article est retiré du site : il est à relire.");
+      else toast(etat === etatDe(avant) ? "Article enregistré." : etat === "pret" ? "Article prêt à publier." : "Article à relire.");
     } catch (e) {
       erreur(e);
     } finally {

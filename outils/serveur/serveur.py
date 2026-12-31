@@ -69,6 +69,7 @@ ORPHELINE = 15 * 60               # la page d'un deck supprimé du compte part c
 COMPRESSER = 1400                 # au-delà (octets), une réponse JSON part compressée si le navigateur le veut
 
 # les champs d'un article (table « articles »)
+ETATS_ARTICLE = ("brouillon", "pret", "publie")      # à relire, prêt à publier, publié (articles.ETATS)
 CHAMPS_ARTICLE = ("id", "adresse", "titre", "titre_seo", "description", "categorie", "image", "contenu", "apercus", "etat",
                   "auteur", "cree", "maj", "publie", "modifie")
 VERSIONS_ARTICLE = 30             # enregistrements gardés par article
@@ -624,11 +625,12 @@ def creer(reglages):
     def enregistrer_article():
         """{id (absent : nouvel article), maj (celui qu'on modifie : refusé, 409, s'il a changé depuis), titre, adresse,
         categorie, titre_seo, description, image, contenu (HTML), apercus ({nom: aperçu} des cartes citées),
-        etat (« brouillon » ou « publie »)} -> {article}. Publié (ou dépublié), le site suit aussitôt."""
+        etat (ETATS_ARTICLE : « brouillon », à relire ; « pret », prêt à publier ; « publie »)} -> {article}. Publié (ou
+        dépublié), le site suit aussitôt ; « à relire » et « prêt à publier » ne sont pas en ligne."""
         articles_prets()
         d = corps()
         etat = d.get("etat") or "brouillon"
-        if etat not in ("brouillon", "publie"):
+        if etat not in ETATS_ARTICLE:
             raise Refus("État invalide.")
         champs = dict(champs_article(d), etat=etat)
         titre = champs["titre"]
