@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /fr/modeles/
+Disallow: /img/
+Disallow: /img.php
+
+Sitemap: https://atelier-mtg.com/sitemap.xml
+Sitemap: https://atelier-mtg.com/decks/sitemap.xml

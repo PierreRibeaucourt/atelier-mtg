@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jouer — Atelier MTG</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/jouer.css">
+</head>
+<body>
+  <div id="jeu">
+    <header id="haut"></header>
+    <main id="champ" data-zone="champ" aria-label="Champ de bataille"></main>
+    <section id="bas">
+      <div id="zone-main" data-zone="main">
+        <div class="titre-zone"><span id="titre-main">Main</span><button type="button" class="btn-menu" data-menu="main" aria-label="Actions sur la main"></button></div>
+        <div id="main"></div>
+      </div>
+      <div class="piles">
+        <div class="pile" id="p-bibliotheque" data-zone="bibliotheque"></div>
+        <div class="pile" id="p-cimetiere" data-zone="cimetiere"></div>
+        <div class="pile" id="p-exil" data-zone="exil"></div>
+        <div class="pile" id="p-commandement" data-zone="commandement"></div>
+      </div>
+    </section>
+  </div>
+  <aside id="journal" hidden></aside>
+  <div id="apercu" hidden><img alt=""></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="modale" class="modale" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <div id="fantome" hidden></div>
+  <script src="/static/jouer.js"></script>
+</body>
+</html>

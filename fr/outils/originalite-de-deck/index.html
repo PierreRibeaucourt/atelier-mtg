@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr" class="partage site-atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon deck Commander est-il original ? Calculer son originalité | Atelier MTG</title>
+  <meta name="description" content="Collez votre deck Commander : l'outil le compare aux decks publiés du même commandant, sans les terrains ni les cailloux de mana, et donne son pourcentage d'originalité. Gratuit, sans compte.">
+  <link rel="canonical" href="https://atelier-mtg.com/fr/outils/originalite-de-deck/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atelier MTG">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://atelier-mtg.com/fr/outils/originalite-de-deck/">
+  <meta property="og:title" content="Mon deck Commander est-il original ? Calculer son originalité | Atelier MTG">
+  <meta property="og:description" content="Collez votre deck Commander : l'outil le compare aux decks publiés du même commandant, sans les terrains ni les cailloux de mana, et donne son pourcentage d'originalité. Gratuit, sans compte.">
+  <meta property="og:image" content="https://atelier-mtg.com/a-propos/outil-originalite-de-deck.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Originalité d'un deck : outil Commander gratuit de l'Atelier MTG">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://atelier-mtg.com/fr/outils/originalite-de-deck/#outil",
+      "name": "Originalité d'un deck",
+      "url": "https://atelier-mtg.com/fr/outils/originalite-de-deck/",
+      "description": "Collez votre deck Commander : l'outil le compare aux decks publiés du même commandant, sans les terrains ni les cailloux de mana, et donne son pourcentage d'originalité. Gratuit, sans compte.",
+      "inLanguage": "fr",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Tous (navigateur)",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "image": "https://atelier-mtg.com/a-propos/outil-originalite-de-deck.jpg",
+      "isPartOf": {
+        "@id": "https://atelier-mtg.com/#site"
+      },
+      "author": {
+        "@id": "https://atelier-mtg.com/#auteur"
+      },
+      "about": {
+        "@type": "Thing",
+        "name": "Magic: The Gathering",
+        "sameAs": [
+          "https://fr.wikipedia.org/wiki/Magic_:_L%27Assembl%C3%A9e",
+          "https://en.wikipedia.org/wiki/Magic:_The_Gathering"
+        ]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://atelier-mtg.com/fr/outils/originalite-de-deck/#faq",
+      "url": "https://atelier-mtg.com/fr/outils/originalite-de-deck/",
+      "inLanguage": "fr",
+      "about": {
+        "@id": "https://atelier-mtg.com/fr/outils/originalite-de-deck/#outil"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Pourquoi les terrains et les cailloux ne comptent-ils pas ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce qu'ils se ressemblent d'un deck à l'autre, quelle que soit l'idée du deck. Un deck Rakdos joue presque toujours l'Anneau solaire, la Tour de commandement et plusieurs terrains bicolores. Les compter ferait monter la ressemblance de tous les decks sans rien dire de leurs choix."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi la première comparaison est-elle plus longue ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "La première fois qu'un commandant est comparé, l'outil lit ses decks un par un sur Archidekt. Cela prend environ une minute. Les decks lus sont ensuite gardés 30 jours : les comparaisons suivantes pour ce commandant sont immédiates, pour tout le monde."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Un faible pourcentage, c'est grave ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Non. L'originalité ne mesure pas la puissance d'un deck ni le plaisir qu'il donne. Un commandant au thème très précis pousse tout le monde vers les mêmes cartes, et un deck à 70% peut très bien être le vôtre de A à Z. Le chiffre sert surtout à repérer les cartes que tout le monde joue, pour choisir celles que vous voulez vraiment garder."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Mon deck est publié sur Archidekt : est-il comparé à lui-même ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Non. Un deck qui partage au moins 90% de ses cartes avec le vôtre, dans les deux sens, est mis de côté. L'outil le signale sous le résultat."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Et si personne ne joue mon commandant ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "S'il n'a aucun deck publié sur Archidekt, votre deck est original à 100%. Avec moins de 10 decks, l'outil donne quand même un chiffre, mais il le dit moins sûr et ne situe pas votre deck parmi les autres."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Comment rendre mon deck plus original ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Regardez vos cartes que les autres jouent le plus. Pour chacune, demandez-vous si elle est indispensable à votre plan de jeu. Si elle ne l'est pas, cherchez une carte qui fait le même travail autrement : la recherche avancée trouve par exemple toutes les cartes d'un rôle dans vos couleurs. Les decks les plus proches du vôtre montrent aussi les choix que vous partagez avec les autres."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Atelier MTG",
+          "item": "https://atelier-mtg.com/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://atelier-mtg.com/fr/outils/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Originalité d'un deck",
+          "item": "https://atelier-mtg.com/fr/outils/originalite-de-deck/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fr/style.css?v=c70dff2c53">
+</head>
+<body>
+  <header class="barre">
+    <a href="#/" class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">Outils</span>
+    <div class="aller">
+      <input id="aller" class="champ" type="search" placeholder="Rechercher une carte…" autocomplete="off"
+        aria-label="Rechercher une carte" aria-controls="aller-liste" aria-autocomplete="list">
+      <div id="aller-liste" class="aller-liste" role="listbox" hidden></div>
+    </div>
+    <a href="#/recherche" id="lien-recherche" class="btn btn-discret lien-recherche" data-ico="chercher" aria-label="Recherche avancée"><span>Recherche<span class="long">&nbsp;avancée</span></span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/collection" id="lien-classeur" class="btn btn-discret lien-recherche" data-ico="livre"><span>Collection</span></a>
+    <a href="/fr/outils/" id="lien-outils" class="btn btn-discret lien-recherche actif" data-ico="outils"><span>Outils</span></a>
+    <a href="/fr/articles/" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal"><span>Articles</span></a>
+    <div class="espace"></div>
+    <div class="barre-droite">
+      <span id="etat-maj" class="etat-maj"></span>
+      <button id="btn-rafraichir" class="btn btn-discret" data-ico="rafraichir" title="Rafraîchir les prix du jour et la liste officielle des Game Changers">Rafraîchir</button>
+      <a href="#/options" id="lien-options" class="btn btn-discret" data-ico="options" title="Options" aria-label="Options"></a>
+      <button id="btn-theme" class="btn btn-discret" data-ico="theme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre"></button>
+      <button id="btn-chat" class="btn btn-accent en-compte" data-ico="discussion" data-pc="claude"><span class="txt">Demander à Claude</span></button>
+      <a href="https://atelier-mtg.com/mes-decks/#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" aria-label="Connexion"><span class="txt">Connexion</span></a>
+      <a href="https://atelier-mtg.com/mes-decks/#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>
+      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>
+    </div>
+  </header>
+  <div class="cadre">
+    <main id="vue" class="vue vue-pleine"><article class="a-propos art outil-page"><nav class="fil" aria-label="Fil d'Ariane"><a href="/fr/">Atelier MTG</a><span aria-hidden="true">›</span><a href="/fr/outils/">Outils</a></nav><h1>Originalité d'un deck</h1><p class="outil-chapo">Collez votre deck Commander : l'outil le compare aux decks publiés du même commandant, sans les terrains ni les cailloux de mana, et donne son pourcentage d'originalité. Gratuit, sans compte.</p><div class="art-corps"><div class="bloc" data-bloc="originalite"></div></div><section class="art-corps outil-methode"><h2 id="comment-fonctionne-cet-outil">Comment fonctionne cet outil</h2><p>L'outil compare votre liste aux decks du même commandant publiés sur <a href="https://archidekt.com/" target="_blank" rel="noopener">Archidekt</a>. Il prend les 30 decks publics et complets (98 à 102 cartes) modifiés le plus récemment. Ce sont de vrais decks de joueurs, pas des moyennes : vous pouvez ouvrir les plus proches du vôtre et voir ce qu'ils font autrement.</p> <h3>Les cartes comparées</h3> <p>Chaque carte compte une fois, quel que soit le nombre d'exemplaires. Le commandant ne compte pas, puisque tous les decks comparés l'ont. Les terrains et les cailloux de mana non plus : ce sont les artefacts non-créatures qui donnent du mana, comme l'<span class="nc" data-apercu="Sol Ring">Anneau solaire</span> ou le <span class="nc" data-apercu="Arcane Signet">Cachet d'ésotérisme</span>. On les retrouve dans presque tous les decks de vos couleurs, et ils ne disent rien de l'idée de votre deck. Les créatures qui donnent du mana et les sorts qui vont chercher un terrain comptent, car ce sont de vrais choix.</p> <h3>Le calcul</h3> <p>La ressemblance avec un autre deck est la part de vos cartes qu'il joue aussi. Si l'outil compare 55 de vos cartes et qu'un deck en joue 22, il vous ressemble à 40%. Votre originalité est 100 moins votre ressemblance moyenne avec les decks lus. À 85%, un deck pris au hasard joue en moyenne 15% de vos cartes.</p> <p>Pour situer ce chiffre, chacun des decks lus est comparé aux autres de la même façon. L'outil dit ensuite quelle part d'entre eux est moins originale que le vôtre, et quelle est leur originalité moyenne. C'est cette place qui donne la phrase et la couleur du cercle :</p> <ul> <li><strong>plus original que 85% des decks ou plus</strong> : très original ;</li> <li><strong>plus original que la moitié</strong> : original ;</li> <li><strong>plus original que 20%</strong> : assez classique ;</li> <li><strong>en dessous</strong> : votre deck ressemble beaucoup aux autres.</li> </ul> <p>Le pourcentage seul ne suffit pas, car les decks d'un commandant se ressemblent plus ou moins entre eux. Un commandant sorti dans un préconstruit récent a surtout des decks qui reprennent ce préconstruit presque tel quel : ils sont originaux à 50% environ, et un deck à 78% est déjà le plus original de tous. Pour un commandant que chacun construit à sa façon, les decks dépassent souvent 85%, et il faut aller plus loin pour se démarquer.</p> <p>Avec moins de 10 decks à comparer, l'outil ne peut pas situer le vôtre. La phrase suit alors le pourcentage : très original à partir de 90%, original à partir de 80%, assez classique à partir de 65%. Ces repères viennent de 288 decks publiés pour 9 commandants, dont la moitié dépassait 79%.</p> <h3>Ce que l'outil montre en plus</h3> <p>Sous le cercle, l'outil liste vos cartes que les autres jouent le plus, avec la part des decks qui les ont. Ce sont les premières à regarder si vous voulez un deck plus original. Il liste aussi les cartes que personne d'autre ne joue, puis les cinq decks les plus proches du vôtre, avec un lien vers chacun.</p> <p>Pour un duo de commandants, l'outil garde les decks qui jouent les deux, s'il y en a au moins 10. Sinon, il compare aux decks du premier.</p><h2 id="questions-frequentes">Questions fréquentes</h2><details class="ap-faq"><summary>Pourquoi les terrains et les cailloux ne comptent-ils pas ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce qu'ils se ressemblent d'un deck à l'autre, quelle que soit l'idée du deck. Un deck Rakdos joue presque toujours l'<span class="nc" data-apercu="Sol Ring">Anneau solaire</span>, la <span class="nc" data-apercu="Command Tower">Tour de commandement</span> et plusieurs terrains bicolores. Les compter ferait monter la ressemblance de tous les decks sans rien dire de leurs choix.</p></div></details><details class="ap-faq"><summary>Pourquoi la première comparaison est-elle plus longue ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>La première fois qu'un commandant est comparé, l'outil lit ses decks un par un sur Archidekt. Cela prend environ une minute. Les decks lus sont ensuite gardés 30 jours : les comparaisons suivantes pour ce commandant sont immédiates, pour tout le monde.</p></div></details><details class="ap-faq"><summary>Un faible pourcentage, c'est grave ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Non. L'originalité ne mesure pas la puissance d'un deck ni le plaisir qu'il donne. Un commandant au thème très précis pousse tout le monde vers les mêmes cartes, et un deck à 70% peut très bien être le vôtre de A à Z. Le chiffre sert surtout à repérer les cartes que tout le monde joue, pour choisir celles que vous voulez vraiment garder.</p></div></details><details class="ap-faq"><summary>Mon deck est publié sur Archidekt : est-il comparé à lui-même ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Non. Un deck qui partage au moins 90% de ses cartes avec le vôtre, dans les deux sens, est mis de côté. L'outil le signale sous le résultat.</p></div></details><details class="ap-faq"><summary>Et si personne ne joue mon commandant ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>S'il n'a aucun deck publié sur Archidekt, votre deck est original à 100%. Avec moins de 10 decks, l'outil donne quand même un chiffre, mais il le dit moins sûr et ne situe pas votre deck parmi les autres.</p></div></details><details class="ap-faq"><summary>Comment rendre mon deck plus original ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Regardez vos cartes que les autres jouent le plus. Pour chacune, demandez-vous si elle est indispensable à votre plan de jeu. Si elle ne l'est pas, cherchez une carte qui fait le même travail autrement : la <a href="/fr/recherche/">recherche avancée</a> trouve par exemple toutes les cartes d'un rôle dans vos couleurs. Les decks les plus proches du vôtre montrent aussi les choix que vous partagez avec les autres.</p></div></details></section><section id="outil-articles" class="art-corps outil-articles" data-bloc="originalite"></section></article></main>
+    <aside id="chat" class="chat" hidden></aside>
+  </div>
+  <nav class="app-onglets onglets-site" aria-label="Écrans">
+    <a href="/fr/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg><span>Accueil</span></a>
+    <a href="/mes-decks/#/" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/></svg><span>Decks</span></a>
+    <a href="/mes-decks/#/collection" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg><span>Collection</span></a>
+    <a href="/fr/outils/" class="actif"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Outils</span></a>
+    <a href="/fr/articles/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Articles</span></a>
+    <a href="/fr/recherche/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+  </nav>
+  <div id="modale" class="modale" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="apercu" class="apercu" hidden><img alt=""><div class="legende" hidden></div></div>
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  <div id="fiche-survol" class="fiche-survol" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script>window.PARTAGE = {"reglages":{"budget":0},"atelier":"https://github.com/PierreRibeaucourt/atelier-mtg","auteur":null,"version":"2.15.0","page":"outil","accueil":"/fr/","titre_accueil":"Atelier MTG","captures":"/a-propos/","recherche":"/fr/recherche/","base":"https://app.atelier-mtg.com/base/","moteur":"/fr/recherche/cartes.js?v=024139a716","api":{"/api/decks":[],"/api/corbeille":[],"/api/noms-cartes":{"noms":[],"communs":[]},"/api/recherche/fonctions":[{"cle":"ramp","nom":"Ramp (accélération)"},{"cle":"mana-rock","nom":"Mana rock (artefact de mana)"},{"cle":"mana-dork","nom":"Mana dork (créature de mana)"},{"cle":"reducteur","nom":"Réduction de coût"},{"cle":"pioche","nom":"Pioche"},{"cle":"avantage","nom":"Avantage de cartes (pioche, impulsion…)"},{"cle":"wheel","nom":"Wheel (défausser sa main, repiocher)"},{"cle":"tuteur","nom":"Tuteur (chercher une carte)"},{"cle":"removal","nom":"Removal (tous)"},{"cle":"spot","nom":"Removal ciblé"},{"cle":"removal-creature","nom":"Removal de créature"},{"cle":"balayage","nom":"Balayage (wrath)"},{"cle":"contresort","nom":"Contresort"},{"cle":"burn","nom":"Burn (blessures)"},{"cle":"pinger","nom":"Pinger (1 ou 2 blessures répétées)"},{"cle":"drain","nom":"Drain de vie"},{"cle":"gain","nom":"Gain de vie"},{"cle":"defausse","nom":"Défausse (adversaires)"},{"cle":"outlet-defausse","nom":"Se défausser (outlet de défausse)"},{"cle":"sacrifice","nom":"Sacrifice outlet"},{"cle":"mort","nom":"Déclencheur de mort"},{"cle":"recursion","nom":"Recursion (retour du cimetière)"},{"cle":"reanimation","nom":"Réanimation"},{"cle":"meule","nom":"Meule (mill)"},{"cle":"haine-cimetiere","nom":"Haine du cimetière"},{"cle":"jetons","nom":"Jetons (création répétée)"},{"cle":"tresors","nom":"Trésors (création répétée)"},{"cle":"anthem","nom":"Anthem (+N/+N à l'équipe)"},{"cle":"celerite","nom":"Donne la célérité"},{"cle":"evasion","nom":"Évasion"},{"cle":"protection","nom":"Protection"},{"cle":"blink","nom":"Blink (exiler puis renvoyer)"},{"cle":"bounce","nom":"Renvoi en main (bounce)"},{"cle":"vol","nom":"Vol de contrôle"},{"cle":"copie","nom":"Copie, clone"},{"cle":"degagement","nom":"Dégagement (untap)"},{"cle":"tours","nom":"Tours supplémentaires"},{"cle":"combats","nom":"Combats supplémentaires"},{"cle":"multiplicateur","nom":"Multiplicateur de blessures"},{"cle":"brouillard","nom":"Brouillard (fog)"},{"cle":"pillowfort","nom":"Pillowfort (dissuader d'attaquer)"},{"cle":"group-hug","nom":"Group hug"},{"cle":"terrains-bloques","nom":"Terrains bloqués (détruits ou qui ne se dégagent plus)"},{"cle":"taxe","nom":"Taxe (sorts des autres plus chers)"},{"cle":"pioche-punie","nom":"Pioche punie (quand les autres piochent)"},{"cle":"verrou","nom":"Verrou (empêcher les autres de jouer)"}]}};</script>
+  <script src="/fr/app.js?v=a2aa0cd424"></script>
+</body>
+</html>

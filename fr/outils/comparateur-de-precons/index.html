@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr" class="partage site-atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparateur de précons Commander : prix, bracket et régularité | Atelier MTG</title>
+  <meta name="description" content="Tous les decks préconstruits Commander depuis 2011 : le prix de leurs cartes au jour le jour, leur bracket, leurs Game Changers et leur régularité simulée. Gratuit, sans compte.">
+  <link rel="canonical" href="https://atelier-mtg.com/fr/outils/comparateur-de-precons/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atelier MTG">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://atelier-mtg.com/fr/outils/comparateur-de-precons/">
+  <meta property="og:title" content="Comparateur de précons Commander : prix, bracket et régularité | Atelier MTG">
+  <meta property="og:description" content="Tous les decks préconstruits Commander depuis 2011 : le prix de leurs cartes au jour le jour, leur bracket, leurs Game Changers et leur régularité simulée. Gratuit, sans compte.">
+  <meta property="og:image" content="https://atelier-mtg.com/a-propos/outil-comparateur-de-precons.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Comparer les précons : outil Commander gratuit de l'Atelier MTG">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { const c = JSON.parse(localStorage.getItem("atelier-compte") || "null"), h = document.documentElement; if (c && c.jeton) { h.classList.add("connecte"); if (c.redacteur) h.classList.add("redacteur"); if (c.pseudo) h.style.setProperty("--initiale", JSON.stringify(c.pseudo[0].toUpperCase())); if (localStorage.getItem("atelier-claude") === "non") h.classList.add("sans-claude"); } } catch (e) {}</script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://atelier-mtg.com/fr/outils/comparateur-de-precons/#outil",
+      "name": "Comparer les précons",
+      "url": "https://atelier-mtg.com/fr/outils/comparateur-de-precons/",
+      "description": "Tous les decks préconstruits Commander depuis 2011 : le prix de leurs cartes au jour le jour, leur bracket, leurs Game Changers et leur régularité simulée. Gratuit, sans compte.",
+      "inLanguage": "fr",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Tous (navigateur)",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "image": "https://atelier-mtg.com/a-propos/outil-comparateur-de-precons.jpg",
+      "isPartOf": {
+        "@id": "https://atelier-mtg.com/#site"
+      },
+      "author": {
+        "@id": "https://atelier-mtg.com/#auteur"
+      },
+      "about": {
+        "@type": "Thing",
+        "name": "Magic: The Gathering",
+        "sameAs": [
+          "https://fr.wikipedia.org/wiki/Magic_:_L%27Assembl%C3%A9e",
+          "https://en.wikipedia.org/wiki/Magic:_The_Gathering"
+        ]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://atelier-mtg.com/fr/outils/comparateur-de-precons/#faq",
+      "url": "https://atelier-mtg.com/fr/outils/comparateur-de-precons/",
+      "inLanguage": "fr",
+      "about": {
+        "@id": "https://atelier-mtg.com/fr/outils/comparateur-de-precons/#outil"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Pourquoi le prix affiché n'est-il pas celui de la boîte ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce que l'outil additionne le prix des cartes à l'unité, au jour le jour. En France, une boîte récente coûte en général entre 45 et 90 €, selon la gamme et la boutique. Si les cartes valent bien plus que la boîte, le précon est une bonne affaire pour commencer une collection."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Quels précons conviennent pour débuter ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "L'étiquette « Pour débuter » marque les deux gammes faites pour cela : les cinq decks d'une couleur de Foundations Commander (2026) et les Starter Commander Decks (2022). Pour un autre précon, triez par « Les plus réguliers » et regardez son bracket : un deck régulier, noté 1-2, est simple à prendre en main."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi certains précons sont-ils notés bracket 3 ou 4 ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce qu'ils contiennent des Game Changers, ou une combo infinie à 2 cartes. Depuis la mise à jour du 14 décembre 2026, Wizards ne lie plus le bracket 2 aux précons : un précon récent peut demander une table plus puissante."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Un précon irrégulier, c'est grave ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Non, mais il vous fera vivre plus de tours où vous ne jouez rien. Le plus souvent, il lui manque une couleur au bon moment ou un peu de ramp. Dépliez-le pour voir ses rôles : les terrains et la ramp sous les repères sont les premières cartes à ajouter."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Les précons Universes Beyond sont-ils dans la liste ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Oui : Warhammer 40,000, Le Seigneur des anneaux, Doctor Who, Fallout, Final Fantasy, Marvel, Star Trek et les Tortues Ninja y sont, avec les mêmes calculs que les autres."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pourquoi le nom des decks est-il en anglais ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Parce que la base de données des listes ne donne que leur nom anglais. Le nom du commandant et celui des cartes sont en français."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Atelier MTG",
+          "item": "https://atelier-mtg.com/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://atelier-mtg.com/fr/outils/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Comparer les précons",
+          "item": "https://atelier-mtg.com/fr/outils/comparateur-de-precons/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fr/style.css?v=c70dff2c53">
+</head>
+<body>
+  <header class="barre">
+    <a href="#/" class="logo">Atelier MTG</a><span class="titre-site" aria-hidden="true">Outils</span>
+    <div class="aller">
+      <input id="aller" class="champ" type="search" placeholder="Rechercher une carte…" autocomplete="off"
+        aria-label="Rechercher une carte" aria-controls="aller-liste" aria-autocomplete="list">
+      <div id="aller-liste" class="aller-liste" role="listbox" hidden></div>
+    </div>
+    <a href="#/recherche" id="lien-recherche" class="btn btn-discret lien-recherche" data-ico="chercher" aria-label="Recherche avancée"><span>Recherche<span class="long">&nbsp;avancée</span></span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/" id="lien-decks" class="btn btn-discret lien-recherche" data-ico="cartes"><span>Mes decks</span></a>
+    <a href="https://atelier-mtg.com/mes-decks/#/collection" id="lien-classeur" class="btn btn-discret lien-recherche" data-ico="livre"><span>Collection</span></a>
+    <a href="/fr/outils/" id="lien-outils" class="btn btn-discret lien-recherche actif" data-ico="outils"><span>Outils</span></a>
+    <a href="/fr/articles/" id="lien-articles" class="btn btn-discret lien-recherche" data-ico="journal"><span>Articles</span></a>
+    <div class="espace"></div>
+    <div class="barre-droite">
+      <span id="etat-maj" class="etat-maj"></span>
+      <button id="btn-rafraichir" class="btn btn-discret" data-ico="rafraichir" title="Rafraîchir les prix du jour et la liste officielle des Game Changers">Rafraîchir</button>
+      <a href="#/options" id="lien-options" class="btn btn-discret" data-ico="options" title="Options" aria-label="Options"></a>
+      <button id="btn-theme" class="btn btn-discret" data-ico="theme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre"></button>
+      <button id="btn-chat" class="btn btn-accent en-compte" data-ico="discussion" data-pc="claude"><span class="txt">Demander à Claude</span></button>
+      <a href="https://atelier-mtg.com/mes-decks/#connexion" id="btn-connexion" class="btn btn-discret hors-compte" data-ico="compte" aria-label="Connexion"><span class="txt">Connexion</span></a>
+      <a href="https://atelier-mtg.com/mes-decks/#inscription" id="btn-creer" class="btn btn-accent hors-compte" data-ico="plus">Créer un compte</a>
+      <button id="btn-compte" class="btn btn-compte en-compte" data-ico="compte" aria-label="Mon compte"></button>
+    </div>
+  </header>
+  <div class="cadre">
+    <main id="vue" class="vue vue-pleine"><article class="a-propos art outil-page"><nav class="fil" aria-label="Fil d'Ariane"><a href="/fr/">Atelier MTG</a><span aria-hidden="true">›</span><a href="/fr/outils/">Outils</a></nav><h1>Comparer les précons</h1><p class="outil-chapo">Tous les decks préconstruits Commander depuis 2011 : le prix de leurs cartes au jour le jour, leur bracket, leurs Game Changers et leur régularité simulée. Gratuit, sans compte.</p><div class="art-corps"><div class="bloc" data-bloc="precons"></div></div><section class="art-corps outil-methode"><h2 id="comment-fonctionne-cet-outil">Comment fonctionne cet outil</h2><p>L'outil liste les decks préconstruits Commander sortis depuis 2011. Les Collector's Editions, qui reprennent la même liste en cartes brillantes, et les decks Secret Lair, vendus seulement en ligne, sont mis de côté. Les listes viennent de <a href="https://mtgjson.com/" target="_blank" rel="noopener">MTGJSON</a>, une base de données libre qui reprend les listes officielles de Wizards of the Coast. Un nouveau précon s'ajoute dans les jours qui suivent sa sortie.</p> <h3>Le prix</h3> <p>C'est la somme des prix Cardmarket du jour, en prenant pour chaque carte son impression la moins chère. Ce n'est pas le prix de la boîte en magasin : c'est ce que coûteraient les mêmes cartes achetées une par une. Sous le prix, l'outil cite les cartes du deck qui valent le plus.</p> <h3>Le bracket</h3> <p>L'outil applique les <a href="https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026" target="_blank" rel="noopener">règles officielles des brackets</a>, dans leur version du 14 décembre 2026. Il compte les Game Changers et le mana rapide, et cherche les combos infinies à 2 cartes, les tours supplémentaires et la destruction massive de terrains. Les combos viennent de <a href="https://commanderspellbook.com/" target="_blank" rel="noopener">Commander Spellbook</a>. Un précon sans rien de tout ça est noté « 1-2 » : il a sa place dans le bracket 2, ou dans le bracket 1 pour un deck très décontracté. Quelques précons anciens contiennent une carte bannie depuis leur sortie : l'outil la signale, il faut la remplacer avant de jouer.</p> <h3>La régularité</h3> <p>Chaque précon a joué 1 000 parties contre une table de decks types, dans le simulateur de l'Atelier. C'est le test « Tester le deck » de l'Atelier. Il ne dit pas si le deck gagne. Il mesure quatre choses :</p> <ul> <li><strong>le mana</strong> : 4 terrains au tour 4, et les tours où il manque une couleur pour jouer sa main ;</li> <li><strong>les cartes jouées</strong> : les tours passés sans rien jouer, et la part du mana utilisé ;</li> <li><strong>le board</strong> : le nombre de permanents en jeu au tour 8 ;</li> <li><strong>le commandant</strong> : la part des parties où il arrive à l'heure, au plus tard un tour après son coût.</li> </ul> <p>Deux mesures faibles font un deck irrégulier. Une seule, ou trois mesures justes, font un deck à peaufiner. Le simulateur ne comprend pas tous les effets des cartes, mais il lit toujours leur coût, leur type et le mana qu'elles produisent : c'est ce que ces mesures regardent.</p> <h3>Les rôles</h3> <p>Comme l'<a href="/fr/outils/analyse-de-deck/">Analyse d'une liste</a>, l'outil compte les terrains, la ramp, la pioche, les réponses ciblées et les rase-board du deck. Il les compare aux repères du <a href="/fr/outils/gabarit-100-cartes/">gabarit des 100 cartes</a>, pour le style de jeu choisi.</p> <h3>Voir et améliorer un précon</h3> <p>« Voir le deck » ouvre sa page dans l'Atelier, sans compte : ses cartes, ses statistiques, sa base de mana, ses combos et la simulation, à relancer vous-même. « Améliorer ce précon » ouvre la même page sur l'onglet Suggestions : des cartes dans le thème du deck, qui ne dépassent pas le budget par carte choisi.</p><h2 id="questions-frequentes">Questions fréquentes</h2><details class="ap-faq"><summary>Pourquoi le prix affiché n'est-il pas celui de la boîte ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce que l'outil additionne le prix des cartes à l'unité, au jour le jour. En France, une boîte récente coûte en général entre 45 et 90 €, selon la gamme et la boutique. Si les cartes valent bien plus que la boîte, le précon est une bonne affaire pour commencer une collection.</p></div></details><details class="ap-faq"><summary>Quels précons conviennent pour débuter ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>L'étiquette « Pour débuter » marque les deux gammes faites pour cela : les cinq decks d'une couleur de <a href="https://magic.wizards.com/fr/news/announcements/foundations-commander-decklists" target="_blank" rel="noopener">Foundations Commander</a> (2026) et les Starter Commander Decks (2022). Pour un autre précon, triez par « Les plus réguliers » et regardez son bracket : un deck régulier, noté 1-2, est simple à prendre en main.</p></div></details><details class="ap-faq"><summary>Pourquoi certains précons sont-ils notés bracket 3 ou 4 ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce qu'ils contiennent des Game Changers, ou une combo infinie à 2 cartes. Depuis la mise à jour du 14 décembre 2026, Wizards ne lie plus le bracket 2 aux précons : un précon récent peut demander une table plus puissante.</p></div></details><details class="ap-faq"><summary>Un précon irrégulier, c'est grave ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Non, mais il vous fera vivre plus de tours où vous ne jouez rien. Le plus souvent, il lui manque une couleur au bon moment ou un peu de ramp. Dépliez-le pour voir ses rôles : les terrains et la ramp sous les repères sont les premières cartes à ajouter.</p></div></details><details class="ap-faq"><summary>Les précons Universes Beyond sont-ils dans la liste ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Oui : Warhammer 40,000, Le Seigneur des anneaux, Doctor Who, Fallout, Final Fantasy, Marvel, Star Trek et les Tortues Ninja y sont, avec les mêmes calculs que les autres.</p></div></details><details class="ap-faq"><summary>Pourquoi le nom des decks est-il en anglais ?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="ap-faq-rep"><p>Parce que la base de données des listes ne donne que leur nom anglais. Le nom du commandant et celui des cartes sont en français.</p></div></details></section><section id="outil-articles" class="art-corps outil-articles" data-bloc="precons"></section></article></main>
+    <aside id="chat" class="chat" hidden></aside>
+  </div>
+  <nav class="app-onglets onglets-site" aria-label="Écrans">
+    <a href="/fr/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg><span>Accueil</span></a>
+    <a href="/mes-decks/#/" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16.5" rx="2"/><path d="M4.5 7v11.5a2.5 2.5 0 0 0 2.5 2.5h8"/></svg><span>Decks</span></a>
+    <a href="/mes-decks/#/collection" class="en-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg><span>Collection</span></a>
+    <a href="/fr/outils/" class="actif"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Outils</span></a>
+    <a href="/fr/articles/" class="hors-compte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-2 2M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Articles</span></a>
+    <a href="/fr/recherche/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Recherche</span></a>
+  </nav>
+  <div id="modale" class="modale" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="apercu" class="apercu" hidden><img alt=""><div class="legende" hidden></div></div>
+  <div id="bulle" class="bulle" role="tooltip" hidden></div>
+  <div id="fiche-survol" class="fiche-survol" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script>window.PARTAGE = {"reglages":{"budget":0},"atelier":"https://github.com/PierreRibeaucourt/atelier-mtg","auteur":null,"version":"2.15.0","page":"outil","accueil":"/fr/","titre_accueil":"Atelier MTG","captures":"/a-propos/","recherche":"/fr/recherche/","base":"https://app.atelier-mtg.com/base/","moteur":"/fr/recherche/cartes.js?v=024139a716","api":{"/api/decks":[],"/api/corbeille":[],"/api/noms-cartes":{"noms":[],"communs":[]},"/api/recherche/fonctions":[{"cle":"ramp","nom":"Ramp (accélération)"},{"cle":"mana-rock","nom":"Mana rock (artefact de mana)"},{"cle":"mana-dork","nom":"Mana dork (créature de mana)"},{"cle":"reducteur","nom":"Réduction de coût"},{"cle":"pioche","nom":"Pioche"},{"cle":"avantage","nom":"Avantage de cartes (pioche, impulsion…)"},{"cle":"wheel","nom":"Wheel (défausser sa main, repiocher)"},{"cle":"tuteur","nom":"Tuteur (chercher une carte)"},{"cle":"removal","nom":"Removal (tous)"},{"cle":"spot","nom":"Removal ciblé"},{"cle":"removal-creature","nom":"Removal de créature"},{"cle":"balayage","nom":"Balayage (wrath)"},{"cle":"contresort","nom":"Contresort"},{"cle":"burn","nom":"Burn (blessures)"},{"cle":"pinger","nom":"Pinger (1 ou 2 blessures répétées)"},{"cle":"drain","nom":"Drain de vie"},{"cle":"gain","nom":"Gain de vie"},{"cle":"defausse","nom":"Défausse (adversaires)"},{"cle":"outlet-defausse","nom":"Se défausser (outlet de défausse)"},{"cle":"sacrifice","nom":"Sacrifice outlet"},{"cle":"mort","nom":"Déclencheur de mort"},{"cle":"recursion","nom":"Recursion (retour du cimetière)"},{"cle":"reanimation","nom":"Réanimation"},{"cle":"meule","nom":"Meule (mill)"},{"cle":"haine-cimetiere","nom":"Haine du cimetière"},{"cle":"jetons","nom":"Jetons (création répétée)"},{"cle":"tresors","nom":"Trésors (création répétée)"},{"cle":"anthem","nom":"Anthem (+N/+N à l'équipe)"},{"cle":"celerite","nom":"Donne la célérité"},{"cle":"evasion","nom":"Évasion"},{"cle":"protection","nom":"Protection"},{"cle":"blink","nom":"Blink (exiler puis renvoyer)"},{"cle":"bounce","nom":"Renvoi en main (bounce)"},{"cle":"vol","nom":"Vol de contrôle"},{"cle":"copie","nom":"Copie, clone"},{"cle":"degagement","nom":"Dégagement (untap)"},{"cle":"tours","nom":"Tours supplémentaires"},{"cle":"combats","nom":"Combats supplémentaires"},{"cle":"multiplicateur","nom":"Multiplicateur de blessures"},{"cle":"brouillard","nom":"Brouillard (fog)"},{"cle":"pillowfort","nom":"Pillowfort (dissuader d'attaquer)"},{"cle":"group-hug","nom":"Group hug"},{"cle":"terrains-bloques","nom":"Terrains bloqués (détruits ou qui ne se dégagent plus)"},{"cle":"taxe","nom":"Taxe (sorts des autres plus chers)"},{"cle":"pioche-punie","nom":"Pioche punie (quand les autres piochent)"},{"cle":"verrou","nom":"Verrou (empêcher les autres de jouer)"}]}};</script>
+  <script src="/fr/app.js?v=a2aa0cd424"></script>
+</body>
+</html>
