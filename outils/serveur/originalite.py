@@ -290,16 +290,21 @@ def comparer(cartes, commandants, lus, fiche):
     moyenne = sum(s for s, _, _ in sims) / len(sims)
     originalite_ = round(100 * (1 - moyenne))
     # son rang : l'originalité de chaque deck lu face aux autres, calculée de même
+    # (repartition : [originalité, nom] de chacun, pour les situer sur le site, un point par deck)
     rang = autres_moyenne = None
+    repartition = []
     if len(jeux) >= RANG_MIN:
         autres_o = []
-        for i, (_, a) in enumerate(jeux):
+        for i, (d, a) in enumerate(jeux):
             if len(a) >= CARTES_MIN:
                 r = [len(a & b) / len(a) for j, (_, b) in enumerate(jeux) if j != i]
                 autres_o.append(round(100 * (1 - sum(r) / len(r))))
+                repartition.append([autres_o[-1], d["nom"]])
         if len(autres_o) >= RANG_MIN:
             rang = round(100 * sum(1 if o < originalite_ else 0.5 if o == originalite_ else 0 for o in autres_o) / len(autres_o))
             autres_moyenne = round(sum(autres_o) / len(autres_o))
+        else:
+            repartition = []
     sims.sort(key=lambda x: -x[0])
     courantes = sorted(((n, k / len(jeux)) for n, k in dans.items() if k), key=lambda x: (-x[1], x[0]))
     uniques = sorted(n for n, k in dans.items() if not k)
@@ -309,7 +314,8 @@ def comparer(cartes, commandants, lus, fiche):
     apercus = {n: dict(fr=str(f[n].get("fr") or ""), image=str(f[n].get("image") or ""), prix=f[n].get("prix"),
                        foil=f[n].get("foil") is True)
                for n in montrees if (f.get(n) or {}).get("image")}
-    return dict(res, decks=len(jeux), originalite=originalite_, moyenne=round(100 * moyenne), rang=rang, autres=autres_moyenne, apercus=apercus,
+    return dict(res, decks=len(jeux), originalite=originalite_, moyenne=round(100 * moyenne), rang=rang, autres=autres_moyenne,
+                repartition=sorted(repartition, key=lambda x: x[0]), apercus=apercus,
                 proches=[dict(nom=d["nom"], auteur="" if "@" in d["auteur"] else d["auteur"], url=URL_DECK.format(d["id"]),
                               maj=d["maj"], ressemblance=round(100 * s), communes=k) for s, k, d in sims[:PROCHES]],
                 courantes=[[n, round(100 * p)] for n, p in courantes[:COURANTES]],

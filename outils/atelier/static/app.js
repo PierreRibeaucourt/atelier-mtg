@@ -9650,6 +9650,24 @@ function cercleOriginalite(o, part) {
       <circle class="orig-arc" cx="60" cy="60" r="${r}" stroke-dasharray="${(tour * o / 100).toFixed(1)} ${tour.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
     <span class="orig-pct">${o}%</span><span class="orig-lib">d'originalité</span></div>`;
 }
+// la place du deck parmi ceux de son commandant : un point par deck lu, empilés par tranche d'originalité (un empilement de
+// points de Wilkinson), le vôtre de la couleur du cercle ; au survol, le nom du deck
+function placeOriginalite(j, nomCmd, part) {
+  const r = j.repartition || [];
+  if (r.length < 2) return "";
+  const bas = Math.max(0, Math.min(90, Math.floor((Math.min(j.originalite, ...r.map((x) => x[0])) - 1) / 10) * 10));
+  const n = innerWidth < 640 ? 20 : 36, col = (o) => Math.max(0, Math.min(n - 1, Math.floor(((o - bas) / (100 - bas)) * n)));
+  const piles = Array.from({ length: n }, () => []);
+  for (const [o, nom] of r) piles[col(o)].push(`<i data-bulle="${esc(`${nom || "Sans titre"} : ${o}%`)}"></i>`);
+  piles[col(j.originalite)].push(`<i class="vous" data-bulle="Votre deck : ${j.originalite}%"></i>`);
+  const haut = Math.max(...piles.map((p) => p.length)), reperes = [];
+  for (let t = bas; t <= 100; t += 10) reperes.push(`<span style="left:${((t - bas) / (100 - bas)) * 100}%">${t}%</span>`);
+  return `<figure class="orig-place" style="--h:${Math.round(27 + 118 * part)};--hh:${Math.round(125 * part)};--n:${n};--haut:${haut}">
+    <figcaption class="orig-sous">Les ${r.length} decks de ${esc(nomCmd)}, du moins au plus original</figcaption>
+    <div class="orig-points" role="img" aria-label="${esc(`Votre deck : ${j.originalite}% ; les ${r.length} autres : de ${r[0][0]}% à ${r[r.length - 1][0]}%`)}">${piles
+      .map((p) => `<span>${p.join("")}</span>`).join("")}</div>
+    <div class="orig-axe" aria-hidden="true">${reperes.join("")}</div></figure>`;
+}
 function blocOriginalite(el) {
   let tour = 0;                                      // la dernière demande : une plus ancienne qui revient est ignorée
   el.innerHTML = `<div class="bloc-titre"><label for="orig-liste">Votre liste</label>${AIDE_LISTE}</div>
@@ -9669,12 +9687,6 @@ function blocOriginalite(el) {
     return j;
   };
   const dessiner = (j, idx, nomCmd) => {
-    // une carte montrée : son image au survol, envoyée par le serveur (l'article ne la cite pas, la page ne la connaît pas)
-    const nom = (n) => {
-      const x = idx.trouver(n), a = (j.apercus || {})[n], fr = (a && a.fr) || (x && x.fr) || n;
-      const survol = a && a.image ? ` data-image="${esc(a.image)}" data-legende="${esc(`${fr === n ? fr : n} — ${prixRch(a)}`)}"${(a.prix || 0) > BUDGET ? ' data-cher="1"' : ""}` : "";
-      return `<span class="nc" data-apercu="${esc(n)}"${survol}>${esc(fr)}</span>`;
-    };
     const pl = (n, mot) => `${n} ${mot}${n > 1 ? (mot === "caillou" ? "x" : "s") : ""}`;
     if (j.erreur) { zone.innerHTML = `<p class="erreur">${esc(j.erreur)}</p>`; return; }
     if (!j.decks) {
@@ -9691,20 +9703,35 @@ function blocOriginalite(el) {
       + (j.autres != null ? ` Ces decks sont originaux à ${j.autres}% en moyenne.` : "");
     const proche = j.proches[0];
     const date = j.date ? new Date(j.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    // une carte en image, envoyée par le serveur (l'article ne la cite pas, la page ne la connaît pas) ; petite : la
+    // vignette de Scryfall ; la grande au survol ou au toucher
+    const carte = (n, petite) => {
+      const x = idx.trouver(n), a = (j.apercus || {})[n] || {}, fr = a.fr || (x && x.fr) || n, img = a.image || "";
+      return `<span class="gab-carte" data-image="${esc(img)}" data-legende="${esc(`${fr} — ${prixRch(a)}`)}"${(a.prix || 0) > BUDGET ? ' data-cher="1"' : ""}>${img
+        ? `<img src="${esc(petite ? img.replace("/normal/", "/small/") : img)}" alt="${esc(fr)}" width="488" height="680" loading="lazy">`
+        : `<span class="orig-sans-image">${esc(fr)}</span>`}</span>`;
+    };
+    const chiffre = (val, lib) => `<div class="tuile"><div class="val">${val}</div><div class="lib">${lib}</div></div>`;
+    // terrains et cailloux mis de côté : « Votre caillou de mana ne compte pas », « Vos 36 terrains et 2 cailloux… »
+    const ecartes = (j.terrains || 0) + (j.cailloux || 0), un = (n, mot) => (ecartes === 1 ? mot : pl(n, mot));
     zone.innerHTML = `<div class="orig-tete">${cercleOriginalite(j.originalite, part)}
         <div class="orig-verdict"><p class="orig-phrase">${verdict}</p>${rang ? `<p>${rang}</p>` : ""}</div></div>
-      <ul class="an-plus">
-        <li>En moyenne, un deck de ${esc(nomCmd)} joue <b>${j.moyenne}%</b> de vos cartes.</li>
-        ${proche ? `<li>Le plus proche en joue <b>${proche.ressemblance}%</b>, soit ${pl(proche.communes, "carte")}.</li>` : ""}
-        ${j.courantes.length ? `<li>Vos cartes les plus jouées par les autres : ${j.courantes.map(([n, p]) => `${nom(n)} (${p}%)`).join(", ")}.</li>` : ""}
-        ${j.nb_uniques ? `<li><b>${j.nb_uniques > 1 ? `${j.nb_uniques} cartes que personne d'autre ne joue` : "1 carte que personne d'autre ne joue"}</b> : ${j.uniques.map(nom).join(", ")}.</li>`
-          : `<li>Chacune de vos cartes est jouée dans au moins un autre deck.</li>`}
-        ${j.identiques ? `<li>${j.identiques > 1 ? `${j.identiques} decks presque identiques au vôtre ne sont pas comptés` : "Un deck presque identique au vôtre n'est pas compté"} : sans doute le vôtre, publié sur Archidekt.</li>` : ""}
-      </ul>
+      ${placeOriginalite(j, nomCmd, part)}
+      <div class="tuiles orig-tuiles">${chiffre(`${j.moyenne}%`, "de vos cartes en commun, en moyenne")}
+        ${proche ? chiffre(`${proche.ressemblance}%`, "en commun avec le plus proche") : ""}
+        ${chiffre(j.nb_uniques, j.nb_uniques > 1 ? "cartes que personne d'autre ne joue" : "carte que personne d'autre ne joue")}</div>
+      ${j.courantes.length ? `<p class="orig-sous">Vos cartes les plus jouées par les autres</p>
+      <ul class="orig-cartes">${j.courantes.map(([n, p]) => `<li>${carte(n)}<span><b>${p}%</b> des decks</span></li>`).join("")}</ul>` : ""}
+      ${j.nb_uniques ? `<p class="orig-sous">${j.nb_uniques > 1 ? `Les ${j.nb_uniques} cartes que personne d'autre ne joue` : "La carte que personne d'autre ne joue"}</p>
+      <ul class="orig-uniques">${j.uniques.map((n) => `<li>${carte(n, true)}</li>`).join("")}</ul>`
+        : `<p>Chacune de vos cartes est jouée dans au moins un autre deck.</p>`}
+      ${j.identiques ? `<p>${j.identiques > 1 ? `${j.identiques} decks presque identiques au vôtre ne sont pas comptés` : "Un deck presque identique au vôtre n'est pas compté"} : sans doute le vôtre, publié sur Archidekt.</p>` : ""}
       ${j.proches.length ? `<p class="orig-sous">Les decks les plus proches</p>
-      <ol class="orig-proches">${j.proches.map((p) => `<li><b>${p.ressemblance}%</b><span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.nom || "Sans titre")}</a>${p.auteur ? ` <span class="muet">de ${esc(p.auteur)}</span>` : ""}</span></li>`).join("")}</ol>` : ""}
+      <ol class="orig-proches">${j.proches.map((p) => `<li><span class="orig-nom"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.nom || "Sans titre")}</a>${p.auteur ? ` <span class="muet">de ${esc(p.auteur)}</span>` : ""}</span>
+        <span class="orig-jauge" style="--p:${p.ressemblance / 100}" data-bulle="${esc(`${pl(p.communes, "carte")} en commun`)}"><i></i><b>${p.ressemblance}%</b></span></li>`).join("")}</ol>` : ""}
       <p class="muet orig-note">Comparé ${j.decks > 1 ? `aux ${j.decks} decks complets` : "au seul deck complet"} de ${esc(nomCmd)} modifiés le plus récemment sur Archidekt${j.total > j.decks ? ` (${j.total >= 1000 ? "plus de 1\u00a0000" : sepMilliers(j.total)} publiés)` : ""}${date ? `, lus le ${date}` : ""}.
-        ${j.terrains || j.cailloux ? `Vos ${[j.terrains ? pl(j.terrains, "terrain") : "", j.cailloux ? pl(j.cailloux, "caillou") + " de mana" : ""].filter(Boolean).join(" et ")} ne comptent pas.` : ""}
+        ${ecartes ? `${ecartes > 1 ? "Vos" : "Votre"} ${[j.terrains ? un(j.terrains, "terrain") : "", j.cailloux ? un(j.cailloux, "caillou") + " de mana" : ""]
+          .filter(Boolean).join(" et ")} ne ${ecartes > 1 ? "comptent" : "compte"} pas.` : ""}
         ${j.decks < 10 ? "Il y a peu de decks à comparer : le résultat est moins sûr." : ""}</p>`;
   };
   bouton.onclick = async () => {

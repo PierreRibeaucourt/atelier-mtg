@@ -2490,10 +2490,47 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .art-corps .orig-verdict p { margin: 0 0 .35rem; }
 .art-corps .orig-verdict .orig-phrase { font-size: 1.1rem; font-weight: 700; line-height: 1.3; }
 .art-corps .orig-sous { margin: 1rem 0 .4rem; font-weight: 700; }
+/* les decks les plus proches : leur nom, puis une barre de 0 à 100% de cartes en commun, le nombre au bout */
 .art-corps .orig-proches { margin: 0; padding: 0; list-style: none; }
-.art-corps .orig-proches li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: .5rem; margin: .3rem 0; }
-.orig-proches li b { text-align: right; font-variant-numeric: tabular-nums; }
-.orig-proches li > span { overflow-wrap: anywhere; }
+.art-corps .orig-proches li { margin: 0 0 .7rem; }
+.orig-nom { display: block; overflow-wrap: anywhere; line-height: 1.4; }
+.orig-jauge { display: flex; align-items: center; gap: .45rem; margin-top: .2rem; }
+.orig-jauge i { flex: none; width: max(4px, calc((100% - 3.2rem) * var(--p))); height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.orig-jauge b { font-size: .9rem; font-variant-numeric: tabular-nums; }
+/* la place du deck : un point par deck lu, empilés par tranche d'originalité ; le vôtre de la couleur du cercle */
+.art-corps .orig-place { margin: 1.2rem 0 .4rem; }
+.art-corps .orig-place .orig-sous { margin: 0 0 .5rem; font-size: inherit; color: var(--texte); text-align: left; }
+.orig-points { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-items: end; padding-top: 1.3rem;
+  border-bottom: 1px solid var(--bord); }
+.orig-points > span { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; padding-bottom: 3px; }
+.orig-points i { display: block; width: min(100% - 2px, 11px); aspect-ratio: 1; border-radius: 50%; background: var(--texte-2); opacity: .45; }
+.orig-points i.vous { position: relative; width: min(100%, 13px); opacity: 1; background: hsl(var(--hh) 70% 40%); background: oklch(.58 .17 var(--h));
+  box-shadow: 0 0 0 2px var(--surface); }
+.orig-points i.vous::after { content: "Vous"; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+  font-size: .75rem; font-style: normal; font-weight: 700; line-height: 1; color: var(--texte); white-space: nowrap; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .orig-points i.vous { background: oklch(.74 .17 var(--h)); } }
+:root[data-theme="dark"] .orig-points i.vous { background: oklch(.74 .17 var(--h)); }
+.orig-axe { position: relative; height: 1.2rem; margin-top: .25rem; font-size: .75rem; color: var(--texte-2); font-variant-numeric: tabular-nums; }
+.orig-axe span { position: absolute; top: 0; transform: translateX(-50%); line-height: 1.2; }
+.orig-axe span:first-child { transform: none; }
+.orig-axe span:last-child { transform: translateX(-100%); }
+/* les chiffres, puis les cartes en images */
+.orig-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 1rem 0; }
+.orig-tuiles .tuile { padding: .55rem .65rem .6rem; }
+.art-corps .orig-tuiles .val { font-size: 1.45rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.art-corps .orig-tuiles .lib { margin-top: .15rem; font-size: .78rem; line-height: 1.3; }
+.art-corps :is(.orig-cartes, .orig-uniques) { display: grid; margin: 0 0 1rem; padding: 0; list-style: none; }
+.art-corps :is(.orig-cartes, .orig-uniques) li { margin: 0; min-width: 0; }
+.art-corps .orig-cartes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem .6rem; }
+.orig-cartes li > span:last-child { display: block; margin-top: .3rem; font-size: .82rem; line-height: 1.3; text-align: center; color: var(--texte-2); }
+.orig-cartes b { color: var(--texte); font-variant-numeric: tabular-nums; }
+.art-corps .orig-uniques { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+.orig-sans-image { display: grid; place-items: center; height: 100%; padding: .3rem; font-size: .7rem; line-height: 1.2; text-align: center;
+  color: var(--texte-2); overflow: hidden; }
+@media (min-width: 640px) {
+  .art-corps .orig-cartes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .art-corps .orig-uniques { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .45rem; }
+}
 .art-corps .orig-note { margin: 1rem 0 0; font-size: .85rem; }
 .orig-barre { display: block; width: 100%; height: .5rem; accent-color: var(--accent); }
 /* « Ce que savent faire vos couleurs » (app.js › blocForcesCouleurs) : une seule teinte, plus soutenue quand les couleurs
