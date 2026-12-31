@@ -2274,8 +2274,9 @@
   // les analyses gardées (@spellbook) : {analyses: {clé de la liste: analyse}, dernier: {deck: clé}}, comme cache_spellbook.json
   const SB = "@spellbook";
   const lesAnalyses = async () => (await BD.lire(SB).catch(() => null)) || { analyses: {}, dernier: {} };
+  // v : change quand l'analyse garde autre chose (2 : la réponse de Spellbook de fin 2026) ; les anciennes sont refaites
   async function cleListe(corps) {
-    const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(JSON.stringify(corps)));
+    const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(JSON.stringify({ ...corps, v: 2 })));
     return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   // sans réseau : l'analyse de la liste actuelle (a_jour), sinon la dernière du deck (bracket.spellbook_connu)

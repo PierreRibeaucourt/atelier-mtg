@@ -1857,7 +1857,7 @@ function comboSugg(x) {
   if (!combos.some((c) => c.description)) return `<div class="sg-combo"><span class="sg-puce">${titre}</span></div>`;
   return `<details class="sg-combo"><summary class="sg-puce">${titre}</summary>${combos.map((c) => `<div class="sg-combo-bloc">
     <div><strong>${c.cartes.map((n) => nc(n)).join(" + ")}</strong>
-      ${c.tag ? `<span class="badge">${esc(c.tag)}${bracketCombo(c) ? ` · bracket ${bracketCombo(c)}` : ""}</span>` : ""}</div>
+      ${c.tag || bracketCombo(c) ? `<span class="badge">${[c.tag, bracketCombo(c) ? `bracket ${bracketCombo(c)}` : ""].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</div>
     ${c.produit.length ? `<div class="petit muet">${c.produit.map(esc).join(" · ")}</div>` : ""}
     ${detailsCombo(c)}</div>`).join("")}</details>`;
 }
@@ -5416,6 +5416,10 @@ const CRITERES_BRACKET = [   // [clé, libellé, limites des brackets 1 à 5]
   ["tours", "Tours supplémentaires", [1, 1, 1, LIBRE, LIBRE]],
   ["mld", "Destruction de terrains", [0, 0, 0, 0, LIBRE]],
 ];
+// ce que les brackets ne limitent pas mais qui fâche la table : [fonction de la carte (recherche.FONCTIONS, sans
+// parenthèses), titre de sa section dans l'onglet Bracket]
+const FAMILLES_TABLE = [["Terrains bloqués", "Terrains bloqués"], ["Taxe", "Taxes"], ["Pioche punie", "Pioche punie"],
+  ["Verrou", "Verrous"]];
 // une combo, la même dans les deux onglets : ses cartes, triées, jointes par « | »
 const cleCombo = (noms) => [...noms].sort().join("|");
 
@@ -5465,6 +5469,15 @@ async function ongletBracket(el, d, force = false) {
   };
   const sections = CRITERES_BRACKET.filter(([cle]) => listes[cle].length).sort((x, y) => bloque(y) - bloque(x)).map(([cle, libelle]) =>
     `<h3 class="br-sous">${libelle}</h3>${cle === "combos" ? premiers(combos.map((c) => ligneCombo(c)), 3, "combos") : premiers(listes[cle].map(image), 6, "br-cartes")}`);
+  // ce qui fâche la table sans limite de bracket (le stax), d'après les fonctions des cartes ; une carte comptée plus haut
+  // (tour supplémentaire, destruction de terrains) n'est pas répétée, et un planeswalker ne bloque les terrains que par
+  // son ultime : il n'y est pas
+  const deja = new Set([...b.tours, ...b.mld]);
+  for (const [fn, titre] of FAMILLES_TABLE) {
+    const noms = [...new Set((d.cartes || []).filter((c) => c.cat !== "Maybeboard" && !deja.has(c.nom) && (c.fonctions_detail || []).includes(fn)
+      && !(fn === "Terrains bloqués" && /\bPlaneswalker\b/.test(c.info.type || ""))).map((c) => c.nom))];
+    if (noms.length) sections.push(`<h3 class="br-sous">${titre}</h3>${premiers(noms.map(image), 6, "br-cartes")}`);
+  }
   const dansDeck = new Set(b.gc);
   // la liste officielle par catégorie ; un Game Changer entré depuis l'article tombe dans « Autres »
   const rangees = CATEGORIES_GC.map(([nom, cartes]) => [nom, b.gc_liste.filter((n) => cartes.includes(n.split(" // ")[0]))]);
@@ -8618,11 +8631,13 @@ function blocAnalyse(el) {
 
 // ---- « Le bracket d'un deck » (article « Évaluer la puissance de son deck ») : une liste collée → sa page dans l'Atelier
 // (voir/), ouverte sur l'onglet Bracket. Rien n'est calculé ici. Le bouton est un vrai lien, refait à la frappe : il
-// s'ouvre dans un nouvel onglet sans que le navigateur le prenne pour une fenêtre surgissante.
-function blocBracket(el) {
-  el.innerHTML = `<div class="bloc-titre"><label for="bracket-liste">Votre liste</label>${AIDE_LISTE}</div>
-    <textarea id="bracket-liste" class="champ" rows="6" spellcheck="false" placeholder="1 Edgar Markov [Commander]&#10;1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
-    <div class="analyse-actions"><a class="btn btn-accent" href="#" target="_blank" rel="noopener">${ico("bracket")}Voir son bracket minimum</a></div>
+// s'ouvre dans un nouvel onglet sans que le navigateur le prenne pour une fenêtre surgissante. Le bloc « table » (article
+// « commandants et stratégies les plus détestés ») est le même, avec son bouton : l'onglet Bracket montre aussi le stax.
+function blocBracket(el, bouton = "Voir son bracket minimum") {
+  const id = `${el.dataset.bloc || "bracket"}-liste`;
+  el.innerHTML = `<div class="bloc-titre"><label for="${id}">Votre liste</label>${AIDE_LISTE}</div>
+    <textarea id="${id}" class="champ" rows="6" spellcheck="false" placeholder="1 Edgar Markov [Commander]&#10;1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+    <div class="analyse-actions"><a class="btn btn-accent" href="#" target="_blank" rel="noopener">${ico("bracket")}${bouton}</a></div>
     <p class="analyse-res muet" aria-live="polite"></p>`;
   const champ = $("textarea", el), lien = $(".analyse-actions a", el), msg = $(".analyse-res", el), titre = $(".bloc-titre", el);
   brancherAideListe(el);
@@ -9868,7 +9883,7 @@ function blocForcesCouleurs(el) {
 
 const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains,
   commandants: blocCommandants, bracket: blocBracket, suggestions: blocSuggestions, originalite: blocOriginalite,
-  "forces-couleurs": blocForcesCouleurs };
+  "forces-couleurs": blocForcesCouleurs, table: (el) => blocBracket(el, "Voir les cartes qui fâchent") };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];

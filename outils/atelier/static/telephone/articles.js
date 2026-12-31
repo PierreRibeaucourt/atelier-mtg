@@ -35,7 +35,8 @@
   const BLOCS = [["couleurs", "Vos couleurs"], ["gabarit", "Gabarit des 100 cartes"], ["analyse", "Analyse d'une liste"],
     ["terrains", "Familles de terrains"], ["deck-terrains", "Terrains d'un deck"],
     ["commandants", "Trouver mon commandant"], ["bracket", "Bracket d'un deck"], ["suggestions", "Suggestions d'un deck"],
-    ["originalite", "Originalité d'un deck"], ["forces-couleurs", "Ce que savent faire vos couleurs"]];
+    ["originalite", "Originalité d'un deck"], ["forces-couleurs", "Ce que savent faire vos couleurs"],
+    ["table", "Cartes qui fâchent la table"]];
   const icone = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ICONES[n] || ""}</svg>`;
   const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
   // comme serveur/articles.py › adresse_de

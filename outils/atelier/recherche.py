@@ -100,6 +100,13 @@ FONCTIONS = [
     ("brouillard", "Brouillard (fog)", ["fog"]),
     ("pillowfort", "Pillowfort (dissuader d'attaquer)", ["pillowfort"]),
     ("group-hug", "Group hug", ["group-hug"]),
+    # ce qui fâche la table sans être limité par les brackets (le stax) : onglet Bracket (app.js › FAMILLES_TABLE)
+    ("terrains-bloques", "Terrains bloqués (détruits ou qui ne se dégagent plus)",
+     ["mass-land-denial", "stasis", "lockdown-land", "freeze-land"]),
+    ("taxe", "Taxe (sorts des autres plus chers)", ["cast-tax", "cost-increaser"]),
+    ("pioche-punie", "Pioche punie (quand les autres piochent)", ["draw-hate"]),
+    ("verrou", "Verrou (empêcher les autres de jouer)",
+     ["prevent-cast", "rule-of-law", "null-rod", "prevent-trigger", "hand-size-decrease"]),
 ]
 
 # Fonctions d'une carte dans un deck (onglet Liste « ranger par fonction », statistiques) : les familles du gabarit d'un deck

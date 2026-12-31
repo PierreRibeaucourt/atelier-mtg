@@ -36,19 +36,41 @@ def _spellbook(endpoint, corps):
     return json.load(urllib.request.urlopen(req, timeout=90))
 
 
-VERSION_CACHE = 2          # change quand on garde plus d'informations par combo (les anciennes entrées sont recalculées)
+VERSION_CACHE = 3          # change quand on garde plus d'informations par combo (les anciennes entrées sont recalculées) ;
+                           # 3 : la nouvelle réponse de Spellbook (fin 2026), lue par _drapeaux
+# la réponse d'estimate-bracket depuis fin 2026 : {bracket, verdicts, reasons: [{rule, cards}]} ; avant : {bracketTag,
+# cards: [{card, banned, gameChanger…}]}. Nos drapeaux, d'après les règles qu'elle cite.
+REGLES = {"banned": ("banned_cards",), "massLandDenial": ("mass_land_denial",), "extraTurn": ("extra_turn_cards",),
+          "gameChanger": ("game_changers", "too_many_game_changers", "too_many_fast_mana_game_changers")}
+
+
+def _drapeaux(est):
+    """{banned, gameChanger, massLandDenial, extraTurn} : les cartes que Spellbook signale, dans l'un ou l'autre format."""
+    if "reasons" in est:
+        return {f: sorted({n for r in est["reasons"] if r.get("rule") in regles for n in r.get("cards") or []})
+                for f, regles in REGLES.items()}
+    return {f: [c["card"]["name"] for c in est.get("cards", []) if c.get(f)] for f in REGLES}
+
+
+def _bracket_sb(est):
+    """(bracket, libellé) selon Spellbook : son nombre (nouveau format), sinon son étiquette (« R » : Ruthless, 4)."""
+    if "verdicts" in est:
+        return est.get("bracket"), (None if est.get("bracket") else "deck illégal")
+    tag = est.get("bracketTag")
+    return TAGS.get(tag, (None, tag))
 
 
 def _combo(c, dans_deck):
     noms = [u["card"]["name"] for u in c.get("uses", [])]
     tag = c.get("bracketTag")
+    b, nom = (c.get("bracket"), None) if "bracket" in c and not tag else TAGS.get(tag, (None, tag))
     return dict(id=c.get("id", ""), cartes=noms, manque=[n for n in noms if n not in dans_deck],
                 autres=[f"{r['template']['name']}" + (f" (×{r['quantity']})" if r.get("quantity", 1) > 1 else "") for r in c.get("requires", [])],
                 produit=[p["feature"]["name"] for p in c.get("produces", [])][:8],
                 description=c.get("description", ""), prerequis=c.get("easyPrerequisites", "") or "",
                 prerequis2=c.get("notablePrerequisites", "") or "", mana=c.get("manaNeeded", ""),
                 popularite=c.get("popularity"), identite=c.get("identity", ""),
-                bracket=TAGS.get(tag, (None, tag))[0], tag=TAGS.get(tag, (None, tag))[1],
+                bracket=b, tag=nom,
                 lien=f"https://commanderspellbook.com/combo/{c.get('id')}/" if c.get("id") else "")
 
 
@@ -116,9 +138,8 @@ def spellbook(deck, force=False):
     est = _spellbook("estimate-bracket", corps)
     fmc = _spellbook("find-my-combos", corps)["results"]
     dans = {e["nom"] for e in jeu} | {e["nom"].split(" // ")[0] for e in jeu}
-    drapeaux = {f: [c["card"]["name"] for c in est.get("cards", []) if c.get(f)] for f in ("banned", "gameChanger", "massLandDenial", "extraTurn")}
-    tag = est.get("bracketTag")
-    res = dict(date=time.time(), tag=tag, bracket=TAGS.get(tag, (None, tag))[0], libelle=TAGS.get(tag, (None, tag))[1], **drapeaux,
+    b, libelle = _bracket_sb(est)
+    res = dict(date=time.time(), tag=est.get("bracketTag"), bracket=b, libelle=libelle, **_drapeaux(est),
                combos=[_combo(c, dans) for c in fmc.get("included", [])],
                presque=[_combo(c, dans) for c in fmc.get("almostIncluded", [])][:80])
     _noter(deck, cle, res)

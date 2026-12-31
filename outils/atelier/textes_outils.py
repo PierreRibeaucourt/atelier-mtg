@@ -335,7 +335,10 @@ partagent exactement les mêmes limites techniques ; seule l'intention les diff�
 <p>L'onglet affiche ensuite un tableau récapitulatif croisant chaque critère avec les cinq brackets : vous y voyez les
 totaux de votre deck, les plafonds autorisés et, en rouge, ce qui empêche votre liste de descendre dans un bracket
 inférieur. Le détail des cartes et des combos retenus apparaît juste en dessous, en commençant par ceux qui font monter
-le bracket du deck.</p>""",
+le bracket du deck.</p>
+<p>Plus bas, l'onglet liste aussi les cartes que les brackets ne limitent pas mais qui fâchent souvent la table : les
+terrains bloqués, les taxes, la pioche punie et les verrous, d'après les fonctions des cartes recensées par Scryfall
+Tagger. Elles ne changent pas le bracket : ce sont les cartes à annoncer avant la partie.</p>""",
         faq=[
             ("Pourquoi afficher « au minimum » ?",
              "<p>Parce qu'une liste de cartes ne suffit pas à résumer la puissance réelle d'un deck. Le système des "

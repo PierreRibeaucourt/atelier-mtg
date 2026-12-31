@@ -34,6 +34,10 @@ const FONCTIONS = [
   ["tours", "Tours supplémentaires", ["extra-turn"]], ["combats", "Combats supplémentaires", ["extra-combat-phase"]],
   ["multiplicateur", "Multiplicateur de blessures", ["damage-multiplier"]], ["brouillard", "Brouillard (fog)", ["fog"]],
   ["pillowfort", "Pillowfort (dissuader d'attaquer)", ["pillowfort"]], ["group-hug", "Group hug", ["group-hug"]],
+  ["terrains-bloques", "Terrains bloqués (détruits ou qui ne se dégagent plus)", ["mass-land-denial", "stasis", "lockdown-land", "freeze-land"]],
+  ["taxe", "Taxe (sorts des autres plus chers)", ["cast-tax", "cost-increaser"]],
+  ["pioche-punie", "Pioche punie (quand les autres piochent)", ["draw-hate"]],
+  ["verrou", "Verrou (empêcher les autres de jouer)", ["prevent-cast", "rule-of-law", "null-rod", "prevent-trigger", "hand-size-decrease"]],
 ];
 const FAMILLES = [["Balayages", ["balayage"], []], ["Contresorts", ["contresort"], []], ["Removal", ["removal"], []],
   ["Ramp", ["ramp", "mana-rock", "mana-dork", "reducteur", "tresors"], []], ["Tuteurs", ["tuteur"], ["tutor-land"]],

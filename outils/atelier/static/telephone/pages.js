@@ -86,6 +86,9 @@ window.PAGES = (() => {
   // ------------------------------------------------------------------ Commander Spellbook (bracket.py, combos.py), par le relais
   const TAGS = { R: [4, "Ruthless"], S: [3, "Spicy"], P: [3, "Powerful"], O: [2, "Oddball"], C: [2, "Core"], E: [1, "Exhibition"], B: [null, "carte bannie"] };
   const tagDe = (t) => TAGS[t] || [null, t ?? null];
+  // la réponse d'estimate-bracket depuis fin 2026 : {bracket, verdicts, reasons: [{rule, cards}]} (bracket.REGLES)
+  const REGLES = { banned: ["banned_cards"], massLandDenial: ["mass_land_denial"], extraTurn: ["extra_turn_cards"],
+    gameChanger: ["game_changers", "too_many_game_changers", "too_many_fast_mana_game_changers"] };
   const PHRASES = {
     "target opponent loses the game": "Un adversaire ciblé perd la partie", "each opponent loses the game": "Chaque adversaire perd la partie",
     "win the game": "Vous gagnez la partie", "lock": "Verrou",
@@ -133,7 +136,7 @@ window.PAGES = (() => {
   }
   // une combo de Spellbook (bracket._combo)
   function comboSb(c, dans) {
-    const noms = (c.uses || []).map((u) => u.card.name), [b, tag] = tagDe(c.bracketTag);
+    const noms = (c.uses || []).map((u) => u.card.name), [b, tag] = "bracket" in c && !c.bracketTag ? [c.bracket, null] : tagDe(c.bracketTag);
     return { id: c.id || "", cartes: noms, manque: noms.filter((n) => !dans.has(n)),
       autres: (c.requires || []).map((r) => r.template.name + ((r.quantity || 1) > 1 ? ` (×${r.quantity})` : "")),
       produit: (c.produces || []).map((x) => x.feature.name).slice(0, 8), description: c.description || "",
@@ -152,8 +155,10 @@ window.PAGES = (() => {
   }
   // l'analyse d'une liste (bracket.spellbook) : estimate-bracket et find-my-combos
   function analyse(est, fmc, entrees) {
-    const dans = dansDe(jeuDe(entrees).map((e) => e.nom)), [b, libelle] = tagDe(est.bracketTag);
-    const drapeau = (f) => (est.cards || []).filter((c) => c[f]).map((c) => c.card.name);
+    const dans = dansDe(jeuDe(entrees).map((e) => e.nom));
+    const [b, libelle] = "verdicts" in est ? [est.bracket ?? null, est.bracket ? null : "deck illégal"] : tagDe(est.bracketTag);
+    const drapeau = (f) => (est.reasons ? [...new Set(est.reasons.filter((r) => REGLES[f].includes(r.rule)).flatMap((r) => r.cards || []))].sort()
+      : (est.cards || []).filter((c) => c[f]).map((c) => c.card.name));
     return { date: Date.now() / 1000, tag: est.bracketTag ?? null, bracket: b, libelle, banned: drapeau("banned"), gameChanger: drapeau("gameChanger"),
       massLandDenial: drapeau("massLandDenial"), extraTurn: drapeau("extraTurn"),
       combos: (fmc.included || []).map((c) => comboSb(c, dans)), presque: (fmc.almostIncluded || []).map((c) => comboSb(c, dans)).slice(0, 80) };

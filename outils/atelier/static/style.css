@@ -2135,7 +2135,7 @@ html:not(.redacteur) .pour-redacteur { display: none !important; }        /* « 
 .g-commandant { background: var(--texte); }
 .g-terrains { background: var(--g-terrains); } .g-ramp { background: var(--g-ramp); } .g-pioche { background: var(--g-pioche); }
 .g-reponses { background: var(--g-reponses); } .g-balayages { background: var(--g-balayages); } .g-plan { background: var(--g-plan); }
-.bloc-analyse textarea, .bloc-bracket textarea, .bloc-suggestions textarea, .art-corps a.btn-accent { color: var(--accent-texte); text-decoration: none; }     /* pas la couleur des liens de l'article */
+.bloc-analyse textarea, .bloc-bracket textarea, .bloc-table textarea, .bloc-suggestions textarea, .art-corps a.btn-accent { color: var(--accent-texte); text-decoration: none; }     /* pas la couleur des liens de l'article */
 .analyse-actions { margin-top: .6rem; }
 /* les suggestions d'un deck (app.js › blocSuggestions) : la fonction puis le bouton, l'un sous l'autre sur téléphone */
 .sugg-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
