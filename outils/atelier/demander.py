@@ -89,7 +89,9 @@ Recherche (mêmes critères que la page, tous facultatifs) :
                           (coul seul, sans id : au moins une de ces couleurs, d'autres permises, plus les incolores)
   types=CR,AR,EN,IN,SO,PL,LA,BAT   tm=2 : tous ces types à la fois
   mv=, mvmin=, mvmax=     valeur de mana ; f=, fmin=, fmax= (force) ; e=, emin=, emax= (endurance)
-  fn=ramp,pioche…         fonctions (voir « fonctions ») ; prixmin=, prixmax= ; gc=sans|seul ; cmd=peut|duo (commandants)
+  fn=ramp,pioche…         fonctions (voir « fonctions »), toutes à la fois ; fn=ramp|tresors : l'une ou l'autre ;
+                          fn=tuteur,-tutor-land : sans celle-là ; prixmin=, prixmax= ; gc=sans|seul ; cmd=peut|duo (commandants)
+  top=1000|10000          parmi les N cartes les plus jouées en Commander (classement EDHREC)
   format=commander (par défaut) ; rar=MRUC ; eds=code,code
   ordre=couleur|nom|nomfr|type|cout|prix|pop|date|pertinence (pertinence : avec --deck) ; sens=desc ; par=30|60|120|240 ; page=
   horsdeck=1 (avec --deck) : sans les cartes déjà dans le deck"""

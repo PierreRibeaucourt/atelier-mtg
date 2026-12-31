@@ -6015,6 +6015,8 @@ const FN_RAPIDES = ["ramp", "pioche", "tuteur", "spot", "balayage", "contresort"
 const RCH_GC = [["", "Game Changers : indifférent"], ["sans", "Sans Game Changer"], ["seul", "Game Changers seulement"]];
 const RCH_COL = [["", "Collection : indifférent"], ["1", "Dans ma collection"], ["cl", "Dans mes classeurs"], ["0", "Pas dans ma collection"]];
 const RCH_CMD = [["", "Commandant : indifférent"], ["peut", "Peut être commandant"], ["duo", "Partenaires et Historiques (deux commandants)"]];
+// parmi les cartes les plus jouées en Commander (classement EDHREC)
+const RCH_TOP = [["", "Popularité : indifférent"], ["1000", "Les 1 000 plus jouées"], ["10000", "Les 10 000 plus jouées"]];
 const rch = { crit: null, deck: null, res: null, editions: null, fonctions: null, ouvert: true, numero: 0 };
 
 const lettresWUBRG = (s, permis = "WUBRG") => [...permis].filter((k) => (s || "").includes(k)).join("");
@@ -6280,6 +6282,7 @@ function formulaireRecherche(c) {
         </div>
         ${rchSelect("gc", RCH_GC, c)}
         ${rchSelect("cmd", RCH_CMD, c)}
+        ${rchSelect("top", RCH_TOP, c)}
         ${PARTAGE ? "" : rchSelect("col", RCH_COL, c)}
         ${d ? rchCase("horsdeck", `Pas déjà dans ${esc(d.titre)}`, c) : ""}
       </section>
@@ -6310,7 +6313,7 @@ function formulaireRecherche(c) {
 function lireFormulaire(form) {
   const c = {};
   const val = (n) => (form.elements[n] ? form.elements[n].value.trim() : "");
-  for (const n of ["nom", "type", "texte", "mv", "mvmax", "mvmin", "f", "fmax", "fmin", "e", "emax", "emin", "prixmax", "prixmin", "spe", "spt", "gc", "cmd", "col"]) c[n] = val(n);
+  for (const n of ["nom", "type", "texte", "mv", "mvmax", "mvmin", "f", "fmax", "fmin", "e", "emax", "emin", "prixmax", "prixmin", "spe", "spt", "gc", "cmd", "top", "col"]) c[n] = val(n);
   c.fn = (rch.fns || []).join(",");
   for (const n of ["fr", "en", "vanilla", "id", "mvx", "pair", "impair", "fx", "ex", "neuves", "horsdeck"]) {
     const el = form.elements[n];
@@ -6356,9 +6359,13 @@ function resumeCrit(c) {
   if (c.rar) r.push([...c.rar].map((k) => (RCH_RARETES.find((x) => x[0] === k) || [k, k])[1]).join(", "));
   if (c.eds) r.push(`${c.neuves === "1" ? "Nouvelles cartes de " : "Éditions : "}${c.eds.split(",").map((e) => e.toUpperCase()).join(", ")}`);
   if (c.prixmax || c.prixmin) r.push(`Prix ${c.prixmin ? "≥ " + c.prixmin + " € " : ""}${c.prixmax ? "≤ " + c.prixmax + " €" : ""}`.trim());
-  if (c.fn) r.push("Fonctions : " + c.fn.split(",").map((k) => nomFn(k, true)).join(" + "));
+  if (c.fn) {
+    const fns = c.fn.split(",").filter(Boolean), oui = fns.filter((k) => !k.startsWith("-")), non = fns.filter((k) => k.startsWith("-"));
+    r.push((oui.length ? "Fonctions : " + oui.map((k) => nomFn(k, true)).join(" + ") : "") + (oui.length && non.length ? ", " : "") + non.map((k) => nomFn(k, true)).join(", "));
+  }
   if (c.gc) r.push((RCH_GC.find((g) => g[0] === c.gc) || ["", c.gc])[1]);
   if (c.cmd) r.push((RCH_CMD.find((g) => g[0] === c.cmd) || ["", c.cmd])[1]);
+  if (c.top) r.push((RCH_TOP.find((g) => g[0] === c.top) || ["", `Les ${sepMilliers(c.top)} plus jouées`])[1]);
   if (c.col) r.push((RCH_COL.find((g) => g[0] === c.col) || ["", c.col])[1]);
   if (c.horsdeck === "1") r.push("pas déjà dans le deck");
   return r;
@@ -6787,7 +6794,10 @@ function soumettre(form) {
 }
 
 // ---- fenêtre Fonctions : les étiquettes de Scryfall Tagger (fonctions traduites d'abord, puis toutes les autres)
+// « a|b » : l'une ou l'autre ; « -a » : pas celle-là (le lien d'un article vers exactement les cartes qu'il compte)
 function nomFn(k, court = false) {
+  if (k.startsWith("-")) return "sauf " + nomFn(k.slice(1), court);
+  if (k.includes("|")) return k.split("|").filter(Boolean).map((x) => nomFn(x, court)).join(" ou ");
   const nom = (rch.fnNoms && rch.fnNoms[k]) || ((rch.fonctions || []).find((f) => f.cle === k) || {}).nom || k.replace(/-/g, " ");
   return court ? nom.split(" (")[0] : nom;
 }
@@ -9769,9 +9779,8 @@ function blocOriginalite(el) {
 // ---- « Ce que savent faire vos couleurs » (article « Les couleurs en Commander ») : dans les couleurs choisies, le nombre
 // de cartes de chaque fonction parmi les plus jouées (couleurs.py), comparé aux autres combinaisons d'autant de couleurs ;
 // sans couleur choisie, les cinq couleurs côte à côte. Toucher une fonction déplie 4 de ses cartes et le lien vers les autres.
-const FC_FONCTIONS = { ramp: ["Ramp", "fn=ramp"], pioche: ["Pioche", "fn=pioche"], removal: ["Removal ciblé", "fn=spot"],
-  contresorts: ["Contresorts", "fn=contresort"], balayages: ["Rase-board", "fn=balayage"], tuteurs: ["Tuteurs", "fn=tuteur"],
-  recursion: ["Récursion", "fn=recursion"], protection: ["Protection", "fn=protection"] };
+const FC_FONCTIONS = { ramp: "Ramp", pioche: "Pioche", removal: "Removal ciblé", contresorts: "Contresorts", balayages: "Rase-board",
+  tuteurs: "Tuteurs", recursion: "Récursion", protection: "Protection" };
 const FC_TOUT = { ramp: "Toutes les cartes de ramp", pioche: "Toutes les cartes de pioche", removal: "Tout le removal ciblé",
   contresorts: "Tous les contresorts", balayages: "Tous les rase-board", tuteurs: "Tous les tuteurs", recursion: "Toute la récursion",
   protection: "Toute la protection" };
@@ -9809,15 +9818,15 @@ function blocForcesCouleurs(el) {
     const ids = (d.e[c] || {})[k] || [];
     return `<li class="gab-volet coul-volet">${ids.length ? `<div class="gab-ex">${[0, 1, 2, 3].map((i) => (ids[i] != null ? carteEx(ids[i])
       : `<span class="gab-carte vide"></span>`)).join("")}</div>` : `<p class="muet petit">Aucune carte à moins de 2 € dans ces couleurs.</p>`}
-      <a class="gab-tout" href="${esc(lienRechercheArticle(FC_FONCTIONS[k][1] + "&prixmax=2"))}">${FC_TOUT[k]}<span class="gab-pips">${[...c]
-      .map(symbole).join("")}</span><span class="gab-fleche">→</span></a></li>`;
+      ${d.q && d.q[k] ? `<a class="gab-tout" href="${esc(lienRechercheArticle(d.q[k]))}">${FC_TOUT[k]}<span class="gab-pips">${[...c]
+      .map(symbole).join("")}</span><span class="gab-fleche">→</span></a>` : ""}</li>`;
   };
   // sans couleur choisie : les cinq couleurs, une ligne par fonction ; toucher une couleur la choisit
   const matrice = () => {
     const m = [..."WUBRG"].map((k) => mesures(k));
     return `<table class="coul-matrice"><caption>Les cinq couleurs, fonction par fonction</caption><thead><tr><th></th>${[..."WUBRG"]
       .map((k) => `<th scope="col"><button type="button" data-k="${k}" title="${NOMS_IDENTITES[k]}">${symbole(k)}</button></th>`).join("")}</tr></thead>
-      <tbody>${d.f.map((f, j) => `<tr><th scope="row">${f === "removal" ? "Removal" : FC_FONCTIONS[f][0]}</th>${m.map((x, i) => `<td class="coul-n${niveau(x[j][1])}"
+      <tbody>${d.f.map((f, j) => `<tr><th scope="row">${f === "removal" ? "Removal" : FC_FONCTIONS[f]}</th>${m.map((x, i) => `<td class="coul-n${niveau(x[j][1])}"
       title="${esc(`${NOMS_IDENTITES["WUBRG"[i]]} : ${x[j][0]} cartes`)}">${x[j][0]}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <p class="coul-note muet petit">Nombre de cartes parmi les ${d.top.toLocaleString("fr-FR")} les plus jouées en Commander (classement EDHREC).
       Plus la case est colorée, plus la couleur est fournie. Choisissez vos couleurs pour voir leurs cartes.</p>`;
@@ -9827,7 +9836,7 @@ function blocForcesCouleurs(el) {
     const lignes = d.f.map((k, j) => {
       const [n, r, part] = m[j], tag = c.length < 5 && r >= FC_FORT ? "fort" : c.length < 5 && r <= FC_FAIBLE ? "faible" : "";
       return `<li data-f="${k}" tabindex="0" role="button" aria-expanded="${k === ouvert}" class="${k === ouvert ? "ouvert" : ""}">
-        <span class="coul-lib">${FC_FONCTIONS[k][0]}</span><span class="coul-jauge"><i class="coul-n${c.length < 5 ? niveau(r) : 2}"
+        <span class="coul-lib">${FC_FONCTIONS[k]}</span><span class="coul-jauge"><i class="coul-n${c.length < 5 ? niveau(r) : 2}"
         style="width:${Math.max(2, Math.round(100 * part))}%"></i></span><b>${n}</b>
         <span class="coul-tag ${tag}">${tag === "fort" ? "Point fort" : tag === "faible" ? "Point faible" : ""}</span>${CHEVRON_ROLE}</li>
         ${k === ouvert ? volet(c, k) : ""}`;

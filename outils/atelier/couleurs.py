@@ -10,16 +10,21 @@ Publié avec la base de cartes du site (base_telephone.py › ecrire : couleurs-
      i: [la même chose pour les cartes incolores, que tous les decks peuvent jouer],
      m: {identité: nombre de commandants},
      e: {identité: {fonction: [indices dans c]}},
-     c: [[nom, nom français ou "", image]]}
+     c: [[nom, nom français ou "", image]],
+     q: {fonction: critères de la recherche qui trouvent exactement les cartes comptées, sans les couleurs (le lien
+        « Toute la protection », app.js › lienRechercheArticle y met celles choisies)}}
 identité : "W", "UB"… dans l'ordre WUBRG, les 31 qui ont au moins une couleur.
 Une carte compte pour une identité quand elle a au moins une couleur et qu'elle y entre (une carte noire compte pour
-« B », « BG », « WUB »…). Les cartes comptées : jouables en Commander, ni terrains ni cartes numériques ou fantaisie, et
-parmi les TOP premières du classement EDHREC (rk, publié par Scryfall) : les cartes que les joueurs jouent vraiment, pas
-les centaines de vieux sorts que personne ne prend. Une carte compte dans chacune de ses fonctions.
+« B », « BG », « WUB »…). Les cartes comptées : jouables en Commander, ni numériques ni fantaisie, et parmi les TOP
+premières du classement EDHREC (rk, publié par Scryfall) : les cartes que les joueurs jouent vraiment, pas les centaines
+de vieux sorts que personne ne prend. Les terrains comptent aussi (Boseiju est un removal, Takenuma une récursion) : la
+recherche, qui les montre, trouve alors exactement les cartes comptées. Une carte compte dans chacune de ses fonctions :
+une fonction de la recherche au moins, et aucune de celles que sa famille met de côté (les tuteurs de terrain : Culture
+va chercher des terrains, c'est du ramp).
 Commandants : les cartes qui peuvent mener un deck seules (ni Backgrounds ni partenaires obligés), aux couleurs exactes.
-Exemples : les plus jouées de chaque fonction dans ces couleurs, à PRIX au plus, hors Game Changers et Universes Beyond,
-chacune montrée une fois par identité, dans sa fonction principale (PRIORITE : Chemin vers l'exil, que Scryfall range
-aussi dans le ramp, est un removal ; Titan solaire, une récursion).
+Exemples : les plus jouées de chaque fonction dans ces couleurs, terrains mis à part, à PRIX au plus, hors Game Changers
+et Universes Beyond, chacune montrée une fois par identité, dans sa fonction principale (PRIORITE : Chemin vers l'exil,
+que Scryfall range aussi dans le ramp, est un removal ; Titan solaire, une récursion).
 """
 # [clé, famille de la recherche (recherche.FAMILLES) ou fonction (recherche.FONCTIONS)]
 FONCTIONS = (("ramp", "Ramp"), ("pioche", "Pioche"), ("removal", "spot"), ("contresorts", "Contresorts"),
@@ -39,12 +44,21 @@ def donnees(b, roles, illustration):
     import recherche
     from base_telephone import COMMANDANT, GAME_CHANGER, TERRAIN
     rb = recherche.base()
-    recherche.fonctions_cartes([])                      # les étiquettes de chaque famille (rb["familles"]), une fois
-    familles = dict(rb["familles"])
+    F = rb["fonctions"]
+    familles = {lib: (fns, sauf) for lib, fns, sauf in recherche.FAMILLES}
     cles = [k for k, _ in FONCTIONS]
-    tags = [familles.get(f) or rb["fonctions"][f] for _, f in FONCTIONS]
+    # chaque fonction : les fonctions de la recherche dont il en faut une (sans celles contenues dans une autre : « Mana
+    # rock » est déjà du « Ramp »), et les étiquettes qui l'écartent
+    defs = []
+    for _, f in FONCTIONS:
+        fns, sauf = familles.get(f) or ([f], [])
+        fns = [a for a in fns if not any(a != c and F[a] <= F[c] and (F[a] != F[c] or fns.index(c) < fns.index(a)) for c in fns)]
+        defs.append((fns, sauf))
+    tags = [set().union(*(F[a] for a in fns)) for fns, _ in defs]
+    hors = [set().union(set(), *(recherche._descendants(s) for s in sauf)) for _, sauf in defs]
+    q = {k: "fn=" + ",".join(["|".join(fns)] + ["-" + s for s in sauf]) + f"&top={TOP}"
+         for k, (fns, sauf) in zip(cles, defs)}
     rang = [PRIORITE.index(k) for k in cles]
-    terres, tut = recherche._descendants("tutor-land"), cles.index("tuteurs")      # Culture va chercher des terrains : du ramp
     n = {s: [0] * len(FONCTIONS) for s in IDENTITES}
     inc = [0] * len(FONCTIONS)
     m = {s: 0 for s in IDENTITES}
@@ -58,16 +72,16 @@ def donnees(b, roles, illustration):
         t = (x.get("t") or "").split(" // ")[0]
         if d & COMMANDANT and ci and "Background" not in t and "partner with" not in (x.get("o") or "").lower():
             m[ci] += 1
-        if d & TERRAIN or not x.get("rk") or x["rk"] > TOP:
+        if not x.get("rk") or x["rk"] > TOP:
             continue
-        fns = [j for j, tg in enumerate(tags) if x["_tg"] & tg and not (j == tut and x["_tg"] & terres)]
+        fns = [j for j, tg in enumerate(tags) if x["_tg"] & tg and not x["_tg"] & hors[j]]
         if not fns:
             continue
         if not ci:
             for j in fns:
                 inc[j] += 1
             continue
-        montrable = not d & GAME_CHANGER and x.get("eur") is not None and x["eur"] <= PRIX and not _ub_seulement(x)
+        montrable = not d & (TERRAIN | GAME_CHANGER) and x.get("eur") is not None and x["eur"] <= PRIX and not _ub_seulement(x)
         for s in IDENTITES:
             if set(ci) <= set(s):
                 for j in fns:
@@ -93,4 +107,4 @@ def donnees(b, roles, illustration):
                     if len(garde) == NB:
                         break
             e[s][k] = garde
-    return dict(v=1, date=b["date"], top=TOP, f=cles, n=n, i=inc, m=m, e=e, c=cartes)
+    return dict(v=1, date=b["date"], top=TOP, f=cles, n=n, i=inc, m=m, e=e, c=cartes, q=q)

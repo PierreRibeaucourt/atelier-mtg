@@ -346,10 +346,13 @@ function filtre(p) {
   else if (g("gc") === "seul") tests.push((x) => x.gc);
   if (g("cmd") === "peut") tests.push((x) => x.cm);
   else if (g("cmd") === "duo") tests.push((x) => x.pa);
+  // plusieurs fonctions : la carte doit les avoir toutes ; « a|b » : l'une ou l'autre ; « -a » : pas celle-là
   for (const fn of g("fn").split(",").filter(Boolean)) {
-    const cibles = B.fonctions[fn] || descendants(fn);
-    tests.push((x) => aTag(x, cibles));
+    const sauf = fn.startsWith("-"), cibles = union(fn.replace(/^-/, "").split("|").filter(Boolean).map((k) => B.fonctions[k] || descendants(k)));
+    tests.push((x) => sauf !== aTag(x, cibles));
   }
+  const top = nombre(g("top"));                     // parmi les N cartes les plus jouées (classement EDHREC)
+  if (top) tests.push((x) => x.rk !== null && x.rk <= top);
   return tests;
 }
 

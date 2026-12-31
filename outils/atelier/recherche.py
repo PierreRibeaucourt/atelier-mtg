@@ -927,9 +927,14 @@ def _filtre(p, b):
         tests.append(lambda x: x.get("cm", False))
     elif g("cmd") == "duo":
         tests.append(lambda x: x.get("pa", False))
-    for fn in [f for f in g("fn").split(",") if f]:      # plusieurs fonctions : la carte doit les avoir toutes
-        cibles = b["fonctions"].get(fn) or _descendants(fn)
-        tests.append(lambda x, cibles=cibles: bool(x["_tg"] & cibles))
+    # plusieurs fonctions : la carte doit les avoir toutes ; « a|b » : l'une ou l'autre ; « -a » : pas celle-là
+    for fn in [f for f in g("fn").split(",") if f]:
+        sauf = fn.startswith("-")
+        cibles = set().union(*((b["fonctions"].get(k) or _descendants(k)) for k in fn.lstrip("-").split("|") if k))
+        tests.append(lambda x, cibles=cibles, sauf=sauf: sauf != bool(x["_tg"] & cibles))
+    top = _nombre(g("top"))                             # parmi les N cartes les plus jouées (classement EDHREC)
+    if top:
+        tests.append(lambda x: bool(x.get("rk")) and x["rk"] <= top)
     return tests
 
 
