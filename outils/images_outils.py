@@ -35,6 +35,8 @@ IMAGES = {
                [("familles", 800, 36, 560), ("analyse", 640, 230, 600)]),
     "outil-trouver-mon-commandant": ("Trouver mon commandant", "Selon vos couleurs et votre style de jeu",
                                      ["Couleurs", "Style de jeu", "Prix", "Popularité"], [("commandant", 640, 70, 640)]),
+    "outil-comparateur-de-precons": ("Comparer les précons", "Tous les decks préconstruits Commander",
+                                     ["Prix du jour", "Bracket", "Régularité"], [("precons", 640, 70, 640)]),
     "outil-gabarit-100-cartes": ("Gabarit des 100 cartes", "Les 100 cartes, rôle par rôle",
                                  ["Terrains", "Ramp", "Pioche", "Réponses"], [("gabarit", 640, 90, 640)]),
     "outil-familles-de-terrains": ("Familles de terrains", "Les terrains de vos couleurs, avec leur prix",

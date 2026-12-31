@@ -377,6 +377,7 @@ const BADGE_NOUVEAU = `<span class="badge badge-nouveau">Nouveau</span>`;
 // le vérifie) ; sur l'accueil de l'appli, ceux qui ont leur page (pas la recherche avancée, déjà dans les onglets)
 const OUTILS_SITE = [
   { adresse: "trouver-mon-commandant", nom: "Trouver mon commandant", ico: "couronne", ligne: "Selon vos couleurs, votre style et votre budget." },
+  { adresse: "comparateur-de-precons", nom: "Comparer les précons", ico: "cartes", ligne: "Prix, bracket et régularité de chaque précon." },
   { adresse: "gabarit-100-cartes", nom: "Gabarit des 100 cartes", ico: "grille", ligne: "Combien de terrains, de ramp, de pioche…" },
   { adresse: "familles-de-terrains", nom: "Familles de terrains", ico: "montagne", ligne: "Les terrains de vos couleurs, avec leur prix." },
   { lien: "/fr/recherche/", nom: "Recherche avancée", ico: "chercher", ligne: "Tous les critères, avec les prix." },
@@ -8612,8 +8613,9 @@ function brancherAideListe(el) {
 }
 // le lien instantané du deck (voir/ de l'appli en ligne : telephone.js › lireLien) : sa page complète, sans compte
 // params : le reste de « ? » (blocSuggestions : fn, la fonction à filtrer ; ub=0, sans Universes Beyond)
-async function lienVoirArticle(texte, titre, onglet = "", params = {}) {
-  const flux = new Blob([JSON.stringify({ l: texte, t: titre || "Mon deck" })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+// extra : le reste du deck partagé (b : le budget par carte de l'onglet Suggestions, blocPrecons)
+async function lienVoirArticle(texte, titre, onglet = "", params = {}, extra = {}) {
+  const flux = new Blob([JSON.stringify({ l: texte, t: titre || "Mon deck", ...extra })]).stream().pipeThrough(new CompressionStream("deflate-raw"));
   const o = new Uint8Array(await new Response(flux).arrayBuffer());
   let b = "";
   for (const x of o) b += String.fromCharCode(x);
@@ -9952,9 +9954,145 @@ function blocForcesCouleurs(el) {
   document.addEventListener("pref-article", dessiner);
 }
 
+// ---- « Comparer les précons » (article « Débuter en Commander : quel deck préconstruit choisir ? ») : les decks
+// préconstruits Commander depuis 2011 (precons.py : listes de MTGJSON, combos de Commander Spellbook, régularité simulée ;
+// base_telephone.py : prix du jour, Game Changers, rôles), triés et filtrés par couleurs. Toucher un précon déplie ses
+// chiffres et deux liens vers sa page dans l'Atelier (voir/) : le deck en détail, et ses suggestions dans un budget par carte.
+let donneesPrecons = null;
+const chargerPrecons = () => donneesPrecons || (donneesPrecons = (async () => {
+  const idx = await indexBase();
+  if (!idx.precons) throw new Error("L'outil n'est pas encore disponible : réessayez dans quelques heures.");
+  const d = await fichierBase(idx.precons);
+  const c = d.c.map(([nom, fr]) => ({ nom, fr: fr || nom }));
+  const ordre = { regulier: 0, a_peaufiner: 1, irregulier: 2 };
+  const liste = d.d.map((x, i) => ({ ...x, i, an: +x.date.slice(0, 4),
+    cartes: x.l.map((e) => (Array.isArray(e) ? { c: c[e[0]], n: e[1] } : { c: c[e], n: 1 })),
+    cmds: x.cmd.map(([k, img]) => ({ ...c[k], img })),
+    reg: x.sim ? ordre[x.sim.verdict] * 100 + x.sim.i.reduce((s, [, n]) => s + (n || 0), 0) : 999 }));
+  return { c, liste };
+})().catch((e) => { donneesPrecons = null; throw e; }));
+const TRIS_PRECONS = [["recents", "Les plus récents"], ["prix", "Les moins chers"], ["reguliers", "Les plus réguliers"]];
+const BUDGETS_PRECONS = [[1, "1 €"], [2, "2 €"], [5, "5 €"], [10, "10 €"], [0, "Sans limite"]];
+const DEBUTANTS_PRECONS = ["FDC", "SCD"];        // les gammes faites pour débuter (Foundations Commander, Starter Commander Decks)
+const TITRES_SIM_PRECONS = { mana: "Mana", cartes: "Cartes jouées", board: "Board", commandant: "Commandant" };
+const prefPrecons = () => {
+  const p = { tri: "recents", budget: 5, ...(prefArticle().precons || {}) };
+  if (!TRIS_PRECONS.some(([k]) => k === p.tri)) p.tri = "recents";
+  return p;
+};
+const majPrefPrecons = (m) => majPrefArticle({ precons: { ...prefPrecons(), ...m } });
+const PAGE_PRECONS = 8;
+function blocPrecons(el) {
+  let D = null, montres = PAGE_PRECONS, ouvert = "";
+  el.innerHTML = `<div class="pc-filtres"><div class="gab-couleurs cmd-couleurs">${choixCouleurs()}</div></div>
+    <div class="pc-res" aria-live="polite"><p class="muet">Chargement…</p></div>`;
+  const filtres = $(".pc-filtres", el), zone = $(".pc-res", el);
+  brancherCouleurs(filtres);
+  const texteListe = (x) => [...x.cmds.map((c) => `1 ${c.nom} [Commander]`), ...x.cartes.slice(x.cmds.length)
+    .map((e) => `${e.n} ${e.c.nom}`)].join("\n");
+  const nomCarte = (c) => `<span class="nc" data-apercu="${esc(c.nom)}">${esc(c.fr)}</span>`;
+  const choisis = () => {
+    const c = couleursArticle(), t = prefPrecons().tri;
+    const l = D.liste.filter((x) => [...c].every((k) => x.ci.includes(k)));
+    if (t === "prix") return l.sort((a, b) => a.prix - b.prix || b.date.localeCompare(a.date));
+    if (t === "reguliers") return l.sort((a, b) => a.reg - b.reg || b.date.localeCompare(a.date));
+    return l.sort((a, b) => b.date.localeCompare(a.date) || a.i - b.i);
+  };
+  const tete = (x) => {
+    const img = x.cmds.find((c) => c.img), v = x.sim && VERDICT_SIM[x.sim.verdict];
+    return `<button type="button" class="pc-tete" aria-expanded="${ouvert === x.id}" data-pc="${esc(x.id)}">
+      <span class="pc-art"${img ? ` style="background-image:url('${esc(imageScryfall(img.img, "art_crop"))}')"` : ""}></span>
+      <span class="pc-texte">
+        <b class="pc-nom">${x.cmds.map((c) => esc(c.fr)).join(" + ")}</b>
+        <span class="pc-sous">${esc(x.nom)} · ${esc(x.ed)}${x.ed.includes(x.an) ? "" : ` · ${x.an}`}</span>
+      </span>${CHEVRON_ROLE}
+      <span class="pc-puces"><span class="gab-pips">${[...(x.ci || "C")].map(symbole).join("")}</span>
+        <b class="pc-prix">${x.prix} €</b>
+        ${x.bracket ? `<span class="pc-puce">Bracket ${x.bracket <= 2 ? "1-2" : x.bracket}</span>` : `<span class="pc-puce pc-bannie">Carte bannie</span>`}
+        ${v ? `<span class="badge badge-${NIVEAU_SIM[v[1]][1]}">${majuscule(v[0].replace("Deck ", ""))}</span>` : ""}
+        ${DEBUTANTS_PRECONS.some((k) => x.id.endsWith("_" + k)) ? `<span class="pc-puce pc-debut">Pour débuter</span>` : ""}</span></button>`;
+  };
+  const detail = (x) => {
+    const st = styleArticle(), cib = GABARIT_CIBLES[st], p = prefPrecons();
+    const lignes = GABARIT_ROLES.map(([k, lib]) => {
+      const n = x.nb[k], [a, b] = cib[k];
+      const etat = n < a ? ["manque", `${a - n} de moins que le repère`] : n > b ? ["trop", `${n - b} de plus que le repère`] : ["ok", "dans le repère"];
+      return `<tr class="an-${etat[0]}"><th scope="row">${lib}</th><td><b>${n}</b></td><td class="muet">${a}–${b}</td>
+        <td><span class="an-etat">${etat[0] === "ok" ? ico("coche") : etat[0] === "manque" ? "−" : "+"}</span><span class="an-texte">${etat[1]}</span></td></tr>`;
+    }).join("");
+    const D2 = D.c, gc = x.gc.map((i) => nomCarte(D2[i])), c2 = x.c2.map((co) => co.map((i) => nomCarte(D2[i])).join(" + "));
+    const sim = x.sim ? `<h4 class="pc-h">Simulation : ${(VERDICT_SIM[x.sim.verdict] || ["—"])[0].toLowerCase()}</h4>
+      <ul class="pc-sim">${x.sim.i.filter(([, n]) => n != null).map(([k, n, val]) => `<li><span class="pc-sim-t">${esc(TITRES_SIM_PRECONS[k] || k)}</span>
+        <span class="badge badge-${NIVEAU_SIM[["bon", "juste", "alerte"][n]][1]}">${NIVEAU_SIM[["bon", "juste", "alerte"][n]][0]}</span>
+        <span class="muet">${esc(k === "commandant" ? val.replace(/^au tour/, "en jeu au tour") : val)}</span></li>`).join("")}</ul>` : "";
+    return `<div class="pc-detail">
+      ${segmentsStyle(st)}
+      <div class="art-tableau"><table class="an-table"><thead><tr><th>Rôle</th><th>Deck</th><th>Repère</th><th></th></tr></thead>
+        <tbody>${lignes}</tbody></table></div>
+      <ul class="an-plus">
+        ${x.bracket ? `<li><b>Bracket : ${x.bracket <= 2 ? "1 ou 2" : `${x.bracket} au minimum`}</b>${x.raisons.length ? ` (${esc(x.raisons.join(", "))})` : ""}</li>`
+          : `<li class="an-bannie"><b>Bannie${x.bannies.length > 1 ? "s" : ""} en Commander :</b> ${x.bannies.map((i) => nomCarte(D2[i])).join(", ")}, à remplacer avant de jouer</li>`}
+        <li><b>Game Changers : ${x.gc.length}</b>${gc.length ? ` (${gc.join(", ")})` : ""}</li>
+        ${c2.length ? `<li><b>Combo${c2.length > 1 ? "s" : ""} à 2 cartes :</b> ${c2.join(" ; ")}</li>` : ""}
+        <li><b>Prix des cartes à l'unité : ${x.prix} €</b>${x.chers.length ? ` (dont ${x.chers.map(([i, p]) => `${nomCarte(D2[i])}\u00a0: ${euros(p / 100).replace(" ", "\u00a0")}`).join(", ")})` : ""}</li>
+      </ul>
+      ${sim}
+      <div class="pc-actions">
+        <a class="btn btn-accent" data-voir href="#" target="_blank" rel="noopener">${ico("ouvrir")}Voir le deck</a>
+        <span class="pc-budget"><select class="champ" aria-label="Budget par carte">${BUDGETS_PRECONS.map(([v, lib]) =>
+          `<option value="${v}"${p.budget === v ? " selected" : ""}>${v ? `${lib} la carte` : lib}</option>`).join("")}</select>
+        <a class="btn" data-ameliorer href="#" target="_blank" rel="noopener">${ico("suggestions")}Améliorer ce précon</a></span>
+      </div></div>`;
+  };
+  const liens = async (li, x) => {
+    if (typeof CompressionStream !== "function") return;
+    const texte = texteListe(x), titre = x.cmds.map((c) => c.fr).join(" + ");
+    const [voir, amel] = await Promise.all([lienVoirArticle(texte, titre),
+      lienVoirArticle(texte, titre, "suggestions", {}, { b: prefPrecons().budget })]).catch(() => ["", ""]);
+    const a = $("[data-voir]", li), b = $("[data-ameliorer]", li);
+    if (a && voir) a.href = voir;
+    if (b && amel) b.href = amel;
+  };
+  const dessiner = () => {
+    for (const b of $$(".couleurs-choix [data-k]", filtres)) { const on = couleursArticle().includes(b.dataset.k); b.classList.toggle("actif", on); b.setAttribute("aria-pressed", on); }
+    if (!D) return;
+    const p = prefPrecons(), l = choisis();
+    zone.innerHTML = `<div class="cmd-res-t"><span class="cmd-nb">${l.length} précon${l.length > 1 ? "s" : ""}</span>
+      <select class="champ cmd-tri" aria-label="Trier">${TRIS_PRECONS.map(([k, lib]) => `<option value="${k}"${p.tri === k ? " selected" : ""}>${lib}</option>`).join("")}</select></div>
+      ${l.length ? `<ul class="pc-liste">${l.slice(0, montres).map((x) => `<li class="pc-item${ouvert === x.id ? " ouvert" : ""}">${tete(x)}${ouvert === x.id ? detail(x) : ""}</li>`).join("")}</ul>`
+        : `<p class="muet cmd-vide">Aucun précon dans ces couleurs.</p>`}
+      ${l.length > montres ? `<div class="ter-actions"><button type="button" class="btn cmd-encore">Voir ${Math.min(PAGE_PRECONS, l.length - montres)} de plus</button></div>` : ""}`;
+    $(".cmd-tri", zone).onchange = (ev) => majPrefPrecons({ tri: ev.target.value });
+    const enc = $(".cmd-encore", zone);
+    if (enc) enc.onclick = () => { montres += PAGE_PRECONS; dessiner(); };
+    const li = $(".pc-item.ouvert", zone), x = li && D.liste.find((y) => y.id === ouvert);
+    if (x) {
+      brancherStyles(li);
+      $(".pc-budget select", li).onchange = (ev) => majPrefPrecons({ budget: +ev.target.value });
+      for (const a of $$("[data-voir], [data-ameliorer]", li)) a.onclick = (ev) => { if (a.getAttribute("href") === "#") ev.preventDefault(); };
+      liens(li, x);
+    }
+  };
+  zone.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".pc-tete");
+    if (!b) return;
+    ouvert = ouvert === b.dataset.pc ? "" : b.dataset.pc;
+    dessiner();
+    const t = ouvert && $(`.pc-tete[data-pc="${CSS.escape(ouvert)}"]`, zone);
+    if (t) { t.focus({ preventScroll: true }); if (t.getBoundingClientRect().top < 60) t.scrollIntoView({ block: "start" }); }
+  });
+  let couleurs = couleursArticle();
+  document.addEventListener("pref-article", () => {
+    if (couleursArticle() !== couleurs) { couleurs = couleursArticle(); montres = PAGE_PRECONS; ouvert = ""; }
+    dessiner();
+  });
+  dessiner();
+  chargerPrecons().then((d) => { D = d; dessiner(); }).catch((e) => { zone.innerHTML = `<p class="erreur">${esc(e.message || e)}</p>`; });
+}
+
 const BLOCS_ARTICLE = { couleurs: blocCouleurs, gabarit: blocGabarit, analyse: blocAnalyse, terrains: blocTerrains, "deck-terrains": blocDeckTerrains,
   commandants: blocCommandants, bracket: blocBracket, suggestions: blocSuggestions, originalite: blocOriginalite,
-  "forces-couleurs": blocForcesCouleurs, table: (el) => blocBracket(el, "Voir les cartes qui fâchent") };
+  "forces-couleurs": blocForcesCouleurs, table: (el) => blocBracket(el, "Voir les cartes qui fâchent"), precons: blocPrecons };
 function blocsArticle() {
   for (const el of $$(".art-corps .bloc[data-bloc]")) {
     const f = BLOCS_ARTICLE[el.dataset.bloc];

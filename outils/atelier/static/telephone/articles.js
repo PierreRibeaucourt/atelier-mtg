@@ -36,7 +36,7 @@
     ["terrains", "Familles de terrains"], ["deck-terrains", "Terrains d'un deck"],
     ["commandants", "Trouver mon commandant"], ["bracket", "Bracket d'un deck"], ["suggestions", "Suggestions d'un deck"],
     ["originalite", "Originalité d'un deck"], ["forces-couleurs", "Ce que savent faire vos couleurs"],
-    ["table", "Cartes qui fâchent la table"]];
+    ["table", "Cartes qui fâchent la table"], ["precons", "Comparer les précons"]];
   const icone = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ICONES[n] || ""}</svg>`;
   const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
   // comme serveur/articles.py › adresse_de

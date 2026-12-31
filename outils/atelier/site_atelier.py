@@ -240,7 +240,12 @@ OUTILS = [
              ligne="Selon vos couleurs, votre style et votre budget.",
              titre="Trouver son commandant Commander par couleurs et style de jeu",
              description=("Choisissez vos couleurs et votre style de jeu : l'outil montre les commandants qui vous "
-                          "correspondent, avec leur prix et leur popularité. Gratuit, sans compte."))]),
+                          "correspondent, avec leur prix et leur popularité. Gratuit, sans compte.")),
+        dict(bloc="precons", adresse="comparateur-de-precons", nom="Comparer les précons", ico="cartes",
+             ligne="Prix, bracket et régularité de chaque précon.",
+             titre="Comparateur de précons Commander : prix, bracket et régularité",
+             description=("Tous les decks préconstruits Commander depuis 2011 : le prix de leurs cartes au jour le jour, "
+                          "leur bracket, leurs Game Changers et leur régularité simulée. Gratuit, sans compte."))]),
     ("Construire", [
         dict(bloc="gabarit", adresse="gabarit-100-cartes", nom="Gabarit des 100 cartes", ico="grille",
              ligne="Combien de terrains, de ramp, de pioche…",
@@ -293,8 +298,8 @@ def images_outils():
 
 
 TITRE_OUTILS = "Outils gratuits pour construire un deck Commander"
-DESCRIPTION_OUTILS = ("Trouver son commandant, le gabarit des 100 cartes, les terrains, l'analyse, le bracket et "
-                      "l'originalité d'un deck : les outils de l'Atelier MTG, gratuits et sans compte.")
+DESCRIPTION_OUTILS = ("Trouver son commandant, comparer les précons, le gabarit des 100 cartes, les terrains, l'analyse, "
+                      "le bracket et l'originalité d'un deck : les outils de l'Atelier MTG, gratuits et sans compte.")
 # Les écrans du site au téléphone, en bas, comme dans l'appli (app.js › ECRANS_APPLI) : [écran, libellé, icône, adresse,
 # pour qui (« » : tous, « en-compte » : connecté, « hors-compte » : visiteur)]. Connecté : ceux de l'appli, les articles
 # restent sur son accueil ; visiteur : la présentation, les outils, les articles et la recherche.

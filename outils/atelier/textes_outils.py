@@ -1,9 +1,9 @@
 """Sous chaque outil du site (fr/outils/<adresse>/, site_atelier.py › outils) : « Comment fonctionne cet outil », puis
 ses questions fréquentes (reprises en FAQPage dans les données structurées de la page).
 
-Ces textes décrivent les calculs d'app.js (blocCommandants, blocGabarit, blocTerrains, blocAnalyse, blocBracket,
-blocDeckTerrains, blocOriginalite) et des fichiers qui les nourrissent (commandants.py, base_telephone.py, terrains.py,
-bracket.py, serveur/originalite.py) : à relire quand l'un d'eux change. Les règles des brackets y sont datées (outil
+Ces textes décrivent les calculs d'app.js (blocCommandants, blocPrecons, blocGabarit, blocTerrains, blocAnalyse,
+blocBracket, blocDeckTerrains, blocOriginalite) et des fichiers qui les nourrissent (commandants.py, precons.py,
+base_telephone.py, terrains.py, bracket.py, serveur/originalite.py) : à relire quand l'un d'eux change. Les règles des brackets y sont datées (outil
 « bracket » et « analyse ») : à mettre à jour à chaque révision de Wizards, comme l'article « Évaluer la puissance de
 son deck ».
 
@@ -26,6 +26,8 @@ KARSTEN_SOURCES = ("https://www.tcgplayer.com/content/article/How-Many-Sources-D
 KARSTEN_TERRAINS = ("https://www.tcgplayer.com/content/article/What-s-an-Optimal-Mana-Curve-and-Land-Ramp-Count-for-Commander/"
                     "e22caad1-b04b-4f8a-951b-a41e9f08da14/")
 WIZARDS_BRACKETS = "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026"
+MTGJSON = "https://mtgjson.com/"
+WIZARDS_FOUNDATIONS = "https://magic.wizards.com/fr/news/announcements/foundations-commander-decklists"
 
 ARTICLE_BASE_MANA = "/fr/articles/base-de-mana-commander/"
 ARTICLE_BRACKETS = "/fr/articles/brackets-commander-decembre-2026/"
@@ -492,6 +494,69 @@ n'utilisent que des terrains de base et des terrains utilitaires). Par ailleurs,
             ("Pourquoi un deck d'une seule couleur n'a-t-il aucune proposition ?",
              "<p>Parce qu'un deck monocolore se contente de terrains de base et de terrains utilitaires, tandis que cet "
              "outil sert uniquement à optimiser les terrains produisant plusieurs couleurs.</p>"),
+        ]),
+    # les données : precons.py (listes de MTGJSON, combos de Spellbook, simulation), base_telephone.py (prix, rôles) ;
+    # l'affichage : app.js › blocPrecons
+    "precons": dict(
+        methode=f"""
+<p>L'outil liste les decks préconstruits Commander sortis depuis 2011. Les Collector's Editions, qui reprennent la même
+liste en cartes brillantes, et les decks Secret Lair, vendus seulement en ligne, sont mis de côté. Les listes viennent de
+{lien("MTGJSON", MTGJSON)}, une base de données libre qui reprend les listes officielles de Wizards of the Coast. Un
+nouveau précon s'ajoute dans les jours qui suivent sa sortie.</p>
+<h3>Le prix</h3>
+<p>C'est la somme des prix Cardmarket du jour, en prenant pour chaque carte son impression la moins chère. Ce n'est pas
+le prix de la boîte en magasin : c'est ce que coûteraient les mêmes cartes achetées une par une. Sous le prix, l'outil
+cite les cartes du deck qui valent le plus.</p>
+<h3>Le bracket</h3>
+<p>L'outil applique les {lien("règles officielles des brackets", WIZARDS_BRACKETS)}, dans leur version du 14 décembre
+2026. Il compte les Game Changers et le mana rapide, et cherche les combos infinies à 2 cartes, les tours
+supplémentaires et la destruction massive de terrains. Les combos viennent de {lien("Commander Spellbook", SPELLBOOK)}.
+Un précon sans rien de tout ça est noté « 1-2 » : il a sa place dans le bracket 2, ou dans le bracket 1 pour un deck
+très décontracté. Quelques précons anciens contiennent une carte bannie depuis leur sortie : l'outil la signale, il
+faut la remplacer avant de jouer.</p>
+<h3>La régularité</h3>
+<p>Chaque précon a joué 1 000 parties contre une table de decks types, dans le simulateur de l'Atelier. C'est le test
+« Tester le deck » de l'Atelier. Il ne dit pas si le deck gagne. Il mesure quatre choses :</p>
+<ul>
+<li><strong>le mana</strong> : 4 terrains au tour 4, et les tours où il manque une couleur pour jouer sa main ;</li>
+<li><strong>les cartes jouées</strong> : les tours passés sans rien jouer, et la part du mana utilisé ;</li>
+<li><strong>le board</strong> : le nombre de permanents en jeu au tour 8 ;</li>
+<li><strong>le commandant</strong> : la part des parties où il arrive à l'heure, au plus tard un tour après son coût.</li>
+</ul>
+<p>Deux mesures faibles font un deck irrégulier. Une seule, ou trois mesures justes, font un deck à peaufiner. Le
+simulateur ne comprend pas tous les effets des cartes, mais il lit toujours leur coût, leur type et le mana qu'elles
+produisent : c'est ce que ces mesures regardent.</p>
+<h3>Les rôles</h3>
+<p>Comme l'{ANALYSE}, l'outil compte les terrains, la ramp, la pioche, les réponses ciblées et les rase-board du deck. Il
+les compare aux repères du {outil("gabarit des 100 cartes", "gabarit-100-cartes")}, pour le style de jeu choisi.</p>
+<h3>Voir et améliorer un précon</h3>
+<p>« Voir le deck » ouvre sa page dans l'Atelier, sans compte : ses cartes, ses statistiques, sa base de mana, ses combos
+et la simulation, à relancer vous-même. « Améliorer ce précon » ouvre la même page sur l'onglet Suggestions : des cartes
+dans le thème du deck, qui ne dépassent pas le budget par carte choisi.</p>""",
+        faq=[
+            ("Pourquoi le prix affiché n'est-il pas celui de la boîte ?",
+             "<p>Parce que l'outil additionne le prix des cartes à l'unité, au jour le jour. En France, une boîte récente "
+             "coûte en général entre 45 et 90 €, selon la gamme et la boutique. Si les cartes valent bien plus que la boîte, "
+             "le précon est une bonne affaire pour commencer une collection.</p>"),
+            ("Quels précons conviennent pour débuter ?",
+             f"<p>L'étiquette « Pour débuter » marque les deux gammes faites pour cela : les cinq decks d'une couleur de "
+             f"{lien('Foundations Commander', WIZARDS_FOUNDATIONS)} (2026) et les Starter Commander Decks (2022). Pour un "
+             f"autre précon, triez par « Les plus réguliers » et regardez son bracket : un deck régulier, noté 1-2, est "
+             f"simple à prendre en main.</p>"),
+            ("Pourquoi certains précons sont-ils notés bracket 3 ou 4 ?",
+             "<p>Parce qu'ils contiennent des Game Changers, ou une combo infinie à 2 cartes. Depuis la mise à jour du 14 "
+             "décembre 2026, Wizards ne lie plus le bracket 2 aux précons : un précon récent peut demander une table plus "
+             "puissante.</p>"),
+            ("Un précon irrégulier, c'est grave ?",
+             "<p>Non, mais il vous fera vivre plus de tours où vous ne jouez rien. Le plus souvent, il lui manque une "
+             "couleur au bon moment ou un peu de ramp. Dépliez-le pour voir ses rôles : les terrains et la ramp sous les "
+             "repères sont les premières cartes à ajouter.</p>"),
+            ("Les précons Universes Beyond sont-ils dans la liste ?",
+             "<p>Oui : Warhammer 40,000, Le Seigneur des anneaux, Doctor Who, Fallout, Final Fantasy, Marvel, Star Trek "
+             "et les Tortues Ninja y sont, avec les mêmes calculs que les autres.</p>"),
+            ("Pourquoi le nom des decks est-il en anglais ?",
+             "<p>Parce que la base de données des listes ne donne que leur nom anglais. Le nom du commandant et celui des "
+             "cartes sont en français.</p>"),
         ]),
     # le calcul : serveur/originalite.py (sur le serveur des comptes), les seuils du verdict : app.js › SEUILS_RANG, SEUILS_POURCENT
     "originalite": dict(

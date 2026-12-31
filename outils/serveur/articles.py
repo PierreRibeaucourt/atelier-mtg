@@ -134,7 +134,7 @@ BLOCS = {"p", "h2", "h3", "ul", "ol", "li", "blockquote", "figure", "figcaption"
          "td", "hr", "div"}
 # les blocs interactifs (<div class="bloc" data-bloc="…">, vides) que app.js › blocsArticle dessine dans la page
 BLOCS_INTERACTIFS = {"couleurs", "gabarit", "analyse", "terrains", "deck-terrains", "commandants", "bracket", "suggestions",
-                     "originalite", "forces-couleurs", "table"}
+                     "originalite", "forces-couleurs", "table", "precons"}
 # le renvoi vers un autre article (<div class="bloc" data-bloc="renvoi" data-article="<n>">, vide) : le serveur l'écrit
 # dans la page (_renvoi), avec le titre, l'image et la description de cet article ; rien tant qu'il n'est pas publié
 RENVOI = "renvoi"
